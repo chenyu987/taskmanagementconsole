@@ -1,5 +1,6 @@
 import { useConvex, useMutation, useQuery } from "convex/react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { saveSnapshot } from "@/lib/offlineSnapshot";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { TasksView, type TasksActions } from "./TasksView";
@@ -24,6 +25,11 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
   const removeDependency = useMutation(api.links.remove);
 
   const workspaces = useMemo(() => me?.workspaces ?? [], [me]);
+
+  // 离线快照（PWA）：任务表最近一次的数据存在本机
+  useEffect(() => {
+    if (me && tasks && people) saveSnapshot(me.userId, { workspaces: me.workspaces, people, tasks });
+  }, [me, tasks, people]);
 
   const actions: TasksActions = useMemo(
     () => ({

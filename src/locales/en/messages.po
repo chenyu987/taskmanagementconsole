@@ -90,6 +90,7 @@ msgid "任务"
 msgstr "Task"
 
 #: src/features/home/Home.tsx
+#: src/features/offline/OfflineApp.tsx
 #: src/features/tasks/TasksView.tsx
 msgctxt "page"
 msgid "任务"
@@ -387,6 +388,10 @@ msgstr "Click to change role"
 msgid "状态"
 msgstr "Status"
 
+#: src/features/offline/OfflineApp.tsx
+msgid "现在没有网络，这台设备上还没有存过数据。连上网打开一次以后，离线时就能看到最近的任务。"
+msgstr "You're offline and nothing has been saved on this device yet. Open the app once while online, and your latest tasks will be here offline."
+
 #: src/features/auth/SignIn.tsx
 msgid "用邮箱和密码登录。"
 msgstr "Sign in with your email and password."
@@ -402,6 +407,14 @@ msgstr "Sign-in failed. Please try again."
 #: src/features/tasks/TasksView.tsx
 msgid "视图"
 msgstr "Views"
+
+#: src/features/offline/OfflineApp.tsx
+msgid "离线中 · 显示的是 {time} 的数据，现在不能修改"
+msgstr "Offline · showing data from {time}; changes are off for now"
+
+#: src/features/tasks/TasksView.tsx
+msgid "离线时不能修改。"
+msgstr "You can't make changes while offline."
 
 #: src/features/members/MembersView.tsx
 msgid "移除"

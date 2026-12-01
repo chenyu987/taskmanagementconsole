@@ -125,6 +125,12 @@ Members and sign-in:
 - **Bilingual repository docs**: README (`README.md` English, `README.zh-CN.md` Chinese), CLAUDE (`CLAUDE.md` / `CLAUDE.en.md`), DESIGN (`DESIGN.md` / `DESIGN.en.md`) and decision records (`*.md` / `*.en.md`) all have both versions. **When changing one, update the other in the same PR.** For CLAUDE, the Chinese file is authoritative if they ever disagree.
 - Code comments stay in Chinese for now.
 
+## PWA (2026-12-01)
+
+- Can be added to the home screen (iPhone: Safari Share → Add to Home Screen; Android: Install app) and opens full screen; the icon is 「人」 in Noto Serif SC (`public/pwa-*.png`). Config is `VitePWA` in `vite.config.ts`; the iPhone meta tags are in `index.html`.
+- The service worker only caches the frontend's own files (the app shell is precached; font slices are cached as they're used). Convex requests are never cached.
+- Recent data offline: while online, the Today view and the task table save their latest data to the device's localStorage (`src/lib/offlineSnapshot.ts`); with no network, `App.tsx` shows `OfflineApp` (read-only, with a banner saying when the data is from). Signing out clears the snapshot. No edits while offline; offline editing would need a local queue and conflict handling, to be evaluated separately.
+
 ## Design rules (hard)
 
 - **Every frontend change must follow [DESIGN.md](./DESIGN.md)** ([English](./DESIGN.en.md)).
@@ -202,6 +208,12 @@ More detailed reasoning is in `docs/decisions/`.
 ## TODO / to try
 
 New to-dos and things to try go here.
+
+### Full-text search (LYC decided 2026-12-01: later)
+
+- Status: deferred. Originally planned for phase 1; LYC doesn't need it for now.
+- Already there: the `search_title` / `search_note` full-text indexes on `nodes` (filtered by workspaceId) exist, with no API or UI.
+- When doing it: search each of the reader's spaces separately (permission rule 7), pass results through `redactNode`, and add cxuq cases to `personalIsolation`.
 
 ### Vision picture: the concrete result of reaching a goal + AI image (LYC 2026-11-25)
 

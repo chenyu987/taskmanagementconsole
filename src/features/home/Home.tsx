@@ -6,6 +6,7 @@ import { TodayView } from "@/features/today/TodayView";
 import { todayString } from "@/features/tasks/model";
 import { authClient } from "@/lib/auth-client";
 import { LocaleSwitch } from "@/lib/LocaleSwitch";
+import { clearSnapshot, saveSnapshot } from "@/lib/offlineSnapshot";
 
 /** 首页 = 今日视图（真数据）。「今天」按浏览器本地日期，过了零点自动换天。 */
 export function Home() {
@@ -33,6 +34,11 @@ export function Home() {
     void claimInvites();
   }, [claimInvites]);
 
+  // 离线快照（PWA）：今日视图最近一次的数据存在本机，没网时打开也能看
+  useEffect(() => {
+    if (me && people && data) saveSnapshot(me.userId, { workspaces: me.workspaces, people, today: { date: today, data } });
+  }, [me, people, data, today]);
+
   const link = "text-sm text-ink-3 transition-colors duration-150 hover:text-ink";
   return (
     <TodayView
@@ -56,7 +62,14 @@ export function Home() {
             <Trans>空间与成员</Trans>
           </a>
           <LocaleSwitch onSwitch={(locale) => void saveLocale({ locale })} />
-          <button type="button" onClick={() => void authClient.signOut()} className={link}>
+          <button
+            type="button"
+            onClick={() => {
+              clearSnapshot();
+              void authClient.signOut();
+            }}
+            className={link}
+          >
             <Trans>退出</Trans>
           </button>
         </>
