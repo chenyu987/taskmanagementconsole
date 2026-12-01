@@ -117,7 +117,7 @@ function tasksErrorText(code: string | undefined) {
   }
 }
 
-function RelDate({ date, today }: { date: string; today: string }) {
+export function RelDate({ date, today }: { date: string; today: string }) {
   const { i18n } = useLingui();
   const r = relativeDate(date, today);
   if (r.kind === "today") return <Trans>今天</Trans>;

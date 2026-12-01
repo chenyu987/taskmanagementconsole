@@ -67,10 +67,18 @@ msgstr "Can't link these: the two tasks would wait on each other."
 msgid "人生操作系统"
 msgstr "Life OS"
 
-#: src/features/home/Home.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/today/TodayView.tsx
 msgid "今天"
 msgstr "Today"
+
+#: src/features/today/TodayView.tsx
+msgid "今天没有到期或进行中的任务。"
+msgstr "Nothing due or in progress today."
+
+#: src/features/today/TodayView.tsx
+msgid "今天要做"
+msgstr "To do today"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -103,6 +111,10 @@ msgstr "you"
 msgid "依赖"
 msgstr "Dependencies"
 
+#: src/features/today/TodayView.tsx
+msgid "全部"
+msgstr "All"
+
 #: src/features/tasks/TasksView.tsx
 msgid "全部任务"
 msgstr "All tasks"
@@ -131,6 +143,10 @@ msgstr "Add dependency"
 #: src/features/tasks/TasksView.tsx
 msgid "卡住了"
 msgstr "Blocked"
+
+#: src/features/today/TodayView.tsx
+msgid "去任务列表安排"
+msgstr "Plan in Tasks"
 
 #: src/features/tasks/TasksView.tsx
 msgid "去掉依赖"
@@ -188,6 +204,7 @@ msgid "已加入"
 msgstr "Joined"
 
 #: src/features/tasks/TasksView.tsx
+#: src/features/today/TodayView.tsx
 msgid "已完成"
 msgstr "Done"
 
@@ -220,7 +237,6 @@ msgstr "Shortcuts"
 msgid "愿景"
 msgstr "Vision"
 
-#: src/features/home/Home.tsx
 #: src/features/members/MembersView.tsx
 msgid "成员"
 msgstr "Member"
@@ -229,15 +245,10 @@ msgstr "Member"
 msgid "成员能看到并编辑所在空间里的全部内容，看不到其他空间。"
 msgstr "Members can see and edit everything in their spaces, and nothing outside them."
 
-#: src/features/home/Home.tsx
-msgid "我的空间"
-msgstr "My spaces"
-
 #: src/features/tasks/TasksView.tsx
 msgid "截止"
 msgstr "Due"
 
-#: src/features/home/Home.tsx
 #: src/features/members/MembersView.tsx
 msgid "所有者"
 msgstr "Owner"
@@ -253,6 +264,10 @@ msgstr "Collapse / expand"
 #: src/features/tasks/TasksView.tsx
 msgid "按人看板"
 msgstr "Board by person"
+
+#: src/features/today/TodayView.tsx
+msgid "按空间筛选"
+msgstr "Filter by space"
 
 #: src/features/tasks/TasksView.tsx
 msgid "搜索要挂到哪个节点下面"
@@ -334,10 +349,10 @@ msgid "标题太长了。"
 msgstr "The title is too long."
 
 #: src/App.tsx
-#: src/features/home/Home.tsx
 #: src/features/members/MembersView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/today/TodayView.tsx
 msgid "正在加载…"
 msgstr "Loading…"
 
@@ -454,7 +469,7 @@ msgstr "Set password and sign in"
 msgid "请稍候…"
 msgstr "One moment…"
 
-#: src/features/home/Home.tsx
+#: src/features/today/TodayView.tsx
 msgid "请让空间的所有者用你的登录邮箱邀请你。"
 msgstr "Ask a space owner to invite the email you signed in with."
 
@@ -483,7 +498,7 @@ msgstr "This person is still in the parent space. Remove them there first."
 msgid "这个视图里没有任务。"
 msgstr "No tasks in this view."
 
-#: src/features/home/Home.tsx
+#: src/features/today/TodayView.tsx
 msgid "这个账号还没有加入任何空间。"
 msgstr "This account hasn’t joined any space yet."
 
@@ -500,6 +515,10 @@ msgstr "Nothing here yet. Click to start writing."
 msgid "进行中"
 msgstr "In progress"
 
+#: src/features/today/TodayView.tsx
+msgid "进行中的项目"
+msgstr "Active projects"
+
 #: src/features/outline/OutlineView.tsx
 msgid "连同下面的内容一起删除"
 msgstr "Delete with everything under it"
@@ -507,6 +526,10 @@ msgstr "Delete with everything under it"
 #: src/features/home/Home.tsx
 msgid "退出"
 msgstr "Sign out"
+
+#: src/features/today/TodayView.tsx
+msgid "逾期"
+msgstr "Overdue"
 
 #: src/features/members/MembersView.tsx
 msgid "邀请"

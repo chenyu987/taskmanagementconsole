@@ -35,7 +35,7 @@
     用在页面标题、愿景、领域、项目名等高层节点上；任务行、按钮、表单一律用正文字体。
   - 字体文件统一在 `src/fonts.css` 引入。
 - 对比时未采用：B 温度（Instrument Sans + MiSans）。
-- 示例页：本地 `npm run dev` 后打开 `/?preview=today`（只在开发环境可用），截图在 `screenshots/phase1-today/`。
+- 示例页：本地 `npm run dev` 后打开 `/?preview=today`（只在开发环境可用，和真首页共用 `TodayView` 组件），截图在 `screenshots/phase1-today/`。
 
 ### 颜色
 

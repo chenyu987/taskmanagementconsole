@@ -28,6 +28,7 @@ import type * as nodes from "../nodes.js";
 import type * as notionImport from "../notionImport.js";
 import type * as prefs from "../prefs.js";
 import type * as tasks from "../tasks.js";
+import type * as today from "../today.js";
 import type * as viewer from "../viewer.js";
 
 import type {
@@ -57,6 +58,7 @@ declare const fullApi: ApiFromModules<{
   notionImport: typeof notionImport;
   prefs: typeof prefs;
   tasks: typeof tasks;
+  today: typeof today;
   viewer: typeof viewer;
 }>;
 

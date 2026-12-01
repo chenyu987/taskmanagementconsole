@@ -297,6 +297,38 @@ describe("界面偏好（prefs）", () => {
   });
 });
 
+describe("今日视图（today.get）", () => {
+  test("cxuq 的今日视图里没有私人任务、项目、愿景或祖先", async () => {
+    const { lyc, cxuq, stranger, ids } = await setup();
+    const vision = await lyc.mutation(api.nodes.create, { parentId: ids.personalRoot, title: `愿景 ${SECRET}`, type: "vision" });
+    const project = await lyc.mutation(api.nodes.create, { parentId: ids.personalChild, title: `私人项目 ${SECRET}`, type: "project", status: "in_progress" });
+    const privTask = await lyc.mutation(api.nodes.create, { parentId: project, title: `私人任务 ${SECRET}`, type: "task", status: "in_progress" });
+    const privLate = await lyc.mutation(api.nodes.create, { parentId: project, title: `私人逾期 ${SECRET}`, type: "task", status: "pending" });
+    await lyc.mutation(api.nodes.update, { nodeId: privLate, dueDate: "2026-11-01" });
+    const privDone = await lyc.mutation(api.nodes.create, { parentId: project, title: `私人完成 ${SECRET}`, type: "task", status: "done" });
+    // EverHarvest 任务挂在私人根下面的 EverHarvest 根里：面包屑不能带出私人祖先
+    await lyc.mutation(api.nodes.update, { nodeId: ids.teamChild, status: "in_progress" });
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild, vision, project, privTask, privLate, privDone];
+
+    const args = { today: "2026-12-01", dayStart: 0 };
+    const theirs = await cxuq.query(api.today.get, args);
+    expect(theirs.vision).toBeNull();
+    expect(theirs.today.map((t) => t._id)).toEqual([ids.teamChild]);
+    expect(theirs.today[0].crumbs).toEqual([]);
+    expect(theirs.overdue).toEqual([]);
+    expect(theirs.projects).toEqual([]);
+    expectNoPrivateData(theirs, privateIds);
+
+    const none = await stranger.query(api.today.get, args);
+    expect(none).toEqual({ vision: null, overdue: [], today: [], projects: [] });
+
+    // LYC 同一个接口能看到全部
+    const mine = await lyc.query(api.today.get, args);
+    expect(mine.vision).toContain(SECRET);
+    expect(mine.overdue.map((t) => t._id)).toEqual([privLate]);
+  });
+});
+
 describe("未登录和非成员", () => {
   test("未登录调用任何函数都抛 UNAUTHENTICATED", async () => {
     const { t, ids } = await setup();

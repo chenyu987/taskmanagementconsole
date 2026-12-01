@@ -35,7 +35,7 @@ References: Notion's content-first layout, Robinhood's data presentation and int
     Used for page titles and high-level nodes (visions, areas, project names). Task rows, buttons and forms use the body font.
   - All font files are imported in `src/fonts.css`.
 - Considered and not adopted: B "warm" (Instrument Sans + MiSans).
-- Preview page: run `npm run dev` and open `/?preview=today` (dev only). Screenshots are in `screenshots/phase1-today/`.
+- Preview page: run `npm run dev` and open `/?preview=today` (dev only; it shares the `TodayView` component with the real home page). Screenshots are in `screenshots/phase1-today/`.
 
 ### Color
 
