@@ -1,8 +1,11 @@
 import { useConvex, useMutation, useQuery } from "convex/react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { saveSnapshot } from "@/lib/offlineSnapshot";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { TaskDetail } from "./TaskDetail";
 import { TasksView, type TasksActions } from "./TasksView";
+import { normalizeViews } from "./views";
 
 /** 多维表格（真数据）。路由：#/tasks */
 export function TasksPage({ onBack }: { onBack: () => void }) {
@@ -24,6 +27,17 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
   const removeDependency = useMutation(api.links.remove);
 
   const workspaces = useMemo(() => me?.workspaces ?? [], [me]);
+
+  // 离线快照（PWA）：任务表最近一次的数据存在本机
+  useEffect(() => {
+    if (me && tasks && people) saveSnapshot(me.userId, { workspaces: me.workspaces, people, tasks });
+  }, [me, tasks, people]);
+  // 自己存的命名视图：改了立刻生效（乐观更新），再存到服务器
+  const rawViews = useQuery(api.savedViews.get);
+  const savedViews = useMemo(() => (rawViews === undefined ? undefined : normalizeViews(rawViews)), [rawViews]);
+  const saveViews = useMutation(api.savedViews.save).withOptimisticUpdate((store, { views }) => {
+    store.setQuery(api.savedViews.get, {}, views);
+  });
 
   const actions: TasksActions = useMemo(
     () => ({
@@ -64,6 +78,16 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       workspaces={workspaces}
       actions={actions}
       onBack={onBack}
+      renderDetail={(task, close) => (
+        <TaskDetail
+          task={task}
+          people={people ?? []}
+          wsName={Object.fromEntries(workspaces.map((w) => [w._id, w.name]))}
+          onClose={close}
+        />
+      )}
+      savedViews={savedViews}
+      onSaveViews={(views) => void saveViews({ views })}
     />
   );
 }

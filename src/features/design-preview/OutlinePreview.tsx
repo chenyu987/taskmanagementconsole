@@ -125,7 +125,22 @@ export default function OutlinePreview() {
       if (parent.workspaceId !== node.workspaceId) throw { code: "CROSS_WORKSPACE" };
       setNodes((all) => all.map((n) => (n._id === id ? { ...n, parentId, sortKey: keyAfter(all, parentId, afterId, id) } : n)));
     },
-    async remove(id) {
+    async remove(id, children = "delete") {
+      if (children === "lift") {
+        // 子节点按原顺序挪到被删节点的位置，只删这一个节点
+        const node = nodes.find((n) => n._id === id)!;
+        const kids = nodes.filter((n) => n.parentId === id && !n.deleted).sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1));
+        setNodes((all) => {
+          let cur = all;
+          let prev = id;
+          for (const kid of kids) {
+            cur = cur.map((n) => (n._id === kid._id ? { ...n, parentId: node.parentId, sortKey: keyAfter(cur, node.parentId!, prev, kid._id) } : n));
+            prev = kid._id;
+          }
+          return cur.map((n) => (n._id === id ? { ...n, deleted: true } : n));
+        });
+        return { liftedIds: kids.map((k) => k._id) };
+      }
       setNodes((all) => {
         const ids = descendants(all, id);
         return all.map((n) => (ids.has(n._id) ? { ...n, deleted: true } : n));

@@ -1,0 +1,448 @@
+import { t as tGlobal } from "@lingui/core/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
+import { Plus, X } from "lucide-react";
+import { useEffect, useMemo, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { AI_ASSIGNEE, PRIORITIES, STATUS_ORDER, type GroupBy, type Person, type SortKey, type Task } from "./model";
+import { statusLabel } from "./TasksView";
+import {
+  FIELD_OPS,
+  NO_VALUE,
+  isGroup,
+  type FilterField,
+  type FilterGroup,
+  type FilterOp,
+  type FilterRule,
+  type SavedView,
+  type SortRule,
+} from "./views";
+
+/**
+ * 编辑一个命名视图（右侧抽屉）：名字、表格 / 看板、筛选（全部满足 / 任一满足，可以嵌套一层条件组）、
+ * 多列排序、分组。每次改动立刻生效并保存（onChange）。Esc 或右上角关闭。
+ */
+export function ViewEditor({
+  view,
+  tasks,
+  people,
+  workspaces,
+  onChange,
+  onDelete,
+  onClose,
+}: {
+  view: SavedView;
+  tasks: Task[];
+  people: Person[];
+  workspaces: { _id: string; name: string }[];
+  onChange: (v: SavedView) => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // 单选字段的候选值（项目 / 领域从当前任务里收集）
+  const choices = useMemo(() => {
+    const uniq = (refs: ({ _id: string; title: string } | null)[]) =>
+      [...new Map(refs.filter((r): r is { _id: string; title: string } => !!r).map((r) => [r._id, r.title])).entries()].map(([value, label]) => ({ value, label }));
+    return {
+      status: STATUS_ORDER.map((s) => ({ value: s, label: statusLabel(s) })),
+      assignee: [...people.map((p) => ({ value: p.userId, label: p.name })), { value: AI_ASSIGNEE, label: "AI" }],
+      workspace: workspaces.map((w) => ({ value: w._id, label: w.name })),
+      area: uniq(tasks.map((x) => x.area)),
+      priority: PRIORITIES.map((p) => ({ value: p, label: p.toUpperCase() })),
+      project: uniq(tasks.map((x) => x.project)),
+    } as Partial<Record<FilterField, { value: string; label: string }[]>>;
+  }, [people, workspaces, tasks]);
+
+  const set = (patch: Partial<SavedView>) => onChange({ ...view, ...patch });
+  const pill = (on: boolean) =>
+    cn("rounded-sm px-2.5 py-1 text-sm transition-colors duration-150", on ? "bg-fill text-ink" : "text-ink-3 hover:text-ink");
+
+  return (
+    <aside role="dialog" aria-label={t`编辑视图`} className="fixed inset-y-0 right-0 z-30 flex w-full max-w-lg flex-col bg-raised shadow-pop">
+      <header className="flex items-center gap-3 border-b border-line px-6 py-4">
+        <input
+          value={view.name}
+          onChange={(e) => set({ name: e.target.value.slice(0, 60) })}
+          aria-label={t`视图名字`}
+          className="min-w-0 flex-1 bg-transparent text-lg font-semibold text-ink outline-none"
+        />
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t`关闭`}
+          className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+        >
+          <X size={16} />
+        </button>
+      </header>
+
+      <div className="flex-1 space-y-7 overflow-y-auto px-6 py-5">
+        <Section title={<Trans>布局</Trans>}>
+          <div className="flex gap-1">
+            <button type="button" aria-pressed={view.kind === "table"} onClick={() => set({ kind: "table" })} className={pill(view.kind === "table")}>
+              <Trans>表格</Trans>
+            </button>
+            <button type="button" aria-pressed={view.kind === "board"} onClick={() => set({ kind: "board" })} className={pill(view.kind === "board")}>
+              <Trans>看板</Trans>
+            </button>
+          </div>
+        </Section>
+
+        <Section title={<Trans>筛选</Trans>}>
+          <GroupEditor group={view.filter} depth={0} choices={choices} onChange={(filter) => set({ filter })} />
+        </Section>
+
+        <Section title={<Trans>排序</Trans>}>
+          <SortEditor sort={view.sort} onChange={(sort) => set({ sort })} />
+        </Section>
+
+        <Section title={<Trans>分组</Trans>}>
+          <Select
+            value={view.group}
+            ariaLabel={t`分组`}
+            options={GROUPS.map((g) => ({ value: g, label: groupLabel(g) }))}
+            onChange={(g) => set({ group: g as GroupBy })}
+          />
+        </Section>
+      </div>
+
+      <footer className="border-t border-line px-6 py-3">
+        <button type="button" onClick={onDelete} className="text-sm text-ink-3 transition-colors duration-150 hover:text-danger">
+          <Trans>删除这个视图</Trans>
+        </button>
+      </footer>
+    </aside>
+  );
+}
+
+const GROUPS: GroupBy[] = ["assignee", "status", "workspace", "priority", "project", "none"];
+const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "title", "recent", "manual"];
+const FIELDS = Object.keys(FIELD_OPS) as FilterField[];
+
+function Section({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return (
+    <section>
+      <h3 className="mb-2 text-xs font-medium text-ink-3">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** 原生下拉，按 token 做了样式 */
+function Select({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  className,
+}: {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+  ariaLabel: string;
+  className?: string;
+}) {
+  return (
+    <select
+      value={value}
+      aria-label={ariaLabel}
+      onChange={(e) => onChange(e.target.value)}
+      className={cn("h-8 rounded-sm border border-line bg-raised px-2 text-sm text-ink outline-none focus:border-ink-3", className)}
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+const SMALL_BTN =
+  "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink";
+const REMOVE_BTN =
+  "grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink";
+
+function GroupEditor({
+  group,
+  depth,
+  choices,
+  onChange,
+  onRemove,
+}: {
+  group: FilterGroup;
+  depth: number;
+  choices: Partial<Record<FilterField, { value: string; label: string }[]>>;
+  onChange: (g: FilterGroup) => void;
+  onRemove?: () => void;
+}) {
+  const { t } = useLingui();
+  const setRule = (i: number, r: FilterRule | FilterGroup | null) =>
+    onChange({ ...group, rules: r ? group.rules.map((x, j) => (j === i ? r : x)) : group.rules.filter((_, j) => j !== i) });
+  return (
+    <div className={cn("space-y-2", depth > 0 && "rounded-md border border-line p-3")}>
+      <div className="flex items-center gap-2 text-sm text-ink-2">
+        <Select
+          value={group.op}
+          ariaLabel={t`条件之间的关系`}
+          options={[
+            { value: "and", label: tGlobal`全部满足` },
+            { value: "or", label: tGlobal`任一满足` },
+          ]}
+          onChange={(op) => onChange({ ...group, op: op as "and" | "or" })}
+        />
+        {group.rules.length === 0 && (
+          <span className="text-ink-3">
+            <Trans>还没有条件，显示全部任务</Trans>
+          </span>
+        )}
+        {onRemove && (
+          <button type="button" onClick={onRemove} aria-label={t`删除条件组`} className={cn(REMOVE_BTN, "ml-auto")}>
+            <X size={14} />
+          </button>
+        )}
+      </div>
+      {group.rules.map((r, i) =>
+        isGroup(r) ? (
+          <GroupEditor key={i} group={r} depth={depth + 1} choices={choices} onChange={(g) => setRule(i, g)} onRemove={() => setRule(i, null)} />
+        ) : (
+          <RuleEditor key={i} rule={r} choices={choices} onChange={(x) => setRule(i, x)} onRemove={() => setRule(i, null)} />
+        ),
+      )}
+      <div className="flex gap-1">
+        <button
+          type="button"
+          onClick={() => onChange({ ...group, rules: [...group.rules, { field: "status", op: "is", value: "in_progress" }] })}
+          className={SMALL_BTN}
+        >
+          <Plus size={12} />
+          <Trans>条件</Trans>
+        </button>
+        {depth === 0 && (
+          <button
+            type="button"
+            onClick={() => onChange({ ...group, rules: [...group.rules, { op: group.op === "and" ? "or" : "and", rules: [] }] })}
+            className={SMALL_BTN}
+          >
+            <Plus size={12} />
+            <Trans>条件组</Trans>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RuleEditor({
+  rule,
+  choices,
+  onChange,
+  onRemove,
+}: {
+  rule: FilterRule;
+  choices: Partial<Record<FilterField, { value: string; label: string }[]>>;
+  onChange: (r: FilterRule) => void;
+  onRemove: () => void;
+}) {
+  const { t } = useLingui();
+  const ops = FIELD_OPS[rule.field];
+  const opts = choices[rule.field];
+  const input = "h-8 min-w-0 flex-1 rounded-sm border border-line bg-raised px-2 text-sm text-ink outline-none focus:border-ink-3";
+  let value: ReactNode = null;
+  if (!NO_VALUE.includes(rule.op)) {
+    if (opts) {
+      value = (
+        <Select
+          value={rule.value ?? ""}
+          ariaLabel={t`值`}
+          options={[{ value: "", label: "—" }, ...opts]}
+          onChange={(v) => onChange({ ...rule, value: v || undefined })}
+          className="min-w-0 flex-1"
+        />
+      );
+    } else if (rule.field === "dueDate" || rule.field === "startDate") {
+      const today = rule.value === "today";
+      value = (
+        <div className="flex min-w-0 flex-1 gap-1">
+          <Select
+            value={today ? "today" : "date"}
+            ariaLabel={t`日期`}
+            options={[
+              { value: "today", label: tGlobal`今天` },
+              { value: "date", label: tGlobal`指定日期` },
+            ]}
+            onChange={(v) => onChange({ ...rule, value: v === "today" ? "today" : undefined })}
+          />
+          {!today && (
+            <input type="date" value={rule.value ?? ""} aria-label={t`日期`} onChange={(e) => onChange({ ...rule, value: e.target.value || undefined })} className={input} />
+          )}
+        </div>
+      );
+    } else if (rule.field === "openDeps") {
+      value = (
+        <input type="number" min={0} value={rule.value ?? ""} aria-label={t`值`} onChange={(e) => onChange({ ...rule, value: e.target.value || undefined })} className={input} />
+      );
+    } else {
+      value = <input value={rule.value ?? ""} aria-label={t`值`} onChange={(e) => onChange({ ...rule, value: e.target.value || undefined })} className={input} />;
+    }
+  }
+  return (
+    <div className="flex items-center gap-1.5">
+      <Select
+        value={rule.field}
+        ariaLabel={t`字段`}
+        options={FIELDS.map((f) => ({ value: f, label: fieldLabel(f) }))}
+        onChange={(f) => {
+          const field = f as FilterField;
+          onChange({ field, op: FIELD_OPS[field][0] });
+        }}
+      />
+      <Select
+        value={rule.op}
+        ariaLabel={t`条件`}
+        options={ops.map((o) => ({ value: o, label: opLabel(o, rule.field) }))}
+        onChange={(o) => onChange({ ...rule, op: o as FilterOp })}
+      />
+      {value ?? <span className="flex-1" />}
+      <button type="button" onClick={onRemove} aria-label={t`删除条件`} className={REMOVE_BTN}>
+        <X size={14} />
+      </button>
+    </div>
+  );
+}
+
+function SortEditor({ sort, onChange }: { sort: SortRule[]; onChange: (s: SortRule[]) => void }) {
+  const { t } = useLingui();
+  const setAt = (i: number, r: SortRule | null) => onChange(r ? sort.map((x, j) => (j === i ? r : x)) : sort.filter((_, j) => j !== i));
+  const unused = SORT_KEYS.filter((k) => !sort.some((s) => s.key === k));
+  return (
+    <div className="space-y-2">
+      {sort.length === 0 && (
+        <p className="text-sm text-ink-3">
+          <Trans>没有排序时按状态排</Trans>
+        </p>
+      )}
+      {sort.map((s, i) => (
+        <div key={s.key} className="flex items-center gap-1.5">
+          <Select
+            value={s.key}
+            ariaLabel={t`排序字段`}
+            options={[s.key, ...unused].map((k) => ({ value: k, label: sortLabel(k) }))}
+            onChange={(k) => setAt(i, { ...s, key: k as SortKey })}
+            className="min-w-0 flex-1"
+          />
+          <Select
+            value={s.dir}
+            ariaLabel={t`方向`}
+            options={[
+              { value: "asc", label: tGlobal`正序` },
+              { value: "desc", label: tGlobal`倒序` },
+            ]}
+            onChange={(d) => setAt(i, { ...s, dir: d as "asc" | "desc" })}
+          />
+          <button type="button" onClick={() => setAt(i, null)} aria-label={t`删除排序`} className={REMOVE_BTN}>
+            <X size={14} />
+          </button>
+        </div>
+      ))}
+      {unused.length > 0 && (
+        <button type="button" onClick={() => onChange([...sort, { key: unused[0], dir: "asc" }])} className={SMALL_BTN}>
+          <Plus size={12} />
+          <Trans>排序</Trans>
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function fieldLabel(f: FilterField) {
+  switch (f) {
+    case "status":
+      return tGlobal`状态`;
+    case "assignee":
+      return tGlobal`负责人`;
+    case "workspace":
+      return tGlobal`空间`;
+    case "area":
+      return tGlobal`领域`;
+    case "priority":
+      return tGlobal`优先级`;
+    case "project":
+      return tGlobal`项目`;
+    case "title":
+      return tGlobal`标题`;
+    case "dueDate":
+      return tGlobal`截止`;
+    case "startDate":
+      return tGlobal`开始`;
+    case "openDeps":
+      return tGlobal`未完成依赖`;
+  }
+}
+
+function opLabel(o: FilterOp, field: FilterField) {
+  switch (o) {
+    case "is":
+      return field === "openDeps" ? tGlobal`等于` : tGlobal`是`;
+    case "isNot":
+      return tGlobal`不是`;
+    case "isEmpty":
+      return tGlobal`为空`;
+    case "isNotEmpty":
+      return tGlobal`不为空`;
+    case "contains":
+      return tGlobal`包含`;
+    case "notContains":
+      return tGlobal`不包含`;
+    case "before":
+      return tGlobal`早于`;
+    case "after":
+      return tGlobal`晚于`;
+    case "on":
+      return tGlobal`等于`;
+    case "gt":
+      return tGlobal`大于`;
+  }
+}
+
+export function sortLabel(k: SortKey) {
+  switch (k) {
+    case "status":
+      return tGlobal`状态`;
+    case "priority":
+      return tGlobal`优先级`;
+    case "dueDate":
+      return tGlobal`截止`;
+    case "startDate":
+      return tGlobal`开始`;
+    case "title":
+      return tGlobal`标题`;
+    case "recent":
+      return tGlobal`最近完成 / 新建`;
+    case "manual":
+      return tGlobal`手动顺序`;
+  }
+}
+
+export function groupLabel(g: GroupBy) {
+  switch (g) {
+    case "assignee":
+      return tGlobal`负责人`;
+    case "status":
+      return tGlobal`状态`;
+    case "workspace":
+      return tGlobal`空间`;
+    case "priority":
+      return tGlobal`优先级`;
+    case "project":
+      return tGlobal`项目`;
+    case "none":
+      return tGlobal`不分组`;
+  }
+}

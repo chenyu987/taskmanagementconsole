@@ -48,6 +48,7 @@ convex/
   lib/tree.ts          树位置、子树范围、挂载规则
   lib/order.ts         同级排序键（fractional-indexing 分数索引）
   lib/rollup.ts        进度汇总：沿祖先链重算，某层不变就停
+  lib/activity.ts      写变更记录（所有改节点的入口都调用；同人同节点 10 分钟内的修改合并成一条）
   admin.ts             internal：初始化工作区（命令行运行）
   notionImport.ts      internal：从 Notion Tasks / Projects 导入（按 notionPageId 去重，可重复运行）
   memberships.ts       认领邀请
@@ -58,6 +59,10 @@ convex/
   today.ts             今日视图（首页）：逾期 / 今天要做 / 今天完成 / 进行中的项目 / 愿景，跨空间合并
   links.ts             依赖连线：addDependency / remove（两端都要有权限；拒绝自连和直接成环）
   viewer.ts            当前用户和所在空间
+  exportData.ts        导出 JSON：当前用户能看到的全部数据（格式见 docs/export-format.md）
+  activity.ts          读变更记录：recent（昨天到今天 / 最近 7 天，#/activity）/ forNode（任务详情里的历史）
+  comments.ts          评论：list / add / remove（跟随节点权限；只有作者能删）
+  savedViews.ts        任务表的命名视图：get / save（存在 viewPrefs 里 view = "tasks"，每人只读写自己的）
 tests/                 Vitest + convex-test；fixtures.ts 造 lyc / cxuq 两个身份
 src/                   前端（features/ 按功能分目录；lib/useHashRoute.ts 是极简 hash 路由，如 #/members、#/tasks；lib/i18n.ts 语言切换；features/tasks/ 是表格和看板，model.ts 放筛选 / 排序 / 分组纯函数）
   locales/{zh-CN,en}/messages.po   界面翻译文件（`npm run i18n:extract` 生成）
@@ -75,7 +80,9 @@ docs/decisions/        ADR
   - **只能在同一个工作区里移动**（`CROSS_WORKSPACE`）：私人节点不能挂进 EverHarvest，否则 cxuq 会看到。以后要做「把私人内容转给团队」时，另做一个明确的操作，不放宽 move。
   - 工作区根节点不能移动或删除（`ROOT_LOCKED`），挂载关系以后单独做；下面挂着别的工作区的子树不能删（`CONTAINS_WORKSPACE`）。
   - 删除 = 整棵子树打上同一个 `deletedAt`；恢复按这个时间戳恢复同一批（前端删除后有「撤销」）。
+  - 删除有子节点的节点时（大纲「…」菜单里的删除），先问子节点怎么处理：「下面的内容上移一层」= `nodes.remove({ children: "lift" })`，直接子节点连同各自的子树按原顺序挪到被删节点的位置，只删这一个节点；「连同下面一起删除」= 默认的整棵子树。撤销 lift 时恢复节点再把子节点挪回去。快捷键 ⇧⌘⌫ 仍然是整棵一起删，不问。
 - 状态有 backlog / pending / in_progress / blocked / done / cancelled；节点有 `priority`（p0–p2）、`estimatedHours`、`actualHours`。
+- **变更记录**：新建、改字段、换父节点、删除、恢复、加 / 删依赖、评论，都由 `lib/activity.ts` 写进 `activityLog`；以后新增改节点的入口也必须调用它。记录里只存别的节点的 id，读的时候按读者权限解析标题；依赖的另一端读者看不到时整条不显示（cxuq 看不到「EverHarvest 任务依赖某个私人任务」）。界面：首页「变更记录」（`#/activity`），任务表格每行悬停出现「打开详情」，详情里有评论和这个任务的历史。
 - `startedAt` / `completedAt` 只能由 `lib/status.ts` 的 `applyStatusChange` 写：变成 in_progress 写 startedAt（保留首次值），变成 done 写 completedAt，离开 done 清空 completedAt。
 
 ## 多维表格视图（LYC 的需求，2026-11-25）
@@ -89,12 +96,13 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - **要复刻的 Notion 视图**：默认表格（按负责人分组）、按人看板、时间线（开始→截止）、AI 待办、已完成、依赖、待写日历。
 - **权限不变**：表格只是合并视图的另一种显示，数据仍按「权限规则 7」从 LYC / 成员有权限的空间分别取数；cxuq 打开同一个视图只有 EverHarvest 的行。
 - **阶段安排**：表格 + 看板 + 保存视图放进阶段 1（和今日视图一起，是日常管理任务的主界面，阶段 5 从 Notion 导入后也直接落到这里）；时间线视图和甘特图一起放阶段 3。
-- **进度（2026-11-25）**：表格 + 看板第一版已做（`#/tasks`）：五个预设视图（全部任务按负责人分组、按人看板、AI 待办、已完成、依赖）、按空间筛选、单元格直接编辑、加 / 删依赖、看板拖动换人和换状态。指派给 AI 用固定值 `assigneeId = "ai"`；任务只能指派给该空间已加入的成员（`INVALID_ASSIGNEE`）。还没做：自定义筛选 / 排序 / 分组编辑器和存到 `viewPrefs` 的命名视图（目前只在本机记住上次选的视图）、列宽调整。
+- **进度（2026-11-25）**：表格 + 看板第一版已做（`#/tasks`）：五个预设视图（全部任务按负责人分组、按人看板、AI 待办、已完成、依赖）、按空间筛选、单元格直接编辑、加 / 删依赖、看板拖动换人和换状态。指派给 AI 用固定值 `assigneeId = "ai"`；任务只能指派给该空间已加入的成员（`INVALID_ASSIGNEE`）。还没做：列宽调整。
 - **「全部任务」对齐 Notion 的 Default view（LYC 2026-12-01）**：列顺序 = 标题、负责人、状态、领域、预估、实际、依赖、开始、完成、截止、优先级、项目，后面是上一层 / 下一层 / 层级 / 备注；按负责人分组（可折叠），只按状态排（In Progress → Blocked → Pending → Done → Backlog），同一状态内按手动顺序（`sortKey`，导入时按 Notion 视图顺序生成）；负责人 / 状态 / 领域显示成中性标签，表头带类型小图标；5 天以外的日期显示「11月21日」。负责人显示成员的显示名（`memberships.displayName`，如 LYC、cxuq）。
 - **Notion 导入（LYC 2026-12-01）**：`convex/notionImport.ts` 的 `importTasks`（internal，命令行或 Convex MCP 运行）。已把 Notion Tasks 的 81 条导入正式部署（也导过旧的 dev 部署），顺序和 Notion「Default view」逐行一致。映射：Area = EverHarvest → EverHarvest 空间；个人 / 求职 / Side Project → 私人空间「人生」下的同名领域；Area 为空 → 私人（cxuq 看不到，LYC 以后自己挪）。Projects 库的项目建成 project 节点（Business 的 EverHarvest 项目进 EverHarvest，其余进私人）。Depends On → `depends_on` 连线。还没导入：Notion 的 Goals 库、页面正文、Logged。
 - **指派给还没注册的成员**：`assigneeId = "invite:<邮箱>"`，只能指给该空间里已邀请的人；对方注册认领邀请时（`claimInvitesForUser`）自动换成真正的用户 id。
 - **树结构列（LYC 2026-12-01）**：表格加了「上一层」（直接父节点，点开可在同一空间里换父节点 = `nodes.move`，连同子孙一起移动）、「下一层」（直接子节点）、「层级」（在读者看得到的树里是第几层，空间根 = 0）。层级由树自动算，不手填，不会和真实位置不一致；用 `redactNode` 之后的 depth，所以 cxuq 看到的 EverHarvest 层数从 EverHarvest 根算起，不泄露上面有几层私人节点。
 - **今日视图（2026-12-01）**：首页 `#/` 换成真的今日视图（`convex/today.ts` + `src/features/today/`），和任务表同一套跨空间合并 + 按空间筛选。规则：「我的」= 指派给我或没有指派人；**逾期** = 截止日早于今天且未完成；**今天要做** = 今天到期，或开始日已到且未过截止日，或正在进行，外加今天完成的（打勾留在列表末尾）；**进行中的项目** = type=project、未完成、状态是进行中或已有部分子任务完成；**愿景** = 第一条 type=vision 的非根节点。「今天」按浏览器本地日期，由前端传 `today` 和本地零点时间戳。为此加了 `by_workspace_type` 索引。
+- **命名视图（2026-12-01）**：任务表的预设视图后面是自己存的视图，「+」新建，「编辑视图」打开右侧编辑器：名字、表格 / 看板、筛选（全部满足 / 任一满足，可以嵌套一层条件组；字段有状态、负责人、空间、领域、优先级、项目、标题、开始、截止、未完成依赖）、多列排序（正序 / 倒序）、分组。改了立刻生效并保存（`convex/savedViews.ts`，存在 `viewPrefs` 的 `view = "tasks"`，每人只看得到自己的）。筛选和排序的纯函数在 `src/features/tasks/views.ts`，读出来的设置先过 `normalizeViews`。在命名视图里新建任务时，「全部满足」里的「负责人 / 状态 / 优先级 是 X」会直接带上。
 - **数据模型**：状态 `blocked`、节点 `priority`、`actualHours` 已加（大纲 PR）。「Logged（已写入日历）」留到阶段 6 跟日历功能一起加。自定义字段（像 Notion 那样随手加一列）以后再做，先把上面的内置字段做全。
 
 ## 权限规则（硬性，最重要）
@@ -124,6 +132,12 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - 后端只返回错误码（`ConvexError({ code })`），给人看的话由前端按语言显示。
 - **仓库文档双语**：README（英文是 `README.md`，中文是 `README.zh-CN.md`）、CLAUDE（`CLAUDE.md` / `CLAUDE.en.md`）、DESIGN（`DESIGN.md` / `DESIGN.en.md`）、决策记录（`*.md` / `*.en.md`）都有两版，**改一版时同一个 PR 里同步改另一版**。本文件以中文版为准，两版不一致时按中文；顶部的英文概要也要随之更新。
 - 代码注释暂时保持中文。
+
+## PWA（2026-12-01）
+
+- 可以「添加到主屏幕」（iPhone：Safari 分享 → 添加到主屏幕；安卓：安装应用），全屏打开。产品名 **LifeOS**（主屏幕、浏览器标签、登录页，中英文都不翻译）。图标是「节点树」：一个蓝色节点分出三个子节点，对应「一切都是节点」（LYC 2026-12-01 从 4 个方案里选的，`public/pwa-*.png`）。配置在 `vite.config.ts` 的 `VitePWA`，iPhone 用的 meta 在 `index.html`。
+- Service worker 只缓存前端自己的文件（应用外壳预缓存，字体用到哪片缓存哪片）；Convex 的请求一律不缓存。
+- 离线能看最近数据：在线时今日视图和任务表把最近一次的数据存进本机 localStorage（`src/lib/offlineSnapshot.ts`），没网时 `App.tsx` 直接显示 `OfflineApp`（只读，顶部提示数据是哪个时间的）。退出登录时清掉快照。离线时不能修改，以后要做离线编辑需要本地队列和冲突处理，另行评估。
 
 ## 设计规则（硬性）
 
@@ -176,7 +190,12 @@ npm test                # vitest + convex-test，不需要真实部署
 
 - 分阶段交付，每个阶段 LYC 验收后才进入下一阶段。计划文档：https://claude.ai/artifact/7jp1Tg8Gxt1GqqbCWaWtYP
 - 每个改动走分支 + PR，CI（typecheck、lint、test）全绿才合并。
-- 数据从第一天起可以完整导出 JSON（阶段 1 起提供导出按钮）。
+- **PR 和 CI 额度（LYC 2026-12-01，硬性）**：GitHub Actions 额度有限，上个月就很快用完过。
+  - **LYC 没让开 PR 就不能开 PR**。做完的改动先在本地分支提交，告诉 LYC，等他说开再开。也不要自己 push 触发 CI。
+  - 一连串小改动（像这次的导出 / 变更记录 / PWA / 删除选项 / 命名视图）**合成一个 PR，CI 只跑一次**，不要每项各开一个 PR。
+  - 推送前先在本地跑完 typecheck / lint / test / build，全绿了一次推上去；不要推了再修、修了再推，每推一次 CI 就跑一次。
+  - CI 只在 PR 上跑（`ci.yml` 不在合并到 main 后再跑一遍），同一个 PR 新推送会取消还没跑完的旧一轮。
+- 数据从第一天起可以完整导出 JSON：首页「导出 JSON」按钮（`convex/exportData.ts`，2026-12-01 起），格式见 `docs/export-format.md`。
 
 ## 关键决定
 
@@ -202,6 +221,12 @@ npm test                # vitest + convex-test，不需要真实部署
 ## TODO / 待试验
 
 新的待办和想试的东西都记在这里。
+
+### 全文搜索（LYC 2026-12-01 决定以后再说）
+
+- 状态：暂缓。原计划在阶段 1，LYC 说目前不需要。
+- 已有：`nodes` 上的 `search_title` / `search_note` 全文索引（按 workspaceId 过滤）已经建好，没有接口和界面。
+- 做的时候：按读者的每个空间分别搜（权限规则 7），结果经过 `redactNode`，并在 `personalIsolation` 加 cxuq 的用例。
 
 ### 愿景画面：做到之后的具体结果 + AI 配图（LYC 2026-11-25）
 

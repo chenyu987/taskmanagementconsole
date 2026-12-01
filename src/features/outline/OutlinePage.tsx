@@ -58,8 +58,8 @@ export function OutlinePage({
       move: async (id, parentId, afterId) => {
         await move({ nodeId: id as NodeId, parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined });
       },
-      remove: async (id) => {
-        await remove({ nodeId: id as NodeId });
+      remove: async (id, children) => {
+        return await remove({ nodeId: id as NodeId, children });
       },
       restore: async (id) => {
         await restore({ nodeId: id as NodeId });

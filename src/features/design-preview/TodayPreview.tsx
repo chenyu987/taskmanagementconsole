@@ -1,4 +1,6 @@
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
+import { ExportButtonView } from "@/features/export/ExportButton";
 import { LocaleSwitch } from "@/lib/LocaleSwitch";
 import { TodayView, type TodayData, type TodayTask } from "@/features/today/TodayView";
 import type { Person } from "@/features/tasks/model";
@@ -8,14 +10,15 @@ import type { Person } from "@/features/tasks/model";
  * 打开方式：本地 /?preview=today（固定「今天」= 2026-12-01，截图稳定）
  * 演示 LYC 的合并视图：私人和 EverHarvest 的任务在同一个列表里，每行标出空间，可按空间筛选。
  */
-const TODAY = "2026-12-01";
+export const TODAY = "2026-12-01";
+const NAV_LINK = "text-sm text-ink-3 transition-colors duration-150 hover:text-ink";
 const E = "e";
 const P = "p";
-const WORKSPACES = [
+export const WORKSPACES = [
   { _id: E, name: "EverHarvest" },
   { _id: P, name: "私人" },
 ];
-const PEOPLE: Person[] = [
+export const PEOPLE: Person[] = [
   { userId: "lyc", email: "lyc@example.com", name: "LYC", pending: false, workspaceIds: [P, E], isMe: true },
   { userId: "team", email: "cx@example.com", name: "cxuq", pending: false, workspaceIds: [E], isMe: false },
 ];
@@ -23,7 +26,7 @@ const PEOPLE: Person[] = [
 type Loose = Omit<Partial<TodayTask>, "_id" | "workspaceId"> & { _id: string; title: string; workspaceId: string };
 const task = (t: Loose): TodayTask => ({ type: "task", status: "pending", crumbs: [], ...t }) as unknown as TodayTask;
 
-const SAMPLE: TodayData = {
+export const SAMPLE: TodayData = {
   vision: "把 EverHarvest 做成不需要我也能运转的生意，留出时间给家人和身体。",
   overdue: [
     task({ _id: "epic", title: "确认 Epic Pass 团购报价", workspaceId: E, status: "blocked", assigneeId: "team", priority: "p0", dueDate: "2026-11-28", crumbs: ["雪票采购"] }),
@@ -58,7 +61,22 @@ export default function TodayPreview() {
       meId="lyc"
       today={TODAY}
       onToggleDone={toggle}
-      nav={<LocaleSwitch />}
+      nav={
+        // 和真首页（Home.tsx）一样的右上角导航；导出用样例数据
+        <>
+          <a href="?preview=tasks" className={NAV_LINK}>
+            <Trans context="page">任务</Trans>
+          </a>
+          <a href="?preview=outline" className={NAV_LINK}>
+            <Trans>大纲</Trans>
+          </a>
+          <a href="?preview=members" className={NAV_LINK}>
+            <Trans>空间与成员</Trans>
+          </a>
+          <ExportButtonView className={NAV_LINK} load={async () => ({ format: "taskmanagementconsole-export", version: 1, sample: true })} />
+          <LocaleSwitch />
+        </>
+      }
     />
   );
 }

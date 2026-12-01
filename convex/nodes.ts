@@ -4,7 +4,9 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { nodePriority, nodeStatus } from "./schema";
 import { assertNode, canAccessWorkspace, errors, redactNode, type Viewer } from "./lib/access";
 import { authedMutation, authedQuery } from "./lib/functions";
-import { sortKeyAt } from "./lib/order";
+import { generateNKeysBetween } from "fractional-indexing";
+import { logActivity, logUpdate } from "./lib/activity";
+import { liveChildren, sortKeyAt } from "./lib/order";
 import { refreshRollups } from "./lib/rollup";
 import { applyStatusChange } from "./lib/status";
 import { positionUnder, subtreeUpperBound } from "./lib/tree";
@@ -173,6 +175,10 @@ export const create = authedMutation({
     });
     await ctx.db.patch(id, positionUnder(parent, id));
     if (status) await refreshRollups(ctx, parentId);
+    await logActivity(ctx, ctx.viewer, { _id: id, workspaceId: parent.workspaceId, title }, "create", {
+      parentId,
+      ...(status ? { status } : {}),
+    }, now);
     return id;
   },
 });
@@ -212,8 +218,26 @@ export const update = authedMutation({
     }
     await ctx.db.patch(nodeId, patch);
     if ("status" in patch) await refreshRollups(ctx, node.parentId);
+    await logUpdate(ctx, ctx.viewer, node, patch, patch.updatedAt!);
   },
 });
+
+/** 把 node（连同整棵子树）挂到 parent 下、排在 sortKey 的位置，改写子孙的 ancestorIds / path / depth */
+async function relocate(ctx: MutationCtx, node: Doc<"nodes">, parent: Doc<"nodes">, sortKey: string) {
+  const pos = positionUnder(parent, node._id);
+  if (node.parentId !== parent._id) {
+    const keep = node.ancestorIds.length;
+    for (const d of await subtree(ctx, node)) {
+      if (d._id === node._id) continue;
+      await ctx.db.patch(d._id, {
+        ancestorIds: [...pos.ancestorIds, node._id, ...d.ancestorIds.slice(keep + 1)],
+        path: pos.path + d.path.slice(node.path.length),
+        depth: d.depth - node.depth + pos.depth,
+      });
+    }
+  }
+  await ctx.db.patch(node._id, { ...pos, parentId: parent._id, sortKey, updatedAt: Date.now() });
+}
 
 /**
  * 移动节点（缩进、反缩进、上下移、拖动都用它），整棵子树的 ancestorIds / path / depth 一起改写。
@@ -232,38 +256,55 @@ export const move = authedMutation({
 
     const oldParentId = node.parentId;
     const sortKey = await sortKeyAt(ctx, parentId, afterId, nodeId);
-    const pos = positionUnder(parent, nodeId);
-    if (oldParentId !== parentId) {
-      const keep = node.ancestorIds.length;
-      for (const d of await subtree(ctx, node)) {
-        if (d._id === nodeId) continue;
-        await ctx.db.patch(d._id, {
-          ancestorIds: [...pos.ancestorIds, nodeId, ...d.ancestorIds.slice(keep + 1)],
-          path: pos.path + d.path.slice(node.path.length),
-          depth: d.depth - node.depth + pos.depth,
-        });
-      }
-    }
-    await ctx.db.patch(nodeId, { ...pos, parentId, sortKey, updatedAt: Date.now() });
+    await relocate(ctx, node, parent, sortKey);
     if (oldParentId !== parentId) {
       await refreshRollups(ctx, oldParentId);
       await refreshRollups(ctx, parentId);
+      // 只在换了父节点时记；同级上下挪不记
+      await logActivity(ctx, ctx.viewer, node, "move", { fromParentId: oldParentId ?? null, toParentId: parentId });
     }
   },
 });
 
-/** 删除 = 整棵子树进回收站（软删除）。工作区根节点、以及下面挂着别的工作区的子树不能删。 */
+/**
+ * 删除（软删除，进回收站）。工作区根节点、以及下面挂着别的工作区的子树不能删。
+ * children：
+ * - "delete"（默认）：整棵子树一起进回收站
+ * - "lift"：直接子节点（连同各自的子树）上移一层，按原顺序排在被删节点原来的位置，只删这一个节点。
+ *   返回 liftedIds，前端撤销时恢复节点并把它们挪回去。
+ */
 export const remove = authedMutation({
-  args: { nodeId: v.id("nodes") },
-  handler: async (ctx, { nodeId }) => {
+  args: { nodeId: v.id("nodes"), children: v.optional(v.union(v.literal("delete"), v.literal("lift"))) },
+  handler: async (ctx, { nodeId, children = "delete" }) => {
     const node = await assertNode(ctx, ctx.viewer, nodeId);
     if (await isWorkspaceRoot(ctx, node)) fail("ROOT_LOCKED");
+    const deletedAt = Date.now();
+
+    if (children === "lift") {
+      const parent = node.parentId ? await ctx.db.get(node.parentId) : null;
+      if (!parent) fail("ROOT_LOCKED");
+      const kids = await liveChildren(ctx, nodeId);
+      if (kids.some((k) => k.workspaceId !== node.workspaceId)) fail("CONTAINS_WORKSPACE");
+      // 排在被删节点和它下一个兄弟之间，保持原来的先后顺序
+      const sibs = await liveChildren(ctx, parent._id);
+      const next = sibs[sibs.findIndex((x) => x._id === nodeId) + 1];
+      const keys = generateNKeysBetween(node.sortKey, next?.sortKey ?? null, kids.length);
+      for (const [i, kid] of kids.entries()) {
+        await relocate(ctx, kid, parent, keys[i]);
+        await logActivity(ctx, ctx.viewer, kid, "move", { fromParentId: nodeId, toParentId: parent._id }, deletedAt);
+      }
+      await ctx.db.patch(nodeId, { deletedAt, rollup: undefined });
+      await refreshRollups(ctx, parent._id);
+      await logActivity(ctx, ctx.viewer, node, "delete", { children: "lift" }, deletedAt);
+      return { deletedAt, liftedIds: kids.map((k) => k._id) };
+    }
+
     const all = await subtree(ctx, node);
     if (all.some((d) => d.workspaceId !== node.workspaceId)) fail("CONTAINS_WORKSPACE");
-    const deletedAt = Date.now();
     for (const d of all) if (d.deletedAt === undefined) await ctx.db.patch(d._id, { deletedAt });
     await refreshRollups(ctx, node.parentId);
-    return { deletedAt };
+    await logActivity(ctx, ctx.viewer, node, "delete", undefined, deletedAt);
+    return { deletedAt, liftedIds: [] as Id<"nodes">[] };
   },
 });
 
@@ -287,5 +328,6 @@ export const restore = authedMutation({
       if (d.deletedAt === node.deletedAt) await ctx.db.patch(d._id, { deletedAt: undefined });
     }
     await refreshRollups(ctx, node.parentId);
+    await logActivity(ctx, ctx.viewer, node, "restore");
   },
 });

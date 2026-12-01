@@ -1,9 +1,12 @@
 name: CI
 
+# 只在 PR 上跑一次，合并到 main 后不再重跑；同一个 PR 新推送取消旧一轮（省 GitHub Actions 额度，见 CLAUDE.md「工作流程」）
 on:
   pull_request:
-  push:
-    branches: [main]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   check:

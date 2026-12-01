@@ -1,0 +1,50 @@
+# 导出格式（导出 JSON）
+
+[English](./export-format.en.md) · **中文**（两版同步更新）
+
+首页右上角「导出 JSON」下载 `life-os-export-YYYY-MM-DD.json`，内容是**当前账号能看到的全部数据**（`convex/exportData.ts` 的 `all`）。cxuq 导出时只有 EverHarvest，`tests/personalIsolation.test.ts` 有用例。回收站里的节点不导出。
+
+## 版本
+
+| 字段 | 值 |
+| --- | --- |
+| `format` | `"taskmanagementconsole-export"` |
+| `version` | `1`（字段有不兼容的改动时加一，并在下面记一笔） |
+
+## 结构
+
+```jsonc
+{
+  "format": "taskmanagementconsole-export",
+  "version": 1,
+  "exportedAt": 1796120000000,      // 毫秒时间戳
+  "exportedBy": "<用户 id>",
+  "workspaces": [{ "_id", "name", "rootNodeId", "createdAt",
+                   "members": [{ "userId" /* 没注册为 null */, "email", "name", "role" }] }],
+  "nodes":      [{ "_id", "workspaceId", "parentId", "sortKey", "title", "type", "status", "assigneeId",
+                   "priority", "startDate", "dueDate", "estimatedHours", "actualHours",
+                   "startedAt", "completedAt", "notes", "noteText", "collapsed", "notionPageId",
+                   "createdAt", "updatedAt" }],
+  "links":      [{ "_id", "fromId", "toId", "kind" /* depends_on | serves */, "createdAt" }],
+  "layouts":    [{ "nodeId", "view" /* mindmap | tree | deps */, "x", "y" }],
+  "comments":   [{ "_id", "nodeId", "authorId", "body", "createdAt" }],
+  "activity":   [{ "_id", "workspaceId", "nodeId", "actorId", "actorKind", "action", "changes", "at" }]
+}
+```
+
+- **树**：用 `parentId` + `sortKey`（同级排序键）表达。`ancestorIds` / `path` / `depth` / `rollup` 是可以重算的派生字段，不导出。读者看不到的父节点，`parentId` 为 `null`（例如 cxuq 导出里的 EverHarvest 根）。
+- **负责人**：`assigneeId` 是成员的用户 id、`"ai"`，或 `invite:<邮箱>`（已邀请、还没注册），对照 `workspaces[].members`。
+- **日期**：`startDate` / `dueDate` 是 `"YYYY-MM-DD"`；其余时间都是毫秒时间戳。没有值的字段一律是 `null`。
+- **连线**：两端都可见才导出。
+
+## 全量备份（只有 LYC）
+
+App 内导出只含自己能看到的数据。整个数据库的快照用 Convex 命令行，存到本机 `backups/`（已在 `.gitignore`）：
+
+```bash
+npx convex export --prod --path backups/
+```
+
+## 版本记录
+
+- **1**（2026-12-01）：第一版。

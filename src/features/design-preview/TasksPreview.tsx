@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
+import { TaskDetailView, type Comment } from "@/features/tasks/TaskDetailView";
 import { TasksView, type TaskPatch, type TasksActions } from "@/features/tasks/TasksView";
+import { sampleActivity } from "./activitySample";
+import type { SavedView } from "@/features/tasks/views";
 import { AI_ASSIGNEE, type NodeOption, type Person, type Task } from "@/features/tasks/model";
 
 /**
@@ -106,6 +109,21 @@ function derive(base: Seed[], deps: { id: string; from: string; to: string }[]):
 
 export default function TasksPreview() {
   const [rows, setRows] = useState<Seed[]>(SEED.map((s, i) => ({ ...s, createdAt: i })));
+  // 详情抽屉的评论（内存里），先放一条示例
+  const [comments, setComments] = useState<Record<string, Comment[]>>(() => ({
+    epic: [{ _id: "c1", authorId: "team", body: "Vail 那边说周三前回复，先别改价格。", createdAt: Date.now() - 3600_000, mine: false }],
+  }));
+  // 命名视图存在内存里；先放一个示例「我的进行中」
+  const [views, setViews] = useState<SavedView[]>([
+    {
+      id: "mine",
+      name: "我的进行中",
+      kind: "table",
+      filter: { op: "and", rules: [{ field: "assignee", op: "is", value: "lyc" }, { field: "status", op: "isNot", value: "done" }] },
+      sort: [{ key: "priority", dir: "asc" }, { key: "dueDate", dir: "asc" }],
+      group: "status",
+    },
+  ]);
   const [deps, setDeps] = useState(DEPS.map(([from, to], i) => ({ id: `l${i}`, from, to })));
   const tasks = useMemo(() => derive(rows, deps), [rows, deps]);
 
@@ -151,5 +169,36 @@ export default function TasksPreview() {
     },
   };
 
-  return <TasksView tasks={tasks} people={PEOPLE} workspaces={WORKSPACES} actions={actions} onBack={() => undefined} today={TODAY} />;
+  return (
+    <TasksView
+      tasks={tasks}
+      people={PEOPLE}
+      workspaces={WORKSPACES}
+      actions={actions}
+      onBack={() => undefined}
+      today={TODAY}
+      renderDetail={(task, close) => (
+        <TaskDetailView
+          task={task}
+          comments={comments[task._id] ?? []}
+          history={sampleActivity().filter((a) => a.node._id === task._id)}
+          people={PEOPLE}
+          wsName={Object.fromEntries(WORKSPACES.map((w) => [w._id, w.name]))}
+          onClose={close}
+          actions={{
+            addComment: async (body) => {
+              counter += 1;
+              const c = { _id: `c-new-${counter}`, authorId: "lyc", body, createdAt: Date.now(), mine: true };
+              setComments((all) => ({ ...all, [task._id]: [...(all[task._id] ?? []), c] }));
+            },
+            removeComment: async (id) => {
+              setComments((all) => ({ ...all, [task._id]: (all[task._id] ?? []).filter((c) => c._id !== id) }));
+            },
+          }}
+        />
+      )}
+      savedViews={views}
+      onSaveViews={setViews}
+    />
+  );
 }

@@ -268,6 +268,59 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     expectNoPrivateData(rows, privateIds);
   });
 
+  test("exportData.all：cxuq 的导出只有 EverHarvest，不含私人节点、连线、评论、变更记录、坐标", async () => {
+    const { t, lyc, cxuq, ids, personalTask, privateIds } = await tableSetup();
+    // 私人节点上挂评论 / 变更记录 / 坐标，都带哨兵
+    const extra = await t.run(async (ctx) => {
+      const c = await ctx.db.insert("comments", { nodeId: personalTask, workspaceId: ids.personalWs, authorId: "user_lyc", body: `私人评论 ${SECRET}`, createdAt: 1 });
+      const a = await ctx.db.insert("activityLog", { workspaceId: ids.personalWs, nodeId: personalTask, actorId: "user_lyc", actorKind: "user", action: `改了 ${SECRET}`, at: 1 });
+      await ctx.db.insert("nodeLayouts", { nodeId: personalTask, view: "tree", x: 1, y: 2 });
+      return [c, a];
+    });
+    const mine = await cxuq.query(api.exportData.all, {});
+    expect(mine.workspaces.map((w) => w._id)).toEqual([ids.teamWs]);
+    expect(mine.nodes.map((n) => n._id).sort()).toEqual([ids.teamRoot, ids.teamChild].sort());
+    // EverHarvest 根上面的私人祖先被裁掉
+    expect(mine.nodes.find((n) => n._id === ids.teamRoot)!.parentId).toBeNull();
+    expect(mine.links).toEqual([]);
+    expectNoPrivateData(mine, [...privateIds, ...extra]);
+    // LYC 导出两个空间的全部内容
+    const all = await lyc.query(api.exportData.all, {});
+    expect(all.workspaces).toHaveLength(2);
+    expect(all.comments.map((c) => c._id)).toContain(extra[0]);
+    expect(all.layouts).toHaveLength(1);
+  });
+
+  test("activity / comments：cxuq 看不到私人空间的变更和评论，也看不到连到私人任务的依赖记录", async () => {
+    const { lyc, cxuq, ids, personalTask, privateIds } = await tableSetup();
+    // tableSetup 里已经有 EverHarvest 任务依赖私人任务的连线（记在 EverHarvest 任务上）
+    await lyc.mutation(api.comments.add, { nodeId: personalTask, body: `私人评论 ${SECRET}` });
+    await lyc.mutation(api.nodes.update, { nodeId: personalTask, title: `改名 ${SECRET}` });
+    await lyc.mutation(api.comments.add, { nodeId: ids.teamChild, body: "团队评论" });
+
+    const rows = await cxuq.query(api.activity.recent, { since: 0 });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.workspaceId === ids.teamWs)).toBe(true);
+    expect(rows.some((r) => r.action === "link_add")).toBe(false);
+    expectNoPrivateData(rows, privateIds);
+    expectNoPrivateData(await cxuq.query(api.activity.forNode, { nodeId: ids.teamChild }), privateIds);
+    await expectError(cxuq.query(api.activity.forNode, { nodeId: personalTask }), "NOT_FOUND");
+    await expectError(cxuq.query(api.comments.list, { nodeId: personalTask }), "NOT_FOUND");
+    await expectError(cxuq.mutation(api.comments.add, { nodeId: personalTask, body: "x" }), "NOT_FOUND");
+    // LYC 能看到那条跨空间的依赖记录
+    expect((await lyc.query(api.activity.recent, { since: 0 })).some((r) => r.action === "link_add")).toBe(true);
+  });
+
+  test("savedViews：每个人只看得到自己存的视图", async () => {
+    const { lyc, cxuq } = await tableSetup();
+    await lyc.mutation(api.savedViews.save, { views: [{ id: "v1", name: `私人视图 ${SECRET}` }] });
+    expect(await cxuq.query(api.savedViews.get, {})).toEqual([]);
+    expectNoPrivateData(await cxuq.query(api.savedViews.get, {}), []);
+    await cxuq.mutation(api.savedViews.save, { views: [{ id: "c1", name: "cxuq 的视图" }] });
+    expect(await lyc.query(api.savedViews.get, {})).toEqual([{ id: "v1", name: `私人视图 ${SECRET}` }]);
+    await expect(lyc.mutation(api.savedViews.save, { views: ["x".repeat(70_000)] })).rejects.toThrow(/TOO_LONG/);
+  });
+
   test("links：cxuq 不能连到私人任务，也不能删跨空间的连线", async () => {
     const { cxuq, ids, personalTask, crossLink } = await tableSetup();
     await expectError(cxuq.mutation(api.links.addDependency, { fromId: ids.teamChild, toId: personalTask }), "NOT_FOUND");
