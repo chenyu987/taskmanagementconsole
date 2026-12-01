@@ -127,7 +127,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 
 ## PWA（2026-12-01）
 
-- 可以「添加到主屏幕」（iPhone：Safari 分享 → 添加到主屏幕；安卓：安装应用），全屏打开，图标是思源宋体的「人」（`public/pwa-*.png`）。配置在 `vite.config.ts` 的 `VitePWA`，iPhone 用的 meta 在 `index.html`。
+- 可以「添加到主屏幕」（iPhone：Safari 分享 → 添加到主屏幕；安卓：安装应用），全屏打开。产品名 **LifeOS**（主屏幕、浏览器标签、登录页，中英文都不翻译）。图标是「节点树」：一个蓝色节点分出三个子节点，对应「一切都是节点」（LYC 2026-12-01 从 4 个方案里选的，`public/pwa-*.png`）。配置在 `vite.config.ts` 的 `VitePWA`，iPhone 用的 meta 在 `index.html`。
 - Service worker 只缓存前端自己的文件（应用外壳预缓存，字体用到哪片缓存哪片）；Convex 的请求一律不缓存。
 - 离线能看最近数据：在线时今日视图和任务表把最近一次的数据存进本机 localStorage（`src/lib/offlineSnapshot.ts`），没网时 `App.tsx` 直接显示 `OfflineApp`（只读，顶部提示数据是哪个时间的）。退出登录时清掉快照。离线时不能修改，以后要做离线编辑需要本地队列和冲突处理，另行评估。
 

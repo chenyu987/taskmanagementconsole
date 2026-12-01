@@ -17,9 +17,9 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["apple-touch-icon.png", "favicon-64.png"],
       manifest: {
-        name: "人生操作系统",
-        short_name: "人生",
-        description: "LYC 的人生操作系统：私人和 EverHarvest 的任务、大纲、今日视图",
+        name: "LifeOS",
+        short_name: "LifeOS",
+        description: "LYC 的人生操作系统（LifeOS）：私人和 EverHarvest 的任务、大纲、今日视图",
         lang: "zh-CN",
         start_url: "/",
         scope: "/",

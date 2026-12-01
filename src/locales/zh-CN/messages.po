@@ -63,10 +63,6 @@ msgstr "不能移到它自己下面。"
 msgid "不能这样连：会让两个任务互相等待。"
 msgstr "不能这样连：会让两个任务互相等待。"
 
-#: src/features/auth/SignIn.tsx
-msgid "人生操作系统"
-msgstr "人生操作系统"
-
 #: src/features/tasks/TasksView.tsx
 #: src/features/today/TodayView.tsx
 msgid "今天"

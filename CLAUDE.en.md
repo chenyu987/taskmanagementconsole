@@ -127,7 +127,7 @@ Members and sign-in:
 
 ## PWA (2026-12-01)
 
-- Can be added to the home screen (iPhone: Safari Share → Add to Home Screen; Android: Install app) and opens full screen; the icon is 「人」 in Noto Serif SC (`public/pwa-*.png`). Config is `VitePWA` in `vite.config.ts`; the iPhone meta tags are in `index.html`.
+- Can be added to the home screen (iPhone: Safari Share → Add to Home Screen; Android: Install app) and opens full screen. The product name is **LifeOS** (home screen, browser tab, sign-in page; not translated in either language). The icon is a "node tree": one blue node branching into three child nodes, for "everything is a node" (LYC picked it from 4 options on 2026-12-01; `public/pwa-*.png`). Config is `VitePWA` in `vite.config.ts`; the iPhone meta tags are in `index.html`.
 - The service worker only caches the frontend's own files (the app shell is precached; font slices are cached as they're used). Convex requests are never cached.
 - Recent data offline: while online, the Today view and the task table save their latest data to the device's localStorage (`src/lib/offlineSnapshot.ts`); with no network, `App.tsx` shows `OfflineApp` (read-only, with a banner saying when the data is from). Signing out clears the snapshot. No edits while offline; offline editing would need a local queue and conflict handling, to be evaluated separately.
 

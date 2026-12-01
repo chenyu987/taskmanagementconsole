@@ -63,10 +63,6 @@ msgstr "Can’t move an item under itself."
 msgid "不能这样连：会让两个任务互相等待。"
 msgstr "Can't link these: the two tasks would wait on each other."
 
-#: src/features/auth/SignIn.tsx
-msgid "人生操作系统"
-msgstr "Life OS"
-
 #: src/features/tasks/TasksView.tsx
 #: src/features/today/TodayView.tsx
 msgid "今天"
