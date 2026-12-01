@@ -54,6 +54,7 @@ convex/
   members.ts           member management: list / invite / remove / change role (owners only; enforces the mount rule and "at least one owner")
   nodes.ts             node reads and writes: get / listChildren / outline (whole tree) / create / update / move / remove / restore
   tasks.ts             multi-view table: list (merged task rows across spaces, with project / dependencies / open dependency count) / people (assignable people) / projects
+  today.ts             Today view (home): overdue / to do today / done today / active projects / vision, merged across spaces
   links.ts             dependency links: addDependency / remove (both ends must be accessible; rejects self-links and direct cycles)
   viewer.ts            current user and their spaces
 tests/                 Vitest + convex-test; fixtures.ts creates the lyc / cxuq identities
@@ -88,6 +89,7 @@ LYC currently manages projects with Notion's Tasks + Projects databases, and thi
 - **Permissions unchanged**: the table is just another rendering of the merged view; data is still fetched per space the reader belongs to (permission rule 7). cxuq opening the same view gets only EverHarvest rows.
 - **Phasing**: table + board + saved views are in phase 1 (with the Today view, this is the main daily task UI, and the phase 5 Notion import lands here); the timeline view ships with the gantt in phase 3.
 - **Progress (2026-11-25)**: first version of table + board is in (`#/tasks`): five preset views (all tasks grouped by assignee, board by person, AI to-do, done, dependencies), space filter, inline cell editing, adding / removing dependencies, and dragging cards on the board to change assignee and status. Assigning to AI uses the fixed value `assigneeId = "ai"`; a task can only be assigned to joined members of its space (`INVALID_ASSIGNEE`). Not done yet: a custom filter / sort / group editor and named views saved in `viewPrefs` (for now only the last chosen view is remembered on the device), and column resizing.
+- **Today view (2026-12-01)**: the home page `#/` is now the real Today view (`convex/today.ts` + `src/features/today/`), merged across spaces with a space filter, same as the task table. Rules: "mine" = assigned to me or unassigned; **overdue** = due before today and not done; **to do today** = due today, or started and not yet past due, or in progress, plus tasks completed today (checked, at the end of the list); **active projects** = type=project, not done, either in progress or with some subtasks done; **vision** = the first non-root node with type=vision. "Today" is the browser's local date: the client passes `today` and the local-midnight timestamp. Added the `by_workspace_type` index for this.
 - **Data model**: status `blocked` and node fields `priority`, `actualHours` are in (outline PR). "Logged (written to calendar)" comes with the calendar work in phase 6. Custom fields (adding a column on the fly like Notion) come later; first finish the built-in fields above.
 
 ## Permission rules (hard, most important)
