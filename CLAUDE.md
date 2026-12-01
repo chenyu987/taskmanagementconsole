@@ -48,6 +48,7 @@ convex/
   lib/tree.ts          树位置、子树范围、挂载规则
   lib/order.ts         同级排序键（fractional-indexing 分数索引）
   lib/rollup.ts        进度汇总：沿祖先链重算，某层不变就停
+  lib/activity.ts      写变更记录（所有改节点的入口都调用；同人同节点 10 分钟内的修改合并成一条）
   admin.ts             internal：初始化工作区（命令行运行）
   notionImport.ts      internal：从 Notion Tasks / Projects 导入（按 notionPageId 去重，可重复运行）
   memberships.ts       认领邀请
@@ -59,6 +60,8 @@ convex/
   links.ts             依赖连线：addDependency / remove（两端都要有权限；拒绝自连和直接成环）
   viewer.ts            当前用户和所在空间
   exportData.ts        导出 JSON：当前用户能看到的全部数据（格式见 docs/export-format.md）
+  activity.ts          读变更记录：recent（昨天到今天 / 最近 7 天，#/activity）/ forNode（任务详情里的历史）
+  comments.ts          评论：list / add / remove（跟随节点权限；只有作者能删）
 tests/                 Vitest + convex-test；fixtures.ts 造 lyc / cxuq 两个身份
 src/                   前端（features/ 按功能分目录；lib/useHashRoute.ts 是极简 hash 路由，如 #/members、#/tasks；lib/i18n.ts 语言切换；features/tasks/ 是表格和看板，model.ts 放筛选 / 排序 / 分组纯函数）
   locales/{zh-CN,en}/messages.po   界面翻译文件（`npm run i18n:extract` 生成）
@@ -77,6 +80,7 @@ docs/decisions/        ADR
   - 工作区根节点不能移动或删除（`ROOT_LOCKED`），挂载关系以后单独做；下面挂着别的工作区的子树不能删（`CONTAINS_WORKSPACE`）。
   - 删除 = 整棵子树打上同一个 `deletedAt`；恢复按这个时间戳恢复同一批（前端删除后有「撤销」）。
 - 状态有 backlog / pending / in_progress / blocked / done / cancelled；节点有 `priority`（p0–p2）、`estimatedHours`、`actualHours`。
+- **变更记录**：新建、改字段、换父节点、删除、恢复、加 / 删依赖、评论，都由 `lib/activity.ts` 写进 `activityLog`；以后新增改节点的入口也必须调用它。记录里只存别的节点的 id，读的时候按读者权限解析标题；依赖的另一端读者看不到时整条不显示（cxuq 看不到「EverHarvest 任务依赖某个私人任务」）。界面：首页「变更记录」（`#/activity`），任务表格每行悬停出现「打开详情」，详情里有评论和这个任务的历史。
 - `startedAt` / `completedAt` 只能由 `lib/status.ts` 的 `applyStatusChange` 写：变成 in_progress 写 startedAt（保留首次值），变成 done 写 completedAt，离开 done 清空 completedAt。
 
 ## 多维表格视图（LYC 的需求，2026-11-25）

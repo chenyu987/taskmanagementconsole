@@ -1,0 +1,186 @@
+import { Trans, useLingui } from "@lingui/react/macro";
+import { X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Entry, type ActivityItem } from "@/features/activity/ActivityView";
+import { cn } from "@/lib/utils";
+import { AI_ASSIGNEE, type Person, type Task } from "./model";
+import { statusLabel } from "./TasksView";
+
+export type Comment = { _id: string; authorId: string; body: string; createdAt: number; mine: boolean };
+
+export type DetailActions = {
+  addComment: (body: string) => Promise<unknown>;
+  removeComment: (id: string) => Promise<unknown>;
+};
+
+/**
+ * 任务详情（右侧抽屉）：评论 + 这个任务的变更历史。纯展示，数据由 TaskDetail（真数据）或示例页传入。
+ * Esc 或点右上角关闭；⌘ / Ctrl + 回车发表评论。
+ */
+export function TaskDetailView({
+  task,
+  comments,
+  history,
+  people,
+  wsName,
+  actions,
+  onClose,
+}: {
+  task: Task;
+  comments: Comment[] | undefined;
+  history: ActivityItem[] | undefined;
+  people: Person[];
+  wsName: Record<string, string>;
+  actions: DetailActions;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const names = useMemo(() => new Map(people.map((p) => [p.userId, p.name])), [people]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const send = async () => {
+    const body = draft.trim();
+    if (!body || busy) return;
+    setBusy(true);
+    try {
+      await actions.addComment(body);
+      setDraft("");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const assignee = task.assigneeId === AI_ASSIGNEE ? "AI" : task.assigneeId ? names.get(task.assigneeId) : null;
+  const space = task.area?.title ?? wsName[task.workspaceId];
+
+  return (
+    <aside
+      role="dialog"
+      aria-label={t`任务详情`}
+      className="fixed inset-y-0 right-0 z-30 flex w-full max-w-md flex-col bg-raised shadow-pop"
+    >
+      <header className="flex items-start gap-3 border-b border-line px-6 pb-4 pt-6">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold leading-7 text-ink">{task.title || t`（无标题）`}</h2>
+          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-3">
+            <span>{statusLabel(task.status)}</span>
+            {assignee && <span>{assignee}</span>}
+            {space && <span>{space}</span>}
+            {task.project && <span>{task.project.title}</span>}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t`关闭`}
+          className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+        >
+          <X size={16} />
+        </button>
+      </header>
+
+      <div className="flex-1 overflow-y-auto px-6 py-5">
+        <h3 className="mb-2 text-xs font-medium text-ink-3">
+          <Trans>评论</Trans>
+        </h3>
+        {comments === undefined ? (
+          <p className="text-sm text-ink-3">
+            <Trans>正在加载…</Trans>
+          </p>
+        ) : comments.length === 0 ? (
+          <p className="pb-2 text-sm text-ink-3">
+            <Trans>还没有评论。</Trans>
+          </p>
+        ) : (
+          <ol className="mb-3 space-y-3">
+            {comments.map((c) => (
+              <li key={c._id} className="group/comment text-sm">
+                <p className="flex items-baseline gap-2 text-xs text-ink-3">
+                  <span className="font-medium text-ink-2">{names.get(c.authorId) ?? "—"}</span>
+                  <time className="font-mono tabular-nums">{shortTime(c.createdAt)}</time>
+                  {c.mine && (
+                    <button
+                      type="button"
+                      onClick={() => void actions.removeComment(c._id)}
+                      className="ml-auto opacity-0 transition-opacity duration-150 hover:text-danger group-hover/comment:opacity-100"
+                    >
+                      <Trans>删除</Trans>
+                    </button>
+                  )}
+                </p>
+                <p className="mt-0.5 whitespace-pre-wrap leading-6 text-ink">{c.body}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="rounded-md border border-line focus-within:border-ink-3">
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+            rows={3}
+            aria-label={t`写评论`}
+            placeholder={t`写评论，⌘ + 回车发表`}
+            className="block w-full resize-none bg-transparent px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-3"
+          />
+          <div className="flex justify-end px-2 pb-2">
+            <button
+              type="button"
+              onClick={() => void send()}
+              disabled={!draft.trim() || busy}
+              className={cn(
+                "rounded-sm px-2.5 py-1 text-sm transition-colors duration-150",
+                draft.trim() ? "bg-ink text-canvas hover:opacity-90" : "text-ink-3",
+              )}
+            >
+              <Trans>发表</Trans>
+            </button>
+          </div>
+        </div>
+
+        <h3 className="mb-1 mt-8 text-xs font-medium text-ink-3">
+          <Trans>变更记录</Trans>
+        </h3>
+        {history === undefined ? (
+          <p className="text-sm text-ink-3">
+            <Trans>正在加载…</Trans>
+          </p>
+        ) : history.length === 0 ? (
+          <p className="text-sm text-ink-3">
+            <Trans>还没有变更。</Trans>
+          </p>
+        ) : (
+          <ol>
+            {history.map((item) => (
+              <Entry
+                key={item._id}
+                item={item}
+                actor={item.actorKind === "ai" ? "AI" : (names.get(item.actorId) ?? "—")}
+                people={names}
+                showDate
+              />
+            ))}
+          </ol>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+/** 「12/1 14:05」 */
+function shortTime(ms: number) {
+  const d = new Date(ms);
+  return `${d.getMonth() + 1}/${d.getDate()} ${d.toTimeString().slice(0, 5)}`;
+}

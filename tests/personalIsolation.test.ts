@@ -291,6 +291,26 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     expect(all.layouts).toHaveLength(1);
   });
 
+  test("activity / comments：cxuq 看不到私人空间的变更和评论，也看不到连到私人任务的依赖记录", async () => {
+    const { lyc, cxuq, ids, personalTask, privateIds } = await tableSetup();
+    // tableSetup 里已经有 EverHarvest 任务依赖私人任务的连线（记在 EverHarvest 任务上）
+    await lyc.mutation(api.comments.add, { nodeId: personalTask, body: `私人评论 ${SECRET}` });
+    await lyc.mutation(api.nodes.update, { nodeId: personalTask, title: `改名 ${SECRET}` });
+    await lyc.mutation(api.comments.add, { nodeId: ids.teamChild, body: "团队评论" });
+
+    const rows = await cxuq.query(api.activity.recent, { since: 0 });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.workspaceId === ids.teamWs)).toBe(true);
+    expect(rows.some((r) => r.action === "link_add")).toBe(false);
+    expectNoPrivateData(rows, privateIds);
+    expectNoPrivateData(await cxuq.query(api.activity.forNode, { nodeId: ids.teamChild }), privateIds);
+    await expectError(cxuq.query(api.activity.forNode, { nodeId: personalTask }), "NOT_FOUND");
+    await expectError(cxuq.query(api.comments.list, { nodeId: personalTask }), "NOT_FOUND");
+    await expectError(cxuq.mutation(api.comments.add, { nodeId: personalTask, body: "x" }), "NOT_FOUND");
+    // LYC 能看到那条跨空间的依赖记录
+    expect((await lyc.query(api.activity.recent, { since: 0 })).some((r) => r.action === "link_add")).toBe(true);
+  });
+
   test("links：cxuq 不能连到私人任务，也不能删跨空间的连线", async () => {
     const { cxuq, ids, personalTask, crossLink } = await tableSetup();
     await expectError(cxuq.mutation(api.links.addDependency, { fromId: ids.teamChild, toId: personalTask }), "NOT_FOUND");

@@ -7,6 +7,11 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#: src/features/activity/ActivityView.tsx
+#: src/features/tasks/TaskDetailView.tsx
+msgid "（无标题）"
+msgstr "(untitled)"
+
 #: src/features/tasks/TasksView.tsx
 msgid "{days} 天前"
 msgstr "{days}d ago"
@@ -18,6 +23,38 @@ msgstr "in {days}d"
 #: src/features/tasks/TasksView.tsx
 msgid "{est} 小时"
 msgstr "{est}h"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 修改了 {what}"
+msgstr "{who} edited {what}"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 删除了 {what}"
+msgstr "{who} deleted {what}"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 去掉了 {what} 对 {other} 的依赖"
+msgstr "{who} removed {what}'s dependency on {other}"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 恢复了 {what}"
+msgstr "{who} restored {what}"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 把 {what} 移到了 {to} 下面"
+msgstr "{who} moved {what} under {to}"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 新建了 {what}"
+msgstr "{who} created {what}"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 让 {what} 依赖 {other}"
+msgstr "{who} made {what} depend on {other}"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 评论了 {what}"
+msgstr "{who} commented on {what}"
 
 #: src/features/tasks/TasksView.tsx
 msgid "AI 待办"
@@ -67,6 +104,7 @@ msgstr "Can't link these: the two tasks would wait on each other."
 msgid "人生操作系统"
 msgstr "Life OS"
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/today/TodayView.tsx
 msgid "今天"
@@ -95,6 +133,11 @@ msgctxt "page"
 msgid "任务"
 msgstr "Tasks"
 
+#: src/features/tasks/TaskDetailView.tsx
+msgid "任务详情"
+msgstr "Task details"
+
+#: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "优先级"
 msgstr "Priority"
@@ -119,15 +162,33 @@ msgstr "All"
 msgid "全部任务"
 msgstr "All tasks"
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "全部空间"
 msgstr "All spaces"
+
+#: src/features/tasks/TaskDetailView.tsx
+msgid "关闭"
+msgstr "Close"
 
 #: src/features/tasks/TasksView.tsx
 msgid "内容太长了。"
 msgstr "That's too long."
 
+#: src/features/activity/ActivityView.tsx
+msgid "最近 7 天"
+msgstr "Last 7 days"
+
+#: src/features/tasks/TaskDetailView.tsx
+msgid "写评论"
+msgstr "Write a comment"
+
+#: src/features/tasks/TaskDetailView.tsx
+msgid "写评论，⌘ + 回车发表"
+msgstr "Write a comment, ⌘ + Enter to post"
+
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TaskDetailView.tsx
 msgid "删除"
 msgstr "Delete"
 
@@ -152,15 +213,26 @@ msgstr "Plan in Tasks"
 msgid "去掉依赖"
 msgstr "Remove dependency"
 
+#: src/features/tasks/TaskDetailView.tsx
+msgid "发表"
+msgstr "Post"
+
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "取消"
 msgstr "Cancelled"
 
+#: src/features/activity/ActivityView.tsx
+#: src/features/home/Home.tsx
+#: src/features/tasks/TaskDetailView.tsx
+msgid "变更记录"
+msgstr "Activity"
+
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能管理成员。"
 msgstr "Only owners can manage members."
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "备注"
 msgstr "Notes"
@@ -179,6 +251,7 @@ msgstr "Done"
 msgid "实际"
 msgstr "Actual"
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "实际工时"
 msgstr "Actual hours"
@@ -228,6 +301,7 @@ msgstr "Invited {target}. Ask them to open the sign-in page, tap “Invited and 
 msgid "已邀请，等对方注册"
 msgstr "Invited, waiting for them to sign up"
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "开始"
 msgstr "Start"
@@ -253,6 +327,7 @@ msgstr "Member"
 msgid "成员能看到并编辑所在空间里的全部内容，看不到其他空间。"
 msgstr "Members can see and edit everything in their spaces, and nothing outside them."
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "截止"
 msgstr "Due"
@@ -260,6 +335,10 @@ msgstr "Due"
 #: src/features/members/MembersView.tsx
 msgid "所有者"
 msgstr "Owner"
+
+#: src/features/tasks/TasksView.tsx
+msgid "打开详情"
+msgstr "Open details"
 
 #: src/features/outline/OutlineView.tsx
 msgid "折叠"
@@ -329,6 +408,18 @@ msgstr "Untitled"
 msgid "无状态"
 msgstr "No status"
 
+#: src/features/activity/ActivityView.tsx
+msgid "时间范围"
+msgstr "Time range"
+
+#: src/features/activity/ActivityView.tsx
+msgid "昨天"
+msgstr "Yesterday"
+
+#: src/features/activity/ActivityView.tsx
+msgid "昨天到今天"
+msgstr "Yesterday to today"
+
 #: src/features/outline/OutlineView.tsx
 msgid "更多"
 msgstr "More"
@@ -347,6 +438,7 @@ msgstr "Mark done / not done"
 msgid "标为未完成"
 msgstr "Mark not done"
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "标题"
@@ -357,8 +449,10 @@ msgid "标题太长了。"
 msgstr "The title is too long."
 
 #: src/App.tsx
+#: src/features/activity/ActivityView.tsx
 #: src/features/members/MembersView.tsx
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TaskDetailView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/today/TodayView.tsx
 msgid "正在加载…"
@@ -394,6 +488,7 @@ msgstr "No assignee"
 msgid "点击切换角色"
 msgstr "Click to change role"
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "状态"
@@ -423,6 +518,7 @@ msgstr "Remove"
 msgid "空行按 ⌫"
 msgstr "⌫ on an empty line"
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/members/MembersView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "空间"
@@ -445,6 +541,7 @@ msgstr "Note"
 msgid "等 {deps} 项"
 msgstr "Waiting on {deps}"
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "类型"
 msgstr "Type"
@@ -477,6 +574,10 @@ msgstr "Set a password (at least 10 characters)"
 msgid "设置密码并登录"
 msgstr "Set password and sign in"
 
+#: src/features/tasks/TaskDetailView.tsx
+msgid "评论"
+msgstr "Comments"
+
 #: src/features/auth/SignIn.tsx
 msgid "请稍候…"
 msgstr "One moment…"
@@ -485,10 +586,12 @@ msgstr "One moment…"
 msgid "请让空间的所有者用你的登录邮箱邀请你。"
 msgstr "Ask a space owner to invite the email you signed in with."
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "负责人"
 msgstr "Assignee"
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "返回"
 msgstr "Back"
@@ -497,6 +600,14 @@ msgstr "Back"
 #: src/features/outline/OutlineView.tsx
 msgid "返回今天"
 msgstr "Back to Today"
+
+#: src/features/tasks/TaskDetailView.tsx
+msgid "还没有变更。"
+msgstr "No changes yet."
+
+#: src/features/tasks/TaskDetailView.tsx
+msgid "还没有评论。"
+msgstr "No comments yet."
 
 #: src/features/tasks/TasksView.tsx
 msgid "这个人不在任务所在的空间里，不能指派。"
@@ -517,6 +628,10 @@ msgstr "This account hasn’t joined any space yet."
 #: src/features/members/MembersView.tsx
 msgid "这个邮箱已经在这个空间里了。"
 msgstr "This email is already in this space."
+
+#: src/features/activity/ActivityView.tsx
+msgid "这段时间没有变化。"
+msgstr "Nothing changed in this period."
 
 #: src/features/outline/OutlineView.tsx
 msgid "这里还是空的。点这里开始写。"
@@ -568,6 +683,7 @@ msgstr "Project"
 msgid "预估"
 msgstr "Est."
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "预估工时"
 msgstr "Estimated hours"

@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { assertLink, assertNode } from "./lib/access";
+import { logActivity } from "./lib/activity";
 import { authedMutation } from "./lib/functions";
 
 /**
@@ -13,7 +14,7 @@ function fail(code: string): never {
 export const addDependency = authedMutation({
   args: { fromId: v.id("nodes"), toId: v.id("nodes") },
   handler: async (ctx, { fromId, toId }) => {
-    await assertNode(ctx, ctx.viewer, fromId);
+    const from = await assertNode(ctx, ctx.viewer, fromId);
     await assertNode(ctx, ctx.viewer, toId);
     if (fromId === toId) fail("INVALID_LINK");
     const existing = await ctx.db
@@ -28,14 +29,19 @@ export const addDependency = authedMutation({
       .withIndex("by_from", (q) => q.eq("fromId", toId).eq("kind", "depends_on"))
       .collect();
     if (reverse.some((l) => l.toId === fromId)) fail("INVALID_LINK");
-    return await ctx.db.insert("nodeLinks", { fromId, toId, kind: "depends_on", createdAt: Date.now() });
+    const id = await ctx.db.insert("nodeLinks", { fromId, toId, kind: "depends_on", createdAt: Date.now() });
+    // 记在依赖方（from）上；另一端的标题读的时候按权限解析（见 convex/activity.ts）
+    await logActivity(ctx, ctx.viewer, from, "link_add", { otherId: toId, kind: "depends_on" });
+    return id;
   },
 });
 
 export const remove = authedMutation({
   args: { linkId: v.id("nodeLinks") },
   handler: async (ctx, { linkId }) => {
-    await assertLink(ctx, ctx.viewer, linkId);
+    const link = await assertLink(ctx, ctx.viewer, linkId);
     await ctx.db.delete(linkId);
+    const from = await ctx.db.get(link.fromId);
+    if (from) await logActivity(ctx, ctx.viewer, from, "link_remove", { otherId: link.toId, kind: link.kind });
   },
 });

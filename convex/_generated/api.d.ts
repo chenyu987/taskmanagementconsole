@@ -8,13 +8,16 @@
  * @module
  */
 
+import type * as activity from "../activity.js";
 import type * as admin from "../admin.js";
 import type * as apiTokens from "../apiTokens.js";
 import type * as auth from "../auth.js";
+import type * as comments from "../comments.js";
 import type * as exportData from "../exportData.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as lib_access from "../lib/access.js";
+import type * as lib_activity from "../lib/activity.js";
 import type * as lib_apiTokens from "../lib/apiTokens.js";
 import type * as lib_email from "../lib/email.js";
 import type * as lib_functions from "../lib/functions.js";
@@ -39,13 +42,16 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  activity: typeof activity;
   admin: typeof admin;
   apiTokens: typeof apiTokens;
   auth: typeof auth;
+  comments: typeof comments;
   exportData: typeof exportData;
   http: typeof http;
   invites: typeof invites;
   "lib/access": typeof lib_access;
+  "lib/activity": typeof lib_activity;
   "lib/apiTokens": typeof lib_apiTokens;
   "lib/email": typeof lib_email;
   "lib/functions": typeof lib_functions;
