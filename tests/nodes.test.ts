@@ -131,6 +131,42 @@ describe("大纲编辑", () => {
     expect(await errCode(lyc.mutation(api.nodes.remove, { nodeId: ids.personalRoot }))).toBe("ROOT_LOCKED");
   });
 
+  test("删除时子节点上移一层（lift）：保持顺序、改写路径；撤销能还原", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const p = ids.teamChild;
+    await lyc.mutation(api.nodes.create, { parentId: p, title: "前" });
+    const a = await lyc.mutation(api.nodes.create, { parentId: p, title: "A" });
+    await lyc.mutation(api.nodes.create, { parentId: p, title: "后" });
+    const a1 = await lyc.mutation(api.nodes.create, { parentId: a, title: "A1" });
+    const a2 = await lyc.mutation(api.nodes.create, { parentId: a, title: "A2", status: "done" });
+    const a11 = await lyc.mutation(api.nodes.create, { parentId: a1, title: "A1-1" });
+
+    const res = await lyc.mutation(api.nodes.remove, { nodeId: a, children: "lift" });
+    expect(res.liftedIds).toEqual([a1, a2]);
+    const kids = await lyc.query(api.nodes.listChildren, { parentId: p });
+    expect(kids.map((n) => n.title)).toEqual(["前", "A1", "A2", "后"]);
+    const deep = await lyc.query(api.nodes.get, { nodeId: a11 });
+    expect(deep.parentId).toBe(a1);
+    expect(deep.ancestorIds).not.toContain(a);
+    expect(deep.path).not.toContain(a);
+    expect(await errCode(lyc.query(api.nodes.get, { nodeId: a }))).toBe("NOT_FOUND");
+    // 进度汇总跟着子节点走
+    expect((await lyc.query(api.nodes.get, { nodeId: p })).rollup).toEqual({ done: 1, total: 1 });
+
+    // 撤销 = 恢复节点 + 把子节点按原顺序挪回去
+    await lyc.mutation(api.nodes.restore, { nodeId: a });
+    await lyc.mutation(api.nodes.move, { nodeId: a1, parentId: a, afterId: null });
+    await lyc.mutation(api.nodes.move, { nodeId: a2, parentId: a, afterId: a1 });
+    expect((await lyc.query(api.nodes.listChildren, { parentId: p })).map((n) => n.title)).toEqual(["前", "A", "后"]);
+    expect((await lyc.query(api.nodes.listChildren, { parentId: a })).map((n) => n.title)).toEqual(["A1", "A2"]);
+    expect((await lyc.query(api.nodes.get, { nodeId: a11 })).ancestorIds).toContain(a);
+    // 没有子节点时 lift 等于普通删除；cxuq 碰不到私人节点
+    const lone = await lyc.mutation(api.nodes.create, { parentId: p, title: "单个" });
+    expect((await lyc.mutation(api.nodes.remove, { nodeId: lone, children: "lift" })).liftedIds).toEqual([]);
+    expect(await errCode(cxuq.mutation(api.nodes.remove, { nodeId: ids.personalChild, children: "lift" }))).toBe("NOT_FOUND");
+    expect(await errCode(lyc.mutation(api.nodes.remove, { nodeId: ids.teamRoot, children: "lift" }))).toBe("ROOT_LOCKED");
+  });
+
   test("大纲：LYC 从「人生」看到全部，cxuq 从 EverHarvest 根开始", async () => {
     const { lyc, cxuq, ids } = await setup();
     const mine = await lyc.query(api.nodes.outline, {});

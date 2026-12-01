@@ -38,7 +38,8 @@ export type OutlineActions = {
   create: (parentId: string, afterId: string | null | undefined, title: string) => Promise<string>;
   update: (id: string, patch: OutlinePatch) => Promise<void>;
   move: (id: string, parentId: string, afterId?: string | null) => Promise<void>;
-  remove: (id: string) => Promise<void>;
+  /** children：子节点怎么处理（默认整棵子树一起删）。返回上移了的子节点，撤销时挪回去 */
+  remove: (id: string, children?: "delete" | "lift") => Promise<{ liftedIds: string[] } | void>;
   restore: (id: string) => Promise<void>;
 };
 
@@ -123,7 +124,9 @@ export function OutlineView({
 
   const [focus, setFocus] = useState<Focus | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [undo, setUndo] = useState<{ id: string; title: string } | null>(null);
+  const [undo, setUndo] = useState<{ id: string; title: string; lifted: string[] } | null>(null);
+  /** 删除有子节点的节点前，问子节点怎么处理 */
+  const [asking, setAsking] = useState<Row | null>(null);
   const [showKeys, setShowKeys] = useState(false);
 
   useEffect(() => {
@@ -199,17 +202,18 @@ export function OutlineView({
       else return;
       setFocus({ id: n._id, caret });
     },
-    async remove(row, focusPrev) {
+    async remove(row, focusPrev, children = "delete") {
       const n = row.node;
       const idx = rows.findIndex((r) => r.node._id === n._id);
       const target = rows[idx - 1] ?? rows[idx + 1];
-      const ok = await run(async () => {
-        await actions.remove(n._id);
-        return true;
-      });
-      if (!ok) return;
-      setUndo({ id: n._id, title: n.title });
+      const res = await run(async () => (await actions.remove(n._id, children)) ?? { liftedIds: [] });
+      if (!res) return;
+      setUndo({ id: n._id, title: n.title, lifted: res.liftedIds });
       if (target && focusPrev) setFocus({ id: target.node._id, caret: "end" });
+    },
+    askRemove(row) {
+      if (row.hasChildren) setAsking(row);
+      else void ops.remove(row, false);
     },
     arrow(row, dir, caret) {
       const idx = rows.findIndex((r) => r.node._id === row.node._id);
@@ -336,6 +340,18 @@ export function OutlineView({
         )}
       </section>
 
+      {asking && (
+        <RemoveChoice
+          title={asking.node.title}
+          count={tree.children.get(asking.node._id)?.length ?? 0}
+          onPick={(children) => {
+            const row = asking;
+            setAsking(null);
+            if (children) void ops.remove(row, false, children);
+          }}
+        />
+      )}
+
       {(error || undo) && (
         <div
           role="status"
@@ -349,10 +365,16 @@ export function OutlineView({
               <button
                 type="button"
                 onClick={() => {
-                  const id = undo!.id;
+                  const { id, lifted } = undo!;
                   setUndo(null);
                   void run(async () => {
                     await actions.restore(id);
+                    // 删除时上移的子节点按原顺序挪回去
+                    let prev: string | null = null;
+                    for (const kid of lifted) {
+                      await actions.move(kid, id, prev);
+                      prev = kid;
+                    }
                     setFocus({ id, caret: "end" });
                   });
                 }}
@@ -373,7 +395,9 @@ type RowOps = {
   indent: (row: Row, caret: Caret) => Promise<void>;
   outdent: (row: Row, caret: Caret) => Promise<void>;
   shift: (row: Row, dir: -1 | 1, caret: Caret) => Promise<void>;
-  remove: (row: Row, focusPrev: boolean) => Promise<void>;
+  remove: (row: Row, focusPrev: boolean, children?: "delete" | "lift") => Promise<void>;
+  /** 菜单里点删除：有子节点就先问怎么处理 */
+  askRemove: (row: Row) => void;
   arrow: (row: Row, dir: -1 | 1, caret: Caret) => void;
   toggleDone: (row: Row) => void;
   setCollapsed: (row: Row, collapsed: boolean) => void;
@@ -571,13 +595,57 @@ function OutlineRow({
               }}
               onDelete={() => {
                 setMenuOpen(false);
-                void ops.remove(row, false);
+                ops.askRemove(row);
               }}
             />
           )}
         </div>
       </div>
     </li>
+  );
+}
+
+/** 删除有子节点的节点：子节点上移一层，还是一起删除。Esc 取消 */
+function RemoveChoice({
+  title,
+  count,
+  onPick,
+}: {
+  title: string;
+  count: number;
+  onPick: (children: "delete" | "lift" | null) => void;
+}) {
+  const { t } = useLingui();
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === "Escape" && onPick(null);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onPick]);
+  const name = title || t`无标题`;
+  const btn = "rounded-sm px-3 py-1.5 text-sm transition-colors duration-150";
+  return (
+    <div
+      role="alertdialog"
+      aria-label={t`删除`}
+      className="fixed bottom-6 left-1/2 z-30 w-[min(28rem,calc(100vw-3rem))] -translate-x-1/2 rounded-md bg-raised p-4 shadow-pop"
+    >
+      <p className="text-sm leading-6 text-ink">
+        <Trans>
+          「{name}」下面有 {count} 项，怎么处理？
+        </Trans>
+      </p>
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={() => onPick(null)} className={cn(btn, "text-ink-3 hover:text-ink")}>
+          <Trans context="action">取消</Trans>
+        </button>
+        <button type="button" onClick={() => onPick("delete")} className={cn(btn, "text-danger hover:bg-fill")}>
+          <Trans>连同下面一起删除</Trans>
+        </button>
+        <button autoFocus type="button" onClick={() => onPick("lift")} className={cn(btn, "bg-ink text-canvas hover:opacity-90")}>
+          <Trans>下面的内容上移一层</Trans>
+        </button>
+      </div>
+    </div>
   );
 }
 
