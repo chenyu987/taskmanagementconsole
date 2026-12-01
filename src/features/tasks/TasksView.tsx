@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, CircleDot, Hash, Loader, Plus, Text, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, CircleDot, Hash, Loader, PanelRightOpen, Plus, Text, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -51,7 +51,7 @@ export type TasksActions = {
 
 export type Workspace = { _id: string; name: string };
 
-function statusLabel(s: Status) {
+export function statusLabel(s: Status) {
   switch (s) {
     case "backlog":
       return tGlobal`以后再说`;
@@ -157,6 +157,7 @@ export function TasksView({
   actions,
   onBack,
   today = todayString(),
+  renderDetail,
 }: {
   tasks: Task[] | undefined;
   people: Person[];
@@ -164,9 +165,13 @@ export function TasksView({
   actions: TasksActions;
   onBack: () => void;
   today?: string;
+  /** 任务详情抽屉（评论 + 变更历史），由真数据页或示例页提供 */
+  renderDetail?: (task: Task, close: () => void) => ReactNode;
 }) {
   const { t } = useLingui();
   const [presetId, setPresetId] = useState<PresetId>(loadPreset);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openTask = openId ? tasks?.find((x) => x._id === openId) : undefined;
   const [space, setSpace] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const preset = PRESETS.find((p) => p.id === presetId)!;
@@ -202,6 +207,7 @@ export function TasksView({
     actions,
     multiSpace: workspaces.length > 1,
     defaults: presetDefaults(presetId),
+    open: renderDetail ? setOpenId : undefined,
   };
 
   const rows = useMemo(() => (tasks ? applyPreset(tasks, preset, space) : []), [tasks, preset, space]);
@@ -275,6 +281,8 @@ export function TasksView({
         </>
       )}
 
+      {openTask && renderDetail?.(openTask, () => setOpenId(null))}
+
       {error && (
         <div
           role="status"
@@ -301,6 +309,8 @@ type Ctx = {
   space: string | null;
   /** 在这个视图里新建时默认带上的值，让新任务留在当前视图里 */
   defaults: TaskPatch;
+  /** 打开任务详情（没有详情抽屉时为空） */
+  open?: (id: string) => void;
 };
 
 function presetDefaults(id: PresetId): TaskPatch {
@@ -514,6 +524,17 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
           // 表格里不放勾选框（LYC 要求，和 Notion 一样），完成看「状态」列；文字不划线，只淡一档（DESIGN.md「完成状态」）
           className={cn("text-ink", task.status === "done" && "text-ink-2", task.status === "cancelled" && "text-ink-3")}
         />
+        {ctx.open && (
+          <button
+            type="button"
+            onClick={() => ctx.open!(task._id)}
+            aria-label={t`打开详情`}
+            title={t`打开详情`}
+            className="grid size-6 shrink-0 place-items-center rounded-sm text-ink-3 opacity-0 transition-opacity duration-150 hover:bg-line/60 hover:text-ink focus-visible:opacity-100 group-hover/row:opacity-100"
+          >
+            <PanelRightOpen size={14} />
+          </button>
+        )}
       </div>
       <div role="cell" className={cell}>
         <AssigneePicker ctx={ctx} task={task} onPick={(assigneeId) => up({ assigneeId })} />

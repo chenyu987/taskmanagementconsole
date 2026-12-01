@@ -2,6 +2,7 @@ import { useConvex, useMutation, useQuery } from "convex/react";
 import { useMemo } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { TaskDetail } from "./TaskDetail";
 import { TasksView, type TasksActions } from "./TasksView";
 
 /** 多维表格（真数据）。路由：#/tasks */
@@ -64,6 +65,14 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       workspaces={workspaces}
       actions={actions}
       onBack={onBack}
+      renderDetail={(task, close) => (
+        <TaskDetail
+          task={task}
+          people={people ?? []}
+          wsName={Object.fromEntries(workspaces.map((w) => [w._id, w.name]))}
+          onClose={close}
+        />
+      )}
     />
   );
 }

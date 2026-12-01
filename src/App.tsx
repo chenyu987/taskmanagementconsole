@@ -1,5 +1,6 @@
 import { Trans } from "@lingui/react/macro";
 import { AuthLoading, Authenticated, Unauthenticated } from "convex/react";
+import { ActivityPage } from "@/features/activity/ActivityPage";
 import { SignIn } from "@/features/auth/SignIn";
 import { Home } from "@/features/home/Home";
 import { MembersPage } from "@/features/members/MembersPage";
@@ -26,6 +27,8 @@ export default function App() {
         <LocaleSync />
         {route === "/members" ? (
           <MembersPage onBack={() => navigate("/")} />
+        ) : route === "/activity" ? (
+          <ActivityPage onBack={() => navigate("/")} />
         ) : route === "/tasks" ? (
           <TasksPage onBack={() => navigate("/")} />
         ) : route === "/outline" || route.startsWith("/outline/") ? (

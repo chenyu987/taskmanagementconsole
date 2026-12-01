@@ -155,6 +155,8 @@ export default defineSchema({
     actorId: v.string(),
     actorKind: v.union(v.literal("user"), v.literal("ai")),
     action: v.string(),
+    // 节点当时的标题快照（节点进回收站后还能显示「删除了 X」）
+    title: v.optional(v.string()),
     changes: v.optional(v.any()),
     at: v.number(),
   })

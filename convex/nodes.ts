@@ -4,6 +4,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { nodePriority, nodeStatus } from "./schema";
 import { assertNode, canAccessWorkspace, errors, redactNode, type Viewer } from "./lib/access";
 import { authedMutation, authedQuery } from "./lib/functions";
+import { logActivity, logUpdate } from "./lib/activity";
 import { sortKeyAt } from "./lib/order";
 import { refreshRollups } from "./lib/rollup";
 import { applyStatusChange } from "./lib/status";
@@ -173,6 +174,10 @@ export const create = authedMutation({
     });
     await ctx.db.patch(id, positionUnder(parent, id));
     if (status) await refreshRollups(ctx, parentId);
+    await logActivity(ctx, ctx.viewer, { _id: id, workspaceId: parent.workspaceId, title }, "create", {
+      parentId,
+      ...(status ? { status } : {}),
+    }, now);
     return id;
   },
 });
@@ -212,6 +217,7 @@ export const update = authedMutation({
     }
     await ctx.db.patch(nodeId, patch);
     if ("status" in patch) await refreshRollups(ctx, node.parentId);
+    await logUpdate(ctx, ctx.viewer, node, patch, patch.updatedAt!);
   },
 });
 
@@ -248,6 +254,8 @@ export const move = authedMutation({
     if (oldParentId !== parentId) {
       await refreshRollups(ctx, oldParentId);
       await refreshRollups(ctx, parentId);
+      // 只在换了父节点时记；同级上下挪不记
+      await logActivity(ctx, ctx.viewer, node, "move", { fromParentId: oldParentId ?? null, toParentId: parentId });
     }
   },
 });
@@ -263,6 +271,7 @@ export const remove = authedMutation({
     const deletedAt = Date.now();
     for (const d of all) if (d.deletedAt === undefined) await ctx.db.patch(d._id, { deletedAt });
     await refreshRollups(ctx, node.parentId);
+    await logActivity(ctx, ctx.viewer, node, "delete", undefined, deletedAt);
     return { deletedAt };
   },
 });
@@ -287,5 +296,6 @@ export const restore = authedMutation({
       if (d.deletedAt === node.deletedAt) await ctx.db.patch(d._id, { deletedAt: undefined });
     }
     await refreshRollups(ctx, node.parentId);
+    await logActivity(ctx, ctx.viewer, node, "restore");
   },
 });
