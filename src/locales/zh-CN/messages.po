@@ -23,6 +23,10 @@ msgstr "{est} 小时"
 msgid "AI 待办"
 msgstr "AI 待办"
 
+#: src/features/tasks/TasksView.tsx
+msgid "上一层"
+msgstr "上一层"
+
 #: src/features/outline/OutlineView.tsx
 msgid "上一级已经删除了，先恢复上一级。"
 msgstr "上一级已经删除了，先恢复上一级。"
@@ -34,6 +38,10 @@ msgstr "上一行 / 下一行"
 #: src/features/outline/OutlineView.tsx
 msgid "上移 / 下移"
 msgstr "上移 / 下移"
+
+#: src/features/tasks/TasksView.tsx
+msgid "下一层"
+msgstr "下一层"
 
 #: src/features/outline/OutlineView.tsx
 msgid "下面挂着别的空间，不能整个删除。"
@@ -163,6 +171,10 @@ msgstr "实际工时"
 msgid "密码"
 msgstr "密码"
 
+#: src/features/tasks/TasksView.tsx
+msgid "层级"
+msgstr "层级"
+
 #: src/features/outline/OutlineView.tsx
 msgid "展开"
 msgstr "展开"
@@ -245,6 +257,10 @@ msgstr "折叠 / 展开"
 #: src/features/tasks/TasksView.tsx
 msgid "按人看板"
 msgstr "按人看板"
+
+#: src/features/tasks/TasksView.tsx
+msgid "搜索要挂到哪个节点下面"
+msgstr "搜索要挂到哪个节点下面"
 
 #: src/features/tasks/TasksView.tsx
 msgid "搜索要等的任务"

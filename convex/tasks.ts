@@ -13,6 +13,7 @@ import { authedQuery } from "./lib/functions";
 const STATUSES = ["in_progress", "blocked", "pending", "done", "backlog", "cancelled"] as const;
 
 type Ref = { _id: Id<"nodes">; title: string; status?: Doc<"nodes">["status"] };
+type TreeRef = { _id: Id<"nodes">; title: string; type: string; status?: Doc<"nodes">["status"] };
 
 export const list = authedQuery({
   args: {},
@@ -46,6 +47,23 @@ export const list = authedQuery({
               project = { _id: a._id, title: a.title };
               break;
             }
+          }
+
+          // 上一层 / 下一层：直接父节点和直接子节点，只给读者看得到的（父节点已经过 redactNode 裁剪）
+          let parent: TreeRef | null = null;
+          if (r.parentId) {
+            const p = await get(r.parentId);
+            if (visible(p)) parent = { _id: p._id, title: p.title, type: p.type, status: p.status };
+          }
+          const kids = await ctx.db
+            .query("nodes")
+            .withIndex("by_parent_sort", (q) => q.eq("parentId", n._id))
+            .collect();
+          const children: TreeRef[] = [];
+          for (const k of kids) {
+            if (!visible(k)) continue;
+            docs.set(k._id, k);
+            children.push({ _id: k._id, title: k.title, type: k.type, status: k.status });
           }
 
           const out = await ctx.db
@@ -84,6 +102,10 @@ export const list = authedQuery({
             notes: n.notes,
             createdAt: n.createdAt,
             project,
+            parent,
+            children,
+            // 层级：在读者看得到的树里是第几层（工作区根 = 0）。用 redactNode 之后的 depth，不泄露上面的私人层数
+            depth: r.depth,
             dependsOn,
             blocking,
             openDeps: dependsOn.filter((d) => d.status !== "done" && d.status !== "cancelled").length,
@@ -113,6 +135,30 @@ export const people = authedQuery({
       }
     }
     return [...byUser.values()].map((p) => ({ ...p, isMe: p.userId === ctx.viewer.userId }));
+  },
+});
+
+/**
+ * 「上一层」选择器的候选：某个空间里所有没删除的节点（含空间根节点）。
+ * 只能在同一个空间里移动（CROSS_WORKSPACE），所以按任务所在空间取数；ancestorIds 经 redactNode 裁剪，
+ * 前端用它排除自己的子孙（服务端 move 也会拒绝 INVALID_MOVE）。
+ */
+export const parentOptions = authedQuery({
+  args: { workspaceId: v.id("workspaces") },
+  handler: async (ctx, { workspaceId }) => {
+    assertWorkspace(ctx.viewer, workspaceId);
+    const all = await ctx.db
+      .query("nodes")
+      .withIndex("by_workspace_path", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    const cache = new Map<Id<"nodes">, Id<"workspaces"> | null>();
+    const out = [];
+    for (const n of all) {
+      if (n.deletedAt !== undefined) continue;
+      const r = await redactNode(ctx, ctx.viewer, n, cache);
+      out.push({ _id: n._id, title: n.title, type: n.type, depth: r.depth, ancestorIds: r.ancestorIds });
+    }
+    return out;
   },
 });
 

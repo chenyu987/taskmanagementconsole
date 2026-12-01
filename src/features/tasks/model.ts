@@ -8,6 +8,10 @@ export type { Status };
 export type Priority = "p0" | "p1" | "p2";
 
 export type Ref = { linkId?: string; _id: string; title: string; status?: Status };
+/** 树上的相邻节点（上一层 / 下一层），可能是项目、领域等没有状态的节点 */
+export type TreeRef = { _id: string; title: string; type: string; status?: Status };
+/** 「上一层」选择器的候选节点 */
+export type NodeOption = { _id: string; title: string; type: string; depth: number; ancestorIds: string[] };
 
 export type Task = {
   _id: string;
@@ -26,6 +30,12 @@ export type Task = {
   notes?: string;
   createdAt: number;
   project: Ref | null;
+  /** 上一层：直接父节点（读者看不到时为 null） */
+  parent: TreeRef | null;
+  /** 下一层：直接子节点 */
+  children: TreeRef[];
+  /** 层级：在读者看得到的树里是第几层（空间根 = 0） */
+  depth: number;
   dependsOn: Ref[];
   blocking: Ref[];
   openDeps: number;

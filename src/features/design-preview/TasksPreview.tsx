@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { TasksView, type TaskPatch, type TasksActions } from "@/features/tasks/TasksView";
-import { AI_ASSIGNEE, type Person, type Task } from "@/features/tasks/model";
+import { AI_ASSIGNEE, type NodeOption, type Person, type Task } from "@/features/tasks/model";
 
 /**
  * 设计确认 / 截图用：多维表格的样例数据，写操作在内存里完成（可以真的改状态、拖卡片）。
@@ -20,19 +20,32 @@ const PEOPLE: Person[] = [
 const season = { _id: "season", title: "2026–27 雪季上架" };
 const job = { _id: "job", title: "求职" };
 
+/** 树上没有状态的节点（空间根、领域、项目）：用来算上一层 / 下一层 / 层级。EverHarvest 的根挂在私人根下面 */
+type Plain = { _id: string; title: string; type: string; workspaceId: string; parentId?: string };
+const PLAIN: Plain[] = [
+  { _id: "p-root", title: "人生", type: "vision", workspaceId: P },
+  { _id: "career", title: "事业", type: "area", workspaceId: P, parentId: "p-root" },
+  { _id: "health", title: "健康", type: "area", workspaceId: P, parentId: "p-root" },
+  { _id: "job", title: job.title, type: "project", workspaceId: P, parentId: "career" },
+  { _id: "e-root", title: "EverHarvest", type: "area", workspaceId: E, parentId: "career" },
+  { _id: "season", title: season.title, type: "project", workspaceId: E, parentId: "e-root" },
+];
+
 type Seed = Partial<Task> & Pick<Task, "_id" | "title" | "workspaceId" | "status">;
 const SEED: Seed[] = [
   { _id: "ikon", title: "更新 Ikon Pass 价格表", workspaceId: E, status: "in_progress", assigneeId: "team", priority: "p0", startDate: "2026-11-23", dueDate: "2026-11-26", estimatedHours: 3, actualHours: 2, project: season },
   { _id: "epic", title: "确认 Epic Pass 团购报价", workspaceId: E, status: "blocked", assigneeId: "lyc", priority: "p0", dueDate: "2026-11-24", estimatedHours: 1, project: season, notes: "等 Vail 回邮件" },
   { _id: "listing", title: "上架页面文案（中英文）", workspaceId: E, status: "pending", assigneeId: "team", priority: "p1", dueDate: "2026-11-28", estimatedHours: 2, project: season },
+  { _id: "listing-zh", title: "中文文案", workspaceId: E, status: "done", assigneeId: "team", parentId: "listing", completedAt: Date.UTC(2026, 10, 24, 6) },
+  { _id: "listing-en", title: "英文文案", workspaceId: E, status: "pending", assigneeId: "lyc", parentId: "listing", dueDate: "2026-11-28" },
   { _id: "refund", title: "退款政策写清楚", workspaceId: E, status: "pending", assigneeId: "lyc", priority: "p2", dueDate: "2026-12-05", estimatedHours: 1.5, project: season },
   { _id: "faq", title: "整理客服常见问题", workspaceId: E, status: "pending", assigneeId: AI_ASSIGNEE, priority: "p1", estimatedHours: 1, project: season },
   { _id: "price-scan", title: "每天比对各渠道雪票价格", workspaceId: E, status: "in_progress", assigneeId: AI_ASSIGNEE, priority: "p2" },
   { _id: "cs", title: "回复退款邮件", workspaceId: E, status: "done", assigneeId: "team", completedAt: Date.UTC(2026, 10, 24, 4), estimatedHours: 0.5, actualHours: 0.5 },
   { _id: "resume", title: "更新简历", workspaceId: P, status: "in_progress", assigneeId: "lyc", priority: "p1", startDate: "2026-11-24", dueDate: "2026-11-27", estimatedHours: 2, project: job },
   { _id: "apply", title: "投三家公司", workspaceId: P, status: "pending", assigneeId: "lyc", priority: "p1", dueDate: "2026-11-30", project: job },
-  { _id: "run", title: "每周跑步 3 次", workspaceId: P, status: "in_progress", assigneeId: "lyc", priority: "p2" },
-  { _id: "checkup", title: "预约年度体检", workspaceId: P, status: "done", assigneeId: "lyc", completedAt: Date.UTC(2026, 10, 22, 4) },
+  { _id: "run", title: "每周跑步 3 次", workspaceId: P, status: "in_progress", assigneeId: "lyc", priority: "p2", parentId: "health" },
+  { _id: "checkup", title: "预约年度体检", workspaceId: P, status: "done", assigneeId: "lyc", completedAt: Date.UTC(2026, 10, 22, 4), parentId: "health" },
   { _id: "golf", title: "约一场 17 Mile Drive 的高尔夫", workspaceId: P, status: "backlog" },
 ];
 const DEPS: [from: string, to: string][] = [
@@ -43,20 +56,44 @@ const DEPS: [from: string, to: string][] = [
 
 let counter = 0;
 
+/** 没写 parentId 的任务挂在所属项目下，没有项目就挂在空间根下 */
+const parentOf = (t: Seed) => t.parentId ?? t.project?._id ?? (t.workspaceId === P ? "p-root" : "e-root");
+
+type TreeNode = { _id: string; title: string; type: string; workspaceId: string; parentId?: string; status?: Task["status"] };
+
+function treeNodes(base: Seed[]): TreeNode[] {
+  return [...PLAIN, ...base.map((t) => ({ _id: t._id, title: t.title, type: t.type ?? "task", workspaceId: t.workspaceId, parentId: parentOf(t), status: t.status }))];
+}
+
+function ancestors(nodes: Map<string, TreeNode>, id: string): string[] {
+  const out: string[] = [];
+  for (let p = nodes.get(id)?.parentId; p; p = nodes.get(p)?.parentId) out.unshift(p);
+  return out;
+}
+
 function derive(base: Seed[], deps: { id: string; from: string; to: string }[]): Task[] {
   const byId = new Map(base.map((t) => [t._id, t]));
+  const nodes = new Map(treeNodes(base).map((n) => [n._id, n]));
   const ref = (id: string, linkId: string) => {
     const t = byId.get(id)!;
     return { linkId, _id: id, title: t.title, status: t.status };
   };
+  const treeRef = (n: TreeNode) => ({ _id: n._id, title: n.title, type: n.type, status: n.status });
   return base.map((t) => {
     const dependsOn = deps.filter((d) => d.from === t._id).map((d) => ref(d.to, d.id));
     const blocking = deps.filter((d) => d.to === t._id).map((d) => ref(d.from, d.id));
+    const parent = nodes.get(parentOf(t));
+    const anc = ancestors(nodes, t._id);
+    const projectId = [...anc].reverse().find((a) => nodes.get(a)?.type === "project");
     return {
       type: "task",
       createdAt: 0,
-      project: null,
       ...t,
+      project: projectId ? { _id: projectId, title: nodes.get(projectId)!.title } : null,
+      parentId: parent?._id,
+      parent: parent ? treeRef(parent) : null,
+      children: [...nodes.values()].filter((n) => n.parentId === t._id).map(treeRef),
+      depth: anc.length,
       dependsOn,
       blocking,
       openDeps: dependsOn.filter((d) => d.status !== "done" && d.status !== "cancelled").length,
@@ -95,6 +132,19 @@ export default function TasksPreview() {
     },
     removeDependency: async (linkId) => {
       setDeps((ds) => ds.filter((d) => d.id !== linkId));
+    },
+    move: async (id, parentId) => {
+      setRows((rs) => rs.map((r) => (r._id === id ? { ...r, parentId, project: undefined } : r)));
+    },
+    parentOptions: async (workspaceId): Promise<NodeOption[]> => {
+      const all = treeNodes(rows);
+      const map = new Map(all.map((n) => [n._id, n]));
+      return all
+        .filter((n) => n.workspaceId === workspaceId)
+        .map((n) => {
+          const anc = ancestors(map, n._id);
+          return { _id: n._id, title: n.title, type: n.type, depth: anc.length, ancestorIds: anc };
+        });
     },
   };
 

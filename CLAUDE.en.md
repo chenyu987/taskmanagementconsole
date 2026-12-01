@@ -53,7 +53,7 @@ convex/
   prefs.ts             each user's own UI preferences (language)
   members.ts           member management: list / invite / remove / change role (owners only; enforces the mount rule and "at least one owner")
   nodes.ts             node reads and writes: get / listChildren / outline (whole tree) / create / update / move / remove / restore
-  tasks.ts             multi-view table: list (merged task rows across spaces, with project / dependencies / open dependency count) / people (assignable people) / projects
+  tasks.ts             multi-view table: list (merged task rows across spaces, with project / parent / children / level / dependencies / open dependency count) / people (assignable people) / projects / parentOptions (candidates for changing the parent)
   links.ts             dependency links: addDependency / remove (both ends must be accessible; rejects self-links and direct cycles)
   viewer.ts            current user and their spaces
 tests/                 Vitest + convex-test; fixtures.ts creates the lyc / cxuq identities
@@ -88,6 +88,7 @@ LYC currently manages projects with Notion's Tasks + Projects databases, and thi
 - **Permissions unchanged**: the table is just another rendering of the merged view; data is still fetched per space the reader belongs to (permission rule 7). cxuq opening the same view gets only EverHarvest rows.
 - **Phasing**: table + board + saved views are in phase 1 (with the Today view, this is the main daily task UI, and the phase 5 Notion import lands here); the timeline view ships with the gantt in phase 3.
 - **Progress (2026-11-25)**: first version of table + board is in (`#/tasks`): five preset views (all tasks grouped by assignee, board by person, AI to-do, done, dependencies), space filter, inline cell editing, adding / removing dependencies, and dragging cards on the board to change assignee and status. Assigning to AI uses the fixed value `assigneeId = "ai"`; a task can only be assigned to joined members of its space (`INVALID_ASSIGNEE`). Not done yet: a custom filter / sort / group editor and named views saved in `viewPrefs` (for now only the last chosen view is remembered on the device), and column resizing.
+- **Tree columns (LYC 2026-12-01)**: the table now has Parent (the direct parent; click to pick a new parent in the same space = `nodes.move`, which moves the whole subtree), Children (direct children) and Level (which level of the tree the reader can see, space root = 0). Level is computed from the tree, not typed in, so it can never disagree with the node's real position; it uses the depth after `redactNode`, so cxuq's EverHarvest levels count from the EverHarvest root and don't leak how many private levels sit above it.
 - **Data model**: status `blocked` and node fields `priority`, `actualHours` are in (outline PR). "Logged (written to calendar)" comes with the calendar work in phase 6. Custom fields (adding a column on the fly like Notion) come later; first finish the built-in fields above.
 
 ## Permission rules (hard, most important)

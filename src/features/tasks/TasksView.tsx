@@ -2,6 +2,7 @@ import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, ChevronLeft, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
 import { cn } from "@/lib/utils";
 import {
@@ -17,6 +18,7 @@ import {
   relativeDate,
   todayString,
   type GroupBy,
+  type NodeOption,
   type Person,
   type PresetId,
   type Priority,
@@ -42,6 +44,10 @@ export type TasksActions = {
   create: (workspaceId: string, title: string, patch: TaskPatch) => Promise<void>;
   addDependency: (fromId: string, toId: string) => Promise<void>;
   removeDependency: (linkId: string) => Promise<void>;
+  /** 改「上一层」= 把任务（连同子孙）移到另一个节点下面，只能在同一个空间里 */
+  move: (id: string, parentId: string) => Promise<void>;
+  /** 「上一层」的候选节点（任务所在空间里的全部节点） */
+  parentOptions: (workspaceId: string) => Promise<NodeOption[]>;
 };
 
 export type Workspace = { _id: string; name: string };
@@ -102,6 +108,11 @@ function tasksErrorText(code: string | undefined) {
       return tGlobal`不能这样连：会让两个任务互相等待。`;
     case "TOO_LONG":
       return tGlobal`内容太长了。`;
+    case "CROSS_WORKSPACE":
+    case "ROOT_LOCKED":
+    case "INVALID_MOVE":
+    case "PARENT_DELETED":
+      return outlineErrorText(code);
     default:
       return tGlobal`没有成功，请重试。`;
   }
@@ -343,7 +354,7 @@ function NewTask({
 }
 
 // 列宽固定，标题列最宽；放不下时横向滚动（像 Notion）
-const COLS = "22rem 7rem 6rem 7rem 3.5rem 5rem 5rem 5rem 3.5rem 3.5rem 10rem 12rem 14rem";
+const COLS = "22rem 7rem 6rem 7rem 3.5rem 5rem 5rem 5rem 3.5rem 3.5rem 10rem 10rem 12rem 3rem 12rem 14rem";
 
 /** 按人分组时：自己排第一，然后是其他成员、AI，没有负责人的放最后 */
 function groupOrder(ctx: Ctx, group: GroupBy): string[] | undefined {
@@ -370,6 +381,9 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
           <span role="columnheader" className={cn(head, "text-right")}><Trans>预估</Trans></span>
           <span role="columnheader" className={cn(head, "text-right")}><Trans>实际</Trans></span>
           <span role="columnheader" className={head}><Trans>项目</Trans></span>
+          <span role="columnheader" className={head}><Trans>上一层</Trans></span>
+          <span role="columnheader" className={head}><Trans>下一层</Trans></span>
+          <span role="columnheader" className={cn(head, "text-right")}><Trans>层级</Trans></span>
           <span role="columnheader" className={head}><Trans>依赖</Trans></span>
           <span role="columnheader" className={head}><Trans>备注</Trans></span>
         </div>
@@ -452,6 +466,15 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
       </div>
       <div role="cell" className={cn(cell, "text-ink-2")}>
         <span className="truncate">{task.project?.title}</span>
+      </div>
+      <div role="cell" className={cell}>
+        <ParentPicker ctx={ctx} task={task} />
+      </div>
+      <div role="cell" className={cn(cell, "gap-1 overflow-hidden")}>
+        <Children task={task} />
+      </div>
+      <div role="cell" className={cn(cell, "justify-end font-mono text-xs text-ink-3")}>
+        {task.depth}
       </div>
       <div role="cell" className={cn(cell, "gap-1 overflow-hidden")}>
         <Deps ctx={ctx} task={task} />
@@ -809,6 +832,117 @@ function Deps({ ctx, task }: { ctx: Ctx; task: Task }) {
           </Popover>
         )}
       </div>
+    </>
+  );
+}
+
+/** 上一层：直接父节点。点开可以换到同一个空间里的任意节点下面（连同子孙一起移动） */
+function ParentPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [options, setOptions] = useState<NodeOption[] | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    ctx.actions.parentOptions(task.workspaceId).then(
+      (o) => alive && setOptions(o),
+      () => alive && setOptions([]),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [open, ctx.actions, task.workspaceId]);
+  // 不能挂到自己或自己的子孙下面
+  const candidates = (options ?? [])
+    .filter((o) => o._id !== task._id && !o.ancestorIds.includes(task._id))
+    .filter((o) => o.title.toLowerCase().includes(q.toLowerCase()))
+    .slice(0, 30);
+  const close = () => {
+    setOpen(false);
+    setQ("");
+  };
+  return (
+    <div className="relative w-full min-w-0">
+      <button
+        type="button"
+        aria-label={t`上一层`}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        title={task.parent?.title}
+        className="flex h-7 w-full min-w-0 items-center rounded-sm text-left text-sm text-ink-2 transition-colors duration-150 hover:text-ink"
+      >
+        {task.parent ? (
+          <span className="truncate">{task.parent.title}</span>
+        ) : (
+          <span className="text-ink-3 opacity-0 group-hover/row:opacity-100">—</span>
+        )}
+      </button>
+      {open && (
+        <Popover onClose={close}>
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t`搜索要挂到哪个节点下面`}
+            className="mb-1 w-full rounded-sm bg-fill px-2 py-1 text-sm text-ink outline-none placeholder:text-ink-3"
+          />
+          {options === null ? (
+            <p className="px-2 py-1 text-xs text-ink-3">
+              <Trans>正在加载…</Trans>
+            </p>
+          ) : candidates.length === 0 ? (
+            <p className="px-2 py-1 text-xs text-ink-3">
+              <Trans>没有找到</Trans>
+            </p>
+          ) : (
+            candidates.map((c) => (
+              <button
+                key={c._id}
+                type="button"
+                role="menuitem"
+                className={MENU_ITEM}
+                onClick={() => {
+                  close();
+                  if (c._id !== task.parent?._id) ctx.run(() => ctx.actions.move(task._id, c._id));
+                }}
+              >
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="shrink-0 font-mono text-xs text-ink-3">{c.depth}</span>
+                  <span className="truncate">{c.title}</span>
+                </span>
+                {c._id === task.parent?._id && <Check size={12} className="shrink-0" />}
+              </button>
+            ))
+          )}
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+/** 下一层：直接子节点（子任务、要点等），最多显示三个，其余显示数量 */
+function Children({ task }: { task: Task }) {
+  const shown = task.children.slice(0, 3);
+  const more = task.children.length - shown.length;
+  return (
+    <>
+      {shown.map((c) => {
+        const done = c.status === "done" || c.status === "cancelled";
+        return (
+          <span
+            key={c._id}
+            title={c.title}
+            className={cn(
+              "inline-flex max-w-32 items-center rounded-sm bg-fill px-1.5 py-0.5 text-xs",
+              done ? "text-ink-3" : "text-ink-2",
+            )}
+          >
+            <span className="truncate">{c.title}</span>
+          </span>
+        );
+      })}
+      {more > 0 && <span className="shrink-0 font-mono text-xs text-ink-3">+{more}</span>}
     </>
   );
 }
