@@ -125,7 +125,7 @@ export default function TasksPreview() {
     create: async (workspaceId, title, patch) => {
       counter += 1;
       setRows((rs) => [
-        { _id: `new-${counter}`, title, workspaceId, status: patch.status ?? "pending", assigneeId: patch.assigneeId ?? undefined, createdAt: 100 + counter },
+        { _id: `new-${counter}`, title, workspaceId, status: patch.status ?? "pending", assigneeId: patch.assigneeId ?? undefined, priority: patch.priority ?? undefined, createdAt: 100 + counter },
         ...rs,
       ]);
     },

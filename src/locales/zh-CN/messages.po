@@ -204,10 +204,6 @@ msgid "已邀请，等对方注册"
 msgstr "已邀请，等对方注册"
 
 #: src/features/tasks/TasksView.tsx
-msgid "建在哪个空间"
-msgstr "建在哪个空间"
-
-#: src/features/tasks/TasksView.tsx
 msgid "开始"
 msgstr "开始"
 
@@ -285,6 +281,10 @@ msgstr "放大到这一项"
 #: src/features/outline/OutlineView.tsx
 msgid "放大到这一项 / 回到上一层"
 msgstr "放大到这一项 / 回到上一层"
+
+#: src/features/tasks/TasksView.tsx
+msgid "新建"
+msgstr "新建"
 
 #: src/features/outline/OutlineView.tsx
 msgid "新建一行（光标后的文字带到新行）"

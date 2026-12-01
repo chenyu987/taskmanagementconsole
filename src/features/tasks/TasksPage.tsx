@@ -39,6 +39,7 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
           type: "task",
           status: patch.status ?? "pending",
           ...(patch.assigneeId ? { assigneeId: patch.assigneeId } : {}),
+          ...(patch.priority ? { priority: patch.priority } : {}),
         });
       },
       addDependency: async (fromId, toId) => {

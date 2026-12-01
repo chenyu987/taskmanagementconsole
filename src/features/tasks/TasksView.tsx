@@ -190,7 +190,19 @@ export function TasksView({
 
   const wsName = useMemo(() => Object.fromEntries(workspaces.map((w) => [w._id, w.name])), [workspaces]);
   const personById = useMemo(() => new Map(people.map((p) => [p.userId, p])), [people]);
-  const ctx: Ctx = { people, personById, wsName, tasks: tasks ?? [], today, run, actions, multiSpace: workspaces.length > 1 };
+  const ctx: Ctx = {
+    people,
+    personById,
+    wsName,
+    workspaces,
+    space,
+    tasks: tasks ?? [],
+    today,
+    run,
+    actions,
+    multiSpace: workspaces.length > 1,
+    defaults: presetDefaults(presetId),
+  };
 
   const rows = useMemo(() => (tasks ? applyPreset(tasks, preset, space) : []), [tasks, preset, space]);
 
@@ -250,15 +262,15 @@ export function TasksView({
         </p>
       ) : (
         <>
-          <NewTask ctx={ctx} workspaces={workspaces} defaultSpace={space} presetId={presetId} />
-          {rows.length === 0 ? (
+          {preset.kind === "table" ? (
+            // 表格即使没有行也显示，最下面有「+ 新建」
+            <Table ctx={ctx} rows={rows} group={preset.group} />
+          ) : rows.length === 0 ? (
             <p className="py-10 text-sm text-ink-3">
               <Trans>这个视图里没有任务。</Trans>
             </p>
-          ) : preset.kind === "board" ? (
-            <Board ctx={ctx} rows={rows} group={preset.group} />
           ) : (
-            <Table ctx={ctx} rows={rows} group={preset.group} />
+            <Board ctx={ctx} rows={rows} group={preset.group} />
           )}
         </>
       )}
@@ -284,7 +296,18 @@ type Ctx = {
   run: (fn: () => Promise<unknown>) => void;
   actions: TasksActions;
   multiSpace: boolean;
+  workspaces: Workspace[];
+  /** 上方按空间筛选选中的空间（null = 全部） */
+  space: string | null;
+  /** 在这个视图里新建时默认带上的值，让新任务留在当前视图里 */
+  defaults: TaskPatch;
 };
+
+function presetDefaults(id: PresetId): TaskPatch {
+  if (id === "ai") return { assigneeId: AI_ASSIGNEE };
+  if (id === "done") return { status: "done" };
+  return {};
+}
 
 function assigneeName(ctx: Ctx, id: string | undefined) {
   if (!id) return null;
@@ -300,59 +323,6 @@ function groupTitle(ctx: Ctx, by: GroupBy, key: string, sample: Task): ReactNode
   if (by === "priority") return key ? key.toUpperCase() : <Trans>没有优先级</Trans>;
   if (by === "project") return sample.project?.title ?? <Trans>不属于任何项目</Trans>;
   return null;
-}
-
-/** 新建一行：标题 + 回车。默认建在当前筛选的空间（或第一个空间）的最上层；AI 待办视图里默认指派给 AI */
-function NewTask({
-  ctx,
-  workspaces,
-  defaultSpace,
-  presetId,
-}: {
-  ctx: Ctx;
-  workspaces: Workspace[];
-  defaultSpace: string | null;
-  presetId: PresetId;
-}) {
-  const { t } = useLingui();
-  const [title, setTitle] = useState("");
-  const [ws, setWs] = useState<string | null>(null);
-  const target = ws ?? defaultSpace ?? workspaces[0]?._id;
-  if (!target) return null;
-  const submit = () => {
-    const value = title.trim();
-    if (!value) return;
-    setTitle("");
-    ctx.run(() =>
-      ctx.actions.create(target, value, {
-        status: "pending",
-        ...(presetId === "ai" ? { assigneeId: AI_ASSIGNEE } : {}),
-      }),
-    );
-  };
-  return (
-    <div className="mb-4 flex items-center gap-2 border-b border-line pb-2">
-      <Plus size={14} className="text-ink-3" />
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && submit()}
-        aria-label={t`新建任务`}
-        className="min-w-0 flex-1 bg-transparent py-1 text-sm text-ink outline-none placeholder:text-ink-3"
-      />
-      {ctx.multiSpace && (
-        <Picker
-          label={ctx.wsName[target]}
-          ariaLabel={t`建在哪个空间`}
-          options={workspaces.map((w) => ({ value: w._id, label: w.name }))}
-          value={target}
-          onPick={(v) => setWs(v)}
-          align="right"
-          className="w-auto shrink-0"
-        />
-      )}
-    </div>
-  );
 }
 
 /**
@@ -399,24 +369,8 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
   return (
     <div className="-mx-2 overflow-x-auto pb-6">
       <div role="table" className="min-w-max">
-        <div role="row" className="grid border-b border-line" style={{ gridTemplateColumns: COLS }}>
-          <Head icon={Text}><Trans>标题</Trans></Head>
-          <Head icon={CircleDot}><Trans>负责人</Trans></Head>
-          <Head icon={Loader}><Trans>状态</Trans></Head>
-          <Head icon={CircleDot}><Trans>领域</Trans></Head>
-          <Head icon={Hash} right><Trans>预估</Trans></Head>
-          <Head icon={Hash} right><Trans>实际</Trans></Head>
-          <Head icon={ArrowUpRight}><Trans>依赖</Trans></Head>
-          <Head icon={Calendar}><Trans>开始</Trans></Head>
-          <Head icon={Calendar}><Trans>完成</Trans></Head>
-          <Head icon={Calendar}><Trans>截止</Trans></Head>
-          <Head icon={CircleDot}><Trans>优先级</Trans></Head>
-          <Head icon={ArrowUpRight}><Trans>项目</Trans></Head>
-          <Head icon={ArrowUpRight}><Trans>上一层</Trans></Head>
-          <Head icon={ArrowUpRight}><Trans>下一层</Trans></Head>
-          <Head icon={Hash} right><Trans>层级</Trans></Head>
-          <Head icon={Text}><Trans>备注</Trans></Head>
-        </div>
+        {/* 不分组时表头只在最上面；分组时每组下面各有一行表头（像 Notion） */}
+        {(group === "none" || groups.length === 0) && <HeaderRow />}
         {groups.map((g) => {
           const shut = collapsed.has(g.key);
           return (
@@ -436,11 +390,108 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
                   <span className="font-mono text-xs text-ink-3">{g.tasks.length}</span>
                 </button>
               )}
+              {!shut && group !== "none" && <HeaderRow />}
               {!shut && g.tasks.map((task) => <TaskRow key={task._id} ctx={ctx} task={task} />)}
+              {!shut && <AddRow ctx={ctx} group={group} groupKey={g.key} />}
             </div>
           );
         })}
+        {groups.length === 0 && (
+          <>
+            <p className="px-2 pb-2 pt-6 text-sm text-ink-3">
+              <Trans>这个视图里没有任务。</Trans>
+            </p>
+            <AddRow ctx={ctx} group="none" groupKey="" />
+          </>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** 一行表头（列名 + 类型图标） */
+function HeaderRow() {
+  return (
+    <div role="row" className="grid border-b border-line" style={{ gridTemplateColumns: COLS }}>
+      <Head icon={Text}><Trans>标题</Trans></Head>
+      <Head icon={CircleDot}><Trans>负责人</Trans></Head>
+      <Head icon={Loader}><Trans>状态</Trans></Head>
+      <Head icon={CircleDot}><Trans>领域</Trans></Head>
+      <Head icon={Hash} right><Trans>预估</Trans></Head>
+      <Head icon={Hash} right><Trans>实际</Trans></Head>
+      <Head icon={ArrowUpRight}><Trans>依赖</Trans></Head>
+      <Head icon={Calendar}><Trans>开始</Trans></Head>
+      <Head icon={Calendar}><Trans>完成</Trans></Head>
+      <Head icon={Calendar}><Trans>截止</Trans></Head>
+      <Head icon={CircleDot}><Trans>优先级</Trans></Head>
+      <Head icon={ArrowUpRight}><Trans>项目</Trans></Head>
+      <Head icon={ArrowUpRight}><Trans>上一层</Trans></Head>
+      <Head icon={ArrowUpRight}><Trans>下一层</Trans></Head>
+      <Head icon={Hash} right><Trans>层级</Trans></Head>
+      <Head icon={Text}><Trans>备注</Trans></Head>
+    </div>
+  );
+}
+
+/**
+ * 每组最下面的「+ 新建」（像 Notion）：点开输入标题，回车建一条，并带上这一组的值
+ *（按负责人分组就指派给这个人，按状态 / 优先级分组就用这个状态 / 优先级）。
+ * 建在上方筛选的空间里；没筛选时用第一个空间，但如果这个人不在那个空间，就换到他所在的空间（私人任务不能指给 cxuq）。
+ */
+function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: string }) {
+  const { t } = useLingui();
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState("");
+
+  const patch: TaskPatch = { status: "pending", ...ctx.defaults };
+  if (group === "assignee" && groupKey) patch.assigneeId = groupKey;
+  if (group === "status" && groupKey) patch.status = groupKey as Status;
+  if (group === "priority" && groupKey) patch.priority = groupKey as Priority;
+  let target = (group === "workspace" ? groupKey : ctx.space) ?? ctx.workspaces[0]?._id;
+  const person = patch.assigneeId ? ctx.personById.get(patch.assigneeId) : undefined;
+  if (person && target && !person.workspaceIds.includes(target)) target = person.workspaceIds[0];
+
+  const submit = () => {
+    const value = title.trim();
+    setTitle("");
+    if (!value || !target) return;
+    ctx.run(() => ctx.actions.create(target, value, patch));
+  };
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="flex min-h-9 w-full items-center gap-2 border-b border-line/70 px-2 text-left text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink-2"
+      >
+        <Plus size={14} />
+        <Trans>新建</Trans>
+      </button>
+    );
+  }
+  return (
+    <div className="flex min-h-9 items-center gap-2 border-b border-line/70 px-2">
+      <Plus size={14} className="text-ink-3" />
+      <input
+        autoFocus
+        value={title}
+        aria-label={t`新建任务`}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          // 回车建好后留在输入框，可以连续加；Esc 收起
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) submit();
+          if (e.key === "Escape") {
+            setTitle("");
+            setEditing(false);
+          }
+        }}
+        onBlur={() => {
+          submit();
+          setEditing(false);
+        }}
+        className="min-w-0 flex-1 bg-transparent py-1 text-sm text-ink outline-none"
+      />
     </div>
   );
 }
@@ -455,13 +506,12 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
       className="group/row grid border-b border-line/70 transition-colors duration-150 hover:bg-fill"
       style={{ gridTemplateColumns: COLS }}
     >
-      <div role="cell" className={cn(cell, "gap-2")}>
-        <DoneBox status={task.status} onToggle={() => up({ status: task.status === "done" ? "pending" : "done" })} />
+      <div role="cell" className={cell}>
         <TextCell
           value={task.title}
           ariaLabel={t`标题`}
           onSave={(title) => up({ title })}
-          // 完成只靠勾选框表示，文字不划线（DESIGN.md「完成状态」）
+          // 表格里不放勾选框（LYC 要求，和 Notion 一样），完成看「状态」列；文字不划线，只淡一档（DESIGN.md「完成状态」）
           className={cn("text-ink", task.status === "done" && "text-ink-2", task.status === "cancelled" && "text-ink-3")}
         />
       </div>
@@ -531,7 +581,7 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
   );
 }
 
-function DoneBox({ status, onToggle }: { status: Status; onToggle: () => void }) {
+export function DoneBox({ status, onToggle }: { status: Status; onToggle: () => void }) {
   const { t } = useLingui();
   return (
     <button
@@ -1040,6 +1090,7 @@ function Board({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
               </div>
             );
           })}
+          <AddRow ctx={ctx} group={group} groupKey={col.key} />
         </section>
       ))}
     </div>

@@ -204,10 +204,6 @@ msgid "已邀请，等对方注册"
 msgstr "Invited, waiting for them to sign up"
 
 #: src/features/tasks/TasksView.tsx
-msgid "建在哪个空间"
-msgstr "Create in space"
-
-#: src/features/tasks/TasksView.tsx
 msgid "开始"
 msgstr "Start"
 
@@ -285,6 +281,10 @@ msgstr "Zoom in"
 #: src/features/outline/OutlineView.tsx
 msgid "放大到这一项 / 回到上一层"
 msgstr "Zoom in / zoom out"
+
+#: src/features/tasks/TasksView.tsx
+msgid "新建"
+msgstr "New"
 
 #: src/features/outline/OutlineView.tsx
 msgid "新建一行（光标后的文字带到新行）"
