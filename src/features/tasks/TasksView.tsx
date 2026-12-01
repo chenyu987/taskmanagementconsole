@@ -1,7 +1,8 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Check, ChevronLeft, Plus, X } from "lucide-react";
+import { ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, CircleDot, Hash, Loader, Plus, Text, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
 import { cn } from "@/lib/utils";
 import {
@@ -13,10 +14,10 @@ import {
   dateString,
   groupKey,
   groupTasks,
-  personName,
   relativeDate,
   todayString,
   type GroupBy,
+  type NodeOption,
   type Person,
   type PresetId,
   type Priority,
@@ -42,6 +43,10 @@ export type TasksActions = {
   create: (workspaceId: string, title: string, patch: TaskPatch) => Promise<void>;
   addDependency: (fromId: string, toId: string) => Promise<void>;
   removeDependency: (linkId: string) => Promise<void>;
+  /** 改「上一层」= 把任务（连同子孙）移到另一个节点下面，只能在同一个空间里 */
+  move: (id: string, parentId: string) => Promise<void>;
+  /** 「上一层」的候选节点（任务所在空间里的全部节点） */
+  parentOptions: (workspaceId: string) => Promise<NodeOption[]>;
 };
 
 export type Workspace = { _id: string; name: string };
@@ -102,12 +107,18 @@ function tasksErrorText(code: string | undefined) {
       return tGlobal`不能这样连：会让两个任务互相等待。`;
     case "TOO_LONG":
       return tGlobal`内容太长了。`;
+    case "CROSS_WORKSPACE":
+    case "ROOT_LOCKED":
+    case "INVALID_MOVE":
+    case "PARENT_DELETED":
+      return outlineErrorText(code);
     default:
       return tGlobal`没有成功，请重试。`;
   }
 }
 
 export function RelDate({ date, today }: { date: string; today: string }) {
+  const { i18n } = useLingui();
   const r = relativeDate(date, today);
   if (r.kind === "today") return <Trans>今天</Trans>;
   if (r.kind === "ago") {
@@ -118,7 +129,10 @@ export function RelDate({ date, today }: { date: string; today: string }) {
     const days = r.days;
     return <Trans>{days} 天后</Trans>;
   }
-  return <>{r.date.slice(5).replace("-", "/")}</>;
+  // 5 天以外显示具体日期：中文「11月21日」，英文「Nov 21」（对齐 Notion 里的显示）
+  const d = new Date(Date.UTC(+r.date.slice(0, 4), +r.date.slice(5, 7) - 1, +r.date.slice(8, 10)));
+  const zh = i18n.locale.startsWith("zh");
+  return <>{d.toLocaleDateString(zh ? "zh-CN" : "en-US", { month: zh ? "long" : "short", day: "numeric", timeZone: "UTC" })}</>;
 }
 
 const PRESET_KEY = "tasks.preset";
@@ -176,7 +190,19 @@ export function TasksView({
 
   const wsName = useMemo(() => Object.fromEntries(workspaces.map((w) => [w._id, w.name])), [workspaces]);
   const personById = useMemo(() => new Map(people.map((p) => [p.userId, p])), [people]);
-  const ctx: Ctx = { people, personById, wsName, tasks: tasks ?? [], today, run, actions, multiSpace: workspaces.length > 1 };
+  const ctx: Ctx = {
+    people,
+    personById,
+    wsName,
+    workspaces,
+    space,
+    tasks: tasks ?? [],
+    today,
+    run,
+    actions,
+    multiSpace: workspaces.length > 1,
+    defaults: presetDefaults(presetId),
+  };
 
   const rows = useMemo(() => (tasks ? applyPreset(tasks, preset, space) : []), [tasks, preset, space]);
 
@@ -236,15 +262,15 @@ export function TasksView({
         </p>
       ) : (
         <>
-          <NewTask ctx={ctx} workspaces={workspaces} defaultSpace={space} presetId={presetId} />
-          {rows.length === 0 ? (
+          {preset.kind === "table" ? (
+            // 表格即使没有行也显示，最下面有「+ 新建」
+            <Table ctx={ctx} rows={rows} group={preset.group} />
+          ) : rows.length === 0 ? (
             <p className="py-10 text-sm text-ink-3">
               <Trans>这个视图里没有任务。</Trans>
             </p>
-          ) : preset.kind === "board" ? (
-            <Board ctx={ctx} rows={rows} group={preset.group} />
           ) : (
-            <Table ctx={ctx} rows={rows} group={preset.group} />
+            <Board ctx={ctx} rows={rows} group={preset.group} />
           )}
         </>
       )}
@@ -270,13 +296,24 @@ type Ctx = {
   run: (fn: () => Promise<unknown>) => void;
   actions: TasksActions;
   multiSpace: boolean;
+  workspaces: Workspace[];
+  /** 上方按空间筛选选中的空间（null = 全部） */
+  space: string | null;
+  /** 在这个视图里新建时默认带上的值，让新任务留在当前视图里 */
+  defaults: TaskPatch;
 };
+
+function presetDefaults(id: PresetId): TaskPatch {
+  if (id === "ai") return { assigneeId: AI_ASSIGNEE };
+  if (id === "done") return { status: "done" };
+  return {};
+}
 
 function assigneeName(ctx: Ctx, id: string | undefined) {
   if (!id) return null;
   if (id === AI_ASSIGNEE) return "AI";
   const p = ctx.personById.get(id);
-  return p ? personName(p.email) : "—";
+  return p ? p.name : "—";
 }
 
 function groupTitle(ctx: Ctx, by: GroupBy, key: string, sample: Task): ReactNode {
@@ -288,62 +325,28 @@ function groupTitle(ctx: Ctx, by: GroupBy, key: string, sample: Task): ReactNode
   return null;
 }
 
-/** 新建一行：标题 + 回车。默认建在当前筛选的空间（或第一个空间）的最上层；AI 待办视图里默认指派给 AI */
-function NewTask({
-  ctx,
-  workspaces,
-  defaultSpace,
-  presetId,
-}: {
-  ctx: Ctx;
-  workspaces: Workspace[];
-  defaultSpace: string | null;
-  presetId: PresetId;
-}) {
-  const { t } = useLingui();
-  const [title, setTitle] = useState("");
-  const [ws, setWs] = useState<string | null>(null);
-  const target = ws ?? defaultSpace ?? workspaces[0]?._id;
-  if (!target) return null;
-  const submit = () => {
-    const value = title.trim();
-    if (!value) return;
-    setTitle("");
-    ctx.run(() =>
-      ctx.actions.create(target, value, {
-        status: "pending",
-        ...(presetId === "ai" ? { assigneeId: AI_ASSIGNEE } : {}),
-      }),
-    );
-  };
+/**
+ * 列顺序对齐 LYC 的 Notion Tasks「Default view」：Name、Assignee、Status、Area、Est Hours、Actual Hours、
+ * Depends On、开始、完成、截止、Priority、Project；之后是本系统多出来的上一层 / 下一层 / 层级和备注。
+ * 列宽固定，标题列最宽；放不下时横向滚动（像 Notion）。
+ */
+const COLS = "26rem 6.5rem 7.5rem 8rem 4rem 4rem 12rem 5.5rem 5.5rem 5.5rem 4rem 10rem 10rem 12rem 3.5rem 14rem";
+
+/** 表头前的小图标，和 Notion 的属性类型图标一样表示「这是什么类型的列」 */
+function Head({ icon: Icon, children, right }: { icon: LucideIcon; children: ReactNode; right?: boolean }) {
   return (
-    <div className="mb-4 flex items-center gap-2 border-b border-line pb-2">
-      <Plus size={14} className="text-ink-3" />
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && submit()}
-        placeholder={t`新建任务，回车保存`}
-        aria-label={t`新建任务`}
-        className="min-w-0 flex-1 bg-transparent py-1 text-sm text-ink outline-none placeholder:text-ink-3"
-      />
-      {ctx.multiSpace && (
-        <Picker
-          label={ctx.wsName[target]}
-          ariaLabel={t`建在哪个空间`}
-          options={workspaces.map((w) => ({ value: w._id, label: w.name }))}
-          value={target}
-          onPick={(v) => setWs(v)}
-          align="right"
-          className="w-auto shrink-0"
-        />
-      )}
-    </div>
+    <span
+      role="columnheader"
+      className={cn("flex items-center gap-1.5 px-2 py-1.5 text-xs font-normal text-ink-3", right && "justify-end")}
+    >
+      <Icon size={12} className="shrink-0" />
+      <span className="truncate">{children}</span>
+    </span>
   );
 }
 
-// 列宽固定，标题列最宽；放不下时横向滚动（像 Notion）
-const COLS = "22rem 7rem 6rem 7rem 3.5rem 5rem 5rem 5rem 3.5rem 3.5rem 10rem 12rem 14rem";
+/** 像 Notion 的选项标签：中性底色，不用彩虹色（DESIGN.md：颜色只表达含义） */
+const TAG = "inline-flex max-w-full items-center rounded-sm bg-fill px-1.5 py-0.5 text-xs text-ink-2";
 
 /** 按人分组时：自己排第一，然后是其他成员、AI，没有负责人的放最后 */
 function groupOrder(ctx: Ctx, group: GroupBy): string[] | undefined {
@@ -354,39 +357,141 @@ function groupOrder(ctx: Ctx, group: GroupBy): string[] | undefined {
 
 function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy }) {
   const groups = groupTasks(rows, group, groupOrder(ctx, group));
-  const head = "px-2 py-1.5 text-left text-xs font-normal text-ink-3";
+  // 分组可以折叠（像 Notion 的 ▼ LYC）
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (key: string) =>
+    setCollapsed((c) => {
+      const next = new Set(c);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   return (
     <div className="-mx-2 overflow-x-auto pb-6">
       <div role="table" className="min-w-max">
-        <div role="row" className="grid border-b border-line" style={{ gridTemplateColumns: COLS }}>
-          <span role="columnheader" className={head}><Trans>标题</Trans></span>
-          <span role="columnheader" className={head}><Trans>状态</Trans></span>
-          <span role="columnheader" className={head}><Trans>负责人</Trans></span>
-          <span role="columnheader" className={head}><Trans context="column">空间</Trans></span>
-          <span role="columnheader" className={head}><Trans>优先级</Trans></span>
-          <span role="columnheader" className={head}><Trans>开始</Trans></span>
-          <span role="columnheader" className={head}><Trans>截止</Trans></span>
-          <span role="columnheader" className={head}><Trans>完成</Trans></span>
-          <span role="columnheader" className={cn(head, "text-right")}><Trans>预估</Trans></span>
-          <span role="columnheader" className={cn(head, "text-right")}><Trans>实际</Trans></span>
-          <span role="columnheader" className={head}><Trans>项目</Trans></span>
-          <span role="columnheader" className={head}><Trans>依赖</Trans></span>
-          <span role="columnheader" className={head}><Trans>备注</Trans></span>
-        </div>
-        {groups.map((g) => (
-          <div key={g.key} role="rowgroup">
-            {group !== "none" && (
-              <div className="flex items-baseline gap-2 px-2 pb-1 pt-5 text-sm">
-                <span className="font-medium text-ink">{groupTitle(ctx, group, g.key, g.tasks[0])}</span>
-                <span className="font-mono text-xs text-ink-3">{g.tasks.length}</span>
-              </div>
-            )}
-            {g.tasks.map((task) => (
-              <TaskRow key={task._id} ctx={ctx} task={task} />
-            ))}
-          </div>
-        ))}
+        {/* 不分组时表头只在最上面；分组时每组下面各有一行表头（像 Notion） */}
+        {(group === "none" || groups.length === 0) && <HeaderRow />}
+        {groups.map((g) => {
+          const shut = collapsed.has(g.key);
+          return (
+            <div key={g.key} role="rowgroup">
+              {group !== "none" && (
+                <button
+                  type="button"
+                  aria-expanded={!shut}
+                  onClick={() => toggle(g.key)}
+                  className="flex items-center gap-2 px-2 pb-1 pt-5 text-sm"
+                >
+                  <ChevronDown
+                    size={14}
+                    className={cn("text-ink-3 transition-transform duration-150 motion-reduce:transition-none", shut && "-rotate-90")}
+                  />
+                  <span className={cn(TAG, "text-sm font-medium text-ink")}>{groupTitle(ctx, group, g.key, g.tasks[0])}</span>
+                  <span className="font-mono text-xs text-ink-3">{g.tasks.length}</span>
+                </button>
+              )}
+              {!shut && group !== "none" && <HeaderRow />}
+              {!shut && g.tasks.map((task) => <TaskRow key={task._id} ctx={ctx} task={task} />)}
+              {!shut && <AddRow ctx={ctx} group={group} groupKey={g.key} />}
+            </div>
+          );
+        })}
+        {groups.length === 0 && (
+          <>
+            <p className="px-2 pb-2 pt-6 text-sm text-ink-3">
+              <Trans>这个视图里没有任务。</Trans>
+            </p>
+            <AddRow ctx={ctx} group="none" groupKey="" />
+          </>
+        )}
       </div>
+    </div>
+  );
+}
+
+/** 一行表头（列名 + 类型图标） */
+function HeaderRow() {
+  return (
+    <div role="row" className="grid border-b border-line" style={{ gridTemplateColumns: COLS }}>
+      <Head icon={Text}><Trans>标题</Trans></Head>
+      <Head icon={CircleDot}><Trans>负责人</Trans></Head>
+      <Head icon={Loader}><Trans>状态</Trans></Head>
+      <Head icon={CircleDot}><Trans>领域</Trans></Head>
+      <Head icon={Hash} right><Trans>预估</Trans></Head>
+      <Head icon={Hash} right><Trans>实际</Trans></Head>
+      <Head icon={ArrowUpRight}><Trans>依赖</Trans></Head>
+      <Head icon={Calendar}><Trans>开始</Trans></Head>
+      <Head icon={Calendar}><Trans>完成</Trans></Head>
+      <Head icon={Calendar}><Trans>截止</Trans></Head>
+      <Head icon={CircleDot}><Trans>优先级</Trans></Head>
+      <Head icon={ArrowUpRight}><Trans>项目</Trans></Head>
+      <Head icon={ArrowUpRight}><Trans>上一层</Trans></Head>
+      <Head icon={ArrowUpRight}><Trans>下一层</Trans></Head>
+      <Head icon={Hash} right><Trans>层级</Trans></Head>
+      <Head icon={Text}><Trans>备注</Trans></Head>
+    </div>
+  );
+}
+
+/**
+ * 每组最下面的「+ 新建」（像 Notion）：点开输入标题，回车建一条，并带上这一组的值
+ *（按负责人分组就指派给这个人，按状态 / 优先级分组就用这个状态 / 优先级）。
+ * 建在上方筛选的空间里；没筛选时用第一个空间，但如果这个人不在那个空间，就换到他所在的空间（私人任务不能指给 cxuq）。
+ */
+function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: string }) {
+  const { t } = useLingui();
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState("");
+
+  const patch: TaskPatch = { status: "pending", ...ctx.defaults };
+  if (group === "assignee" && groupKey) patch.assigneeId = groupKey;
+  if (group === "status" && groupKey) patch.status = groupKey as Status;
+  if (group === "priority" && groupKey) patch.priority = groupKey as Priority;
+  let target = (group === "workspace" ? groupKey : ctx.space) ?? ctx.workspaces[0]?._id;
+  const person = patch.assigneeId ? ctx.personById.get(patch.assigneeId) : undefined;
+  if (person && target && !person.workspaceIds.includes(target)) target = person.workspaceIds[0];
+
+  const submit = () => {
+    const value = title.trim();
+    setTitle("");
+    if (!value || !target) return;
+    ctx.run(() => ctx.actions.create(target, value, patch));
+  };
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="flex min-h-9 w-full items-center gap-2 border-b border-line/70 px-2 text-left text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink-2"
+      >
+        <Plus size={14} />
+        <Trans>新建</Trans>
+      </button>
+    );
+  }
+  return (
+    <div className="flex min-h-9 items-center gap-2 border-b border-line/70 px-2">
+      <Plus size={14} className="text-ink-3" />
+      <input
+        autoFocus
+        value={title}
+        aria-label={t`新建任务`}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          // 回车建好后留在输入框，可以连续加；Esc 收起
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) submit();
+          if (e.key === "Escape") {
+            setTitle("");
+            setEditing(false);
+          }
+        }}
+        onBlur={() => {
+          submit();
+          setEditing(false);
+        }}
+        className="min-w-0 flex-1 bg-transparent py-1 text-sm text-ink outline-none"
+      />
     </div>
   );
 }
@@ -401,36 +506,38 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
       className="group/row grid border-b border-line/70 transition-colors duration-150 hover:bg-fill"
       style={{ gridTemplateColumns: COLS }}
     >
-      <div role="cell" className={cn(cell, "gap-2")}>
-        <DoneBox status={task.status} onToggle={() => up({ status: task.status === "done" ? "pending" : "done" })} />
+      <div role="cell" className={cell}>
         <TextCell
           value={task.title}
           ariaLabel={t`标题`}
           onSave={(title) => up({ title })}
-          // 完成只靠勾选框表示，文字不划线（DESIGN.md「完成状态」）
+          // 表格里不放勾选框（LYC 要求，和 Notion 一样），完成看「状态」列；文字不划线，只淡一档（DESIGN.md「完成状态」）
           className={cn("text-ink", task.status === "done" && "text-ink-2", task.status === "cancelled" && "text-ink-3")}
         />
+      </div>
+      <div role="cell" className={cell}>
+        <AssigneePicker ctx={ctx} task={task} onPick={(assigneeId) => up({ assigneeId })} />
       </div>
       <div role="cell" className={cell}>
         <StatusPicker status={task.status} onPick={(status) => up({ status })} />
       </div>
       <div role="cell" className={cell}>
-        <AssigneePicker ctx={ctx} task={task} onPick={(assigneeId) => up({ assigneeId })} />
+        {task.area && <span className={cn(TAG, "truncate")}>{task.area.title}</span>}
       </div>
-      <div role="cell" className={cn(cell, "text-ink-2")}>
-        <span className="truncate">{ctx.wsName[task.workspaceId]}</span>
+      <div role="cell" className={cn(cell, "justify-end")}>
+        <NumberCell value={task.estimatedHours} ariaLabel={t`预估工时`} onSave={(estimatedHours) => up({ estimatedHours })} />
       </div>
-      <div role="cell" className={cell}>
-        <Picker
-          label={task.priority ? <span className={cn("font-mono text-xs", PRIORITY_TEXT[task.priority])}>{task.priority.toUpperCase()}</span> : null}
-          ariaLabel={t`优先级`}
-          options={[{ value: null, label: tGlobal`无` }, ...PRIORITIES.map((p) => ({ value: p, label: p.toUpperCase() }))]}
-          value={task.priority ?? null}
-          onPick={(v) => up({ priority: v as Priority | null })}
-        />
+      <div role="cell" className={cn(cell, "justify-end")}>
+        <NumberCell value={task.actualHours} ariaLabel={t`实际工时`} onSave={(actualHours) => up({ actualHours })} />
+      </div>
+      <div role="cell" className={cn(cell, "gap-1 overflow-hidden")}>
+        <Deps ctx={ctx} task={task} />
       </div>
       <div role="cell" className={cell}>
         <DateCell value={task.startDate} today={ctx.today} ariaLabel={t`开始`} onSave={(startDate) => up({ startDate })} />
+      </div>
+      <div role="cell" className={cn(cell, "text-ink-3")}>
+        {task.completedAt && <RelDate date={dateString(task.completedAt)} today={ctx.today} />}
       </div>
       <div role="cell" className={cell}>
         <DateCell
@@ -441,20 +548,26 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
           onSave={(dueDate) => up({ dueDate })}
         />
       </div>
-      <div role="cell" className={cn(cell, "text-ink-3")}>
-        {task.completedAt && <RelDate date={dateString(task.completedAt)} today={ctx.today} />}
-      </div>
-      <div role="cell" className={cn(cell, "justify-end")}>
-        <NumberCell value={task.estimatedHours} ariaLabel={t`预估工时`} onSave={(estimatedHours) => up({ estimatedHours })} />
-      </div>
-      <div role="cell" className={cn(cell, "justify-end")}>
-        <NumberCell value={task.actualHours} ariaLabel={t`实际工时`} onSave={(actualHours) => up({ actualHours })} />
+      <div role="cell" className={cell}>
+        <Picker
+          label={task.priority ? <span className={cn("font-mono text-xs", PRIORITY_TEXT[task.priority])}>{task.priority.toUpperCase()}</span> : null}
+          ariaLabel={t`优先级`}
+          options={[{ value: null, label: tGlobal`无` }, ...PRIORITIES.map((p) => ({ value: p, label: p.toUpperCase() }))]}
+          value={task.priority ?? null}
+          onPick={(v) => up({ priority: v as Priority | null })}
+        />
       </div>
       <div role="cell" className={cn(cell, "text-ink-2")}>
         <span className="truncate">{task.project?.title}</span>
       </div>
+      <div role="cell" className={cell}>
+        <ParentPicker ctx={ctx} task={task} />
+      </div>
       <div role="cell" className={cn(cell, "gap-1 overflow-hidden")}>
-        <Deps ctx={ctx} task={task} />
+        <Children task={task} />
+      </div>
+      <div role="cell" className={cn(cell, "justify-end font-mono text-xs text-ink-3")}>
+        {task.depth}
       </div>
       <div role="cell" className={cell}>
         <TextCell
@@ -696,9 +809,9 @@ function Popover({ children, onClose, align = "left" }: { children: ReactNode; o
   );
 }
 
-function StatusChip({ status }: { status: Status }) {
+function StatusChip({ status, tag }: { status: Status; tag?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+    <span className={tag ? cn(TAG, "gap-1.5") : "inline-flex items-center gap-1.5 text-sm text-ink-2"}>
       <span className={cn("size-2 rounded-full", STATUS_DOT[status])} />
       {statusLabel(status)}
     </span>
@@ -709,7 +822,7 @@ function StatusPicker({ status, onPick }: { status: Status; onPick: (s: Status) 
   const { t } = useLingui();
   return (
     <Picker
-      label={<StatusChip status={status} />}
+      label={<StatusChip status={status} tag />}
       ariaLabel={t`状态`}
       options={STATUS_ORDER.map((s) => ({ value: s, label: <StatusChip status={s} /> }))}
       value={status}
@@ -725,12 +838,12 @@ function AssigneePicker({ ctx, task, onPick }: { ctx: Ctx; task: Task; onPick: (
     { value: null, label: tGlobal`没有负责人` },
     ...ctx.people
       .filter((p) => p.workspaceIds.includes(task.workspaceId))
-      .map((p) => ({ value: p.userId, label: personName(p.email) })),
+      .map((p) => ({ value: p.userId, label: p.name })),
     { value: AI_ASSIGNEE, label: "AI" },
   ];
   return (
     <Picker
-      label={assigneeName(ctx, task.assigneeId)}
+      label={task.assigneeId ? <span className={cn(TAG, "truncate")}>{assigneeName(ctx, task.assigneeId)}</span> : null}
       ariaLabel={t`负责人`}
       options={options}
       value={task.assigneeId ?? null}
@@ -813,6 +926,117 @@ function Deps({ ctx, task }: { ctx: Ctx; task: Task }) {
   );
 }
 
+/** 上一层：直接父节点。点开可以换到同一个空间里的任意节点下面（连同子孙一起移动） */
+function ParentPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [options, setOptions] = useState<NodeOption[] | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    ctx.actions.parentOptions(task.workspaceId).then(
+      (o) => alive && setOptions(o),
+      () => alive && setOptions([]),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [open, ctx.actions, task.workspaceId]);
+  // 不能挂到自己或自己的子孙下面
+  const candidates = (options ?? [])
+    .filter((o) => o._id !== task._id && !o.ancestorIds.includes(task._id))
+    .filter((o) => o.title.toLowerCase().includes(q.toLowerCase()))
+    .slice(0, 30);
+  const close = () => {
+    setOpen(false);
+    setQ("");
+  };
+  return (
+    <div className="relative w-full min-w-0">
+      <button
+        type="button"
+        aria-label={t`上一层`}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        title={task.parent?.title}
+        className="flex h-7 w-full min-w-0 items-center rounded-sm text-left text-sm text-ink-2 transition-colors duration-150 hover:text-ink"
+      >
+        {task.parent ? (
+          <span className="truncate">{task.parent.title}</span>
+        ) : (
+          <span className="text-ink-3 opacity-0 group-hover/row:opacity-100">—</span>
+        )}
+      </button>
+      {open && (
+        <Popover onClose={close}>
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t`搜索要挂到哪个节点下面`}
+            className="mb-1 w-full rounded-sm bg-fill px-2 py-1 text-sm text-ink outline-none placeholder:text-ink-3"
+          />
+          {options === null ? (
+            <p className="px-2 py-1 text-xs text-ink-3">
+              <Trans>正在加载…</Trans>
+            </p>
+          ) : candidates.length === 0 ? (
+            <p className="px-2 py-1 text-xs text-ink-3">
+              <Trans>没有找到</Trans>
+            </p>
+          ) : (
+            candidates.map((c) => (
+              <button
+                key={c._id}
+                type="button"
+                role="menuitem"
+                className={MENU_ITEM}
+                onClick={() => {
+                  close();
+                  if (c._id !== task.parent?._id) ctx.run(() => ctx.actions.move(task._id, c._id));
+                }}
+              >
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="shrink-0 font-mono text-xs text-ink-3">{c.depth}</span>
+                  <span className="truncate">{c.title}</span>
+                </span>
+                {c._id === task.parent?._id && <Check size={12} className="shrink-0" />}
+              </button>
+            ))
+          )}
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+/** 下一层：直接子节点（子任务、要点等），最多显示三个，其余显示数量 */
+function Children({ task }: { task: Task }) {
+  const shown = task.children.slice(0, 3);
+  const more = task.children.length - shown.length;
+  return (
+    <>
+      {shown.map((c) => {
+        const done = c.status === "done" || c.status === "cancelled";
+        return (
+          <span
+            key={c._id}
+            title={c.title}
+            className={cn(
+              "inline-flex max-w-32 items-center rounded-sm bg-fill px-1.5 py-0.5 text-xs",
+              done ? "text-ink-3" : "text-ink-2",
+            )}
+          >
+            <span className="truncate">{c.title}</span>
+          </span>
+        );
+      })}
+      {more > 0 && <span className="shrink-0 font-mono text-xs text-ink-3">+{more}</span>}
+    </>
+  );
+}
+
 /** 看板：按人分列，每列里按状态分段；拖动卡片换负责人 / 换状态 */
 function Board({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy }) {
   const columns = groupTasks(rows, group, groupOrder(ctx, group));
@@ -866,6 +1090,7 @@ function Board({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
               </div>
             );
           })}
+          <AddRow ctx={ctx} group={group} groupKey={col.key} />
         </section>
       ))}
     </div>

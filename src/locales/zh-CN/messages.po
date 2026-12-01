@@ -23,6 +23,10 @@ msgstr "{est} 小时"
 msgid "AI 待办"
 msgstr "AI 待办"
 
+#: src/features/tasks/TasksView.tsx
+msgid "上一层"
+msgstr "上一层"
+
 #: src/features/outline/OutlineView.tsx
 msgid "上一级已经删除了，先恢复上一级。"
 msgstr "上一级已经删除了，先恢复上一级。"
@@ -34,6 +38,10 @@ msgstr "上一行 / 下一行"
 #: src/features/outline/OutlineView.tsx
 msgid "上移 / 下移"
 msgstr "上移 / 下移"
+
+#: src/features/tasks/TasksView.tsx
+msgid "下一层"
+msgstr "下一层"
 
 #: src/features/outline/OutlineView.tsx
 msgid "下面挂着别的空间，不能整个删除。"
@@ -179,6 +187,10 @@ msgstr "实际工时"
 msgid "密码"
 msgstr "密码"
 
+#: src/features/tasks/TasksView.tsx
+msgid "层级"
+msgstr "层级"
+
 #: src/features/outline/OutlineView.tsx
 msgid "展开"
 msgstr "展开"
@@ -207,10 +219,6 @@ msgstr "已邀请 {target}。请对方打开登录页，点「收到邀请、第
 #: src/features/members/MembersView.tsx
 msgid "已邀请，等对方注册"
 msgstr "已邀请，等对方注册"
-
-#: src/features/tasks/TasksView.tsx
-msgid "建在哪个空间"
-msgstr "建在哪个空间"
 
 #: src/features/tasks/TasksView.tsx
 msgid "开始"
@@ -262,6 +270,10 @@ msgid "按空间筛选"
 msgstr "按空间筛选"
 
 #: src/features/tasks/TasksView.tsx
+msgid "搜索要挂到哪个节点下面"
+msgstr "搜索要挂到哪个节点下面"
+
+#: src/features/tasks/TasksView.tsx
 msgid "搜索要等的任务"
 msgstr "搜索要等的任务"
 
@@ -285,6 +297,10 @@ msgstr "放大到这一项"
 msgid "放大到这一项 / 回到上一层"
 msgstr "放大到这一项 / 回到上一层"
 
+#: src/features/tasks/TasksView.tsx
+msgid "新建"
+msgstr "新建"
+
 #: src/features/outline/OutlineView.tsx
 msgid "新建一行（光标后的文字带到新行）"
 msgstr "新建一行（光标后的文字带到新行）"
@@ -292,10 +308,6 @@ msgstr "新建一行（光标后的文字带到新行）"
 #: src/features/tasks/TasksView.tsx
 msgid "新建任务"
 msgstr "新建任务"
-
-#: src/features/tasks/TasksView.tsx
-msgid "新建任务，回车保存"
-msgstr "新建任务，回车保存"
 
 #: src/features/tasks/TasksView.tsx
 msgid "无"
@@ -401,11 +413,6 @@ msgstr "空行按 ⌫"
 
 #: src/features/members/MembersView.tsx
 #: src/features/tasks/TasksView.tsx
-msgid "空间"
-msgstr "空间"
-
-#: src/features/tasks/TasksView.tsx
-msgctxt "column"
 msgid "空间"
 msgstr "空间"
 
@@ -554,5 +561,6 @@ msgid "预估工时"
 msgstr "预估工时"
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "领域"
 msgstr "领域"

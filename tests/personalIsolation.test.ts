@@ -221,6 +221,9 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     expect(rows[0].dependsOn).toEqual([]);
     expect(rows[0].openDeps).toBe(0);
     expect(rows[0].parentId).toBe(ids.teamRoot);
+    // 上一层 / 层级：cxuq 只看到 EverHarvest 根，层数从 EverHarvest 根算起，不泄露上面有私人层
+    expect(rows[0].parent?._id).toBe(ids.teamRoot);
+    expect(rows[0].depth).toBe(1);
     expectNoPrivateData(rows, privateIds);
     // LYC 在同一个接口里看到两个空间的全部任务
     const mine = await lyc.query(api.tasks.list, {});
@@ -235,6 +238,34 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     expectNoPrivateData(people, privateIds);
     await expectError(cxuq.query(api.tasks.projects, { workspaceId: ids.personalWs }), "NOT_FOUND");
     expectNoPrivateData(await cxuq.query(api.tasks.projects, { workspaceId: ids.teamWs }), privateIds);
+  });
+
+  test("tasks.parentOptions：cxuq 拿不到私人空间的节点，EverHarvest 根的祖先被裁掉", async () => {
+    const { lyc, cxuq, ids, privateIds } = await tableSetup();
+    await expectError(cxuq.query(api.tasks.parentOptions, { workspaceId: ids.personalWs }), "NOT_FOUND");
+    const options = await cxuq.query(api.tasks.parentOptions, { workspaceId: ids.teamWs });
+    expect(options.find((o) => o._id === ids.teamRoot)).toMatchObject({ depth: 0, ancestorIds: [] });
+    expectNoPrivateData(options, privateIds);
+    // cxuq 也看不到私人子任务：LYC 在 EverHarvest 任务下面挂不了私人节点（同空间规则），下一层里不会混入私人内容
+    const rows = await cxuq.query(api.tasks.list, {});
+    expectNoPrivateData(rows.map((r) => r.children), privateIds);
+    // LYC 看同一个节点，层数包含私人根
+    const mine = await lyc.query(api.tasks.parentOptions, { workspaceId: ids.teamWs });
+    expect(mine.find((o) => o._id === ids.teamRoot)!.depth).toBe(1);
+  });
+
+  test("tasks.people：cxuq 看不到私人空间里待注册的邀请；tasks.list 的领域不含私人领域", async () => {
+    const { t, cxuq, ids, privateIds } = await tableSetup();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("memberships", { workspaceId: ids.personalWs, email: `friend-${SECRET}@example.com`, role: "member", createdAt: 0 });
+    });
+    const people = await cxuq.query(api.tasks.people, {});
+    expect(people.some((p) => p.pending)).toBe(false);
+    expectNoPrivateData(people, privateIds);
+    const rows = await cxuq.query(api.tasks.list, {});
+    // EverHarvest 根本身是领域；它上面的私人「人生」根不会出现
+    expect(rows[0].area?._id).toBe(ids.teamRoot);
+    expectNoPrivateData(rows, privateIds);
   });
 
   test("links：cxuq 不能连到私人任务，也不能删跨空间的连线", async () => {

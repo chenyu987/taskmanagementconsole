@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useConvex, useMutation, useQuery } from "convex/react";
 import { useMemo } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -18,6 +18,8 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
     store.setQuery(api.tasks.list, {}, cur.map((r) => (r._id === nodeId ? { ...r, ...fields } : r)));
   });
   const create = useMutation(api.nodes.create);
+  const move = useMutation(api.nodes.move);
+  const convex = useConvex();
   const addDependency = useMutation(api.links.addDependency);
   const removeDependency = useMutation(api.links.remove);
 
@@ -37,6 +39,7 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
           type: "task",
           status: patch.status ?? "pending",
           ...(patch.assigneeId ? { assigneeId: patch.assigneeId } : {}),
+          ...(patch.priority ? { priority: patch.priority } : {}),
         });
       },
       addDependency: async (fromId, toId) => {
@@ -45,8 +48,13 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       removeDependency: async (linkId) => {
         await removeDependency({ linkId: linkId as Id<"nodeLinks"> });
       },
+      move: async (id, parentId) => {
+        await move({ nodeId: id as Id<"nodes">, parentId: parentId as Id<"nodes"> });
+      },
+      parentOptions: (workspaceId) =>
+        convex.query(api.tasks.parentOptions, { workspaceId: workspaceId as Id<"workspaces"> }),
     }),
-    [update, create, addDependency, removeDependency, workspaces],
+    [update, create, addDependency, removeDependency, move, convex, workspaces],
   );
 
   return (

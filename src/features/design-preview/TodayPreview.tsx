@@ -16,8 +16,8 @@ const WORKSPACES = [
   { _id: P, name: "私人" },
 ];
 const PEOPLE: Person[] = [
-  { userId: "lyc", email: "lyc@example.com", workspaceIds: [P, E], isMe: true },
-  { userId: "team", email: "cx@example.com", workspaceIds: [E], isMe: false },
+  { userId: "lyc", email: "lyc@example.com", name: "LYC", pending: false, workspaceIds: [P, E], isMe: true },
+  { userId: "team", email: "cx@example.com", name: "cxuq", pending: false, workspaceIds: [E], isMe: false },
 ];
 
 type Loose = Omit<Partial<TodayTask>, "_id" | "workspaceId"> & { _id: string; title: string; workspaceId: string };

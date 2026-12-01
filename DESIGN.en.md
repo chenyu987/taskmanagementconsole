@@ -66,6 +66,7 @@ References: Notion's content-first layout, Robinhood's data presentation and int
 ### Done state
 
 - A done task is shown only by its checkbox (green ✓). **The text is not struck through**; it is one gray step lighter (`ink-2`). "Cancelled" isn't struck through either; its text goes to the lightest gray (`ink-3`). No strikethrough anywhere: it makes the screen look busy.
+- Exception: the task table (`#/tasks`) has no checkboxes (LYC 2026-12-01, like Notion); done shows in the Status column, and the text is still one step lighter.
 
 ### Required details
 

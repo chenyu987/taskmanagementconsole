@@ -1,0 +1,216 @@
+import { generateNKeysBetween } from "fractional-indexing";
+import { v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation } from "./_generated/server";
+import { normalizeEmail } from "./lib/email";
+import { refreshRollups } from "./lib/rollup";
+import { positionUnder } from "./lib/tree";
+import { AI_ASSIGNEE, INVITE_PREFIX } from "./nodes";
+import { nodePriority, nodeStatus } from "./schema";
+
+/**
+ * 阶段 5：从 LYC 的 Notion（Tasks + Projects 数据库）导入。只能在命令行用部署管理员身份运行（internal）：
+ *
+ *   npx convex run notionImport:importTasks "$(cat notion-export.json)"
+ *
+ * - 按 notionPageId 去重：重复运行会更新已有节点，不会重复创建。
+ * - space = "team" 进 EverHarvest；"personal" 进私人。area 只用在私人空间：在「人生」下面建同名的领域节点。
+ *   拿不准的（Notion 里 Area 为空）由调用方放进私人，cxuq 看不到，LYC 之后可以自己移。
+ * - 任务的 sortKey 按传入顺序（= Notion「Default view」的顺序）生成，表格里同一状态内按它排，和 Notion 一致。
+ * - 负责人按邮箱找成员：已加入用用户 id，还没注册用 `invite:<邮箱>`，"ai" 就是 AI。
+ */
+const space = v.union(v.literal("personal"), v.literal("team"));
+
+export const importTasks = internalMutation({
+  args: {
+    /** 成员显示名，如 { email: "…", name: "LYC" } */
+    names: v.array(v.object({ email: v.string(), name: v.string() })),
+    projects: v.array(
+      v.object({
+        notionId: v.string(),
+        title: v.string(),
+        space,
+        area: v.optional(v.string()),
+        priority: v.optional(nodePriority),
+      }),
+    ),
+    tasks: v.array(
+      v.object({
+        notionId: v.string(),
+        title: v.string(),
+        status: nodeStatus,
+        space,
+        area: v.optional(v.string()),
+        project: v.optional(v.string()),
+        /** 成员邮箱，或 "ai" */
+        assignee: v.optional(v.string()),
+        priority: v.optional(nodePriority),
+        estimatedHours: v.optional(v.number()),
+        actualHours: v.optional(v.number()),
+        startDate: v.optional(v.string()),
+        dueDate: v.optional(v.string()),
+        completedDate: v.optional(v.string()),
+        createdAt: v.number(),
+        dependsOn: v.array(v.string()),
+      }),
+    ),
+  },
+  handler: async (ctx, { names, projects, tasks }) => {
+    const workspaces = await ctx.db.query("workspaces").collect();
+    const wsOf = (s: "personal" | "team") => {
+      const w = workspaces.find((x) => x.name === (s === "team" ? "EverHarvest" : "私人"));
+      if (!w?.rootNodeId) throw new Error(`workspace for ${s} not found`);
+      return w;
+    };
+    const personal = wsOf("personal");
+    const team = wsOf("team");
+    const personalRoot = (await ctx.db.get(personal.rootNodeId!))!;
+    const teamRoot = (await ctx.db.get(team.rootNodeId!))!;
+
+    for (const { email, name } of names) {
+      const ms = await ctx.db
+        .query("memberships")
+        .withIndex("by_email", (q) => q.eq("email", normalizeEmail(email)))
+        .collect();
+      for (const m of ms) await ctx.db.patch(m._id, { displayName: name });
+    }
+
+    // 全局递增的排序键：领域、项目、任务各取一段，同一个父节点下的兄弟也就按 Notion 顺序排
+    const areaTitles = [...new Set([...projects, ...tasks].filter((x) => x.space === "personal" && x.area).map((x) => x.area!))];
+    const keys = generateNKeysBetween(null, null, areaTitles.length + projects.length + tasks.length);
+    let k = 0;
+    const now = Date.now();
+    const touched = new Set<Id<"nodes">>();
+
+    /** 新建或更新一个节点（按 notionPageId 或「父节点 + 标题 + 类型」找已有的） */
+    async function upsert(
+      parent: Doc<"nodes">,
+      find: (n: Doc<"nodes">) => boolean,
+      fields: Partial<Doc<"nodes">> & { title: string; type: string },
+      existing?: Doc<"nodes"> | null,
+    ): Promise<Doc<"nodes">> {
+      const sortKey = keys[k++];
+      let node = existing ?? null;
+      let id: Id<"nodes">;
+      if (!node) {
+        const siblings = await ctx.db
+          .query("nodes")
+          .withIndex("by_parent_sort", (q) => q.eq("parentId", parent._id))
+          .collect();
+        node = siblings.find((n) => n.deletedAt === undefined && find(n)) ?? null;
+      }
+      if (node) {
+        id = node._id;
+        // 已导入过：更新字段；如果父节点变了（Notion 里换了项目 / 领域），挪过去。导入的节点没有子节点，不用改子孙。
+        const moved = node.parentId !== parent._id;
+        await ctx.db.patch(node._id, {
+          ...fields,
+          sortKey,
+          ...(moved ? { parentId: parent._id, ...positionUnder(parent, node._id) } : {}),
+          updatedAt: now,
+        });
+        if (moved) touched.add(node.parentId!);
+      } else {
+        id = await ctx.db.insert("nodes", {
+          ...fields,
+          parentId: parent._id,
+          ancestorIds: [],
+          path: "",
+          depth: 0,
+          sortKey,
+          workspaceId: parent.workspaceId,
+          createdAt: fields.createdAt ?? now,
+          updatedAt: now,
+        });
+        await ctx.db.patch(id, positionUnder(parent, id));
+      }
+      touched.add(parent._id);
+      return (await ctx.db.get(id))!;
+    }
+    const byNotionId = (id: string) =>
+      ctx.db
+        .query("nodes")
+        .withIndex("by_notionPageId", (q) => q.eq("notionPageId", id))
+        .first();
+
+    const areas = new Map<string, Doc<"nodes">>();
+    for (const title of areaTitles) {
+      areas.set(title, await upsert(personalRoot, (n) => n.type === "area" && n.title === title, { title, type: "area" }));
+    }
+    const parentFor = (s: "personal" | "team", area?: string) =>
+      s === "team" ? teamRoot : area ? areas.get(area)! : personalRoot;
+
+    const projectNodes = new Map<string, Doc<"nodes">>();
+    for (const p of projects) {
+      const node = await upsert(
+        parentFor(p.space, p.area),
+        () => false,
+        { title: p.title, type: "project", priority: p.priority, notionPageId: p.notionId },
+        await byNotionId(p.notionId),
+      );
+      projectNodes.set(p.notionId, node);
+    }
+
+    async function assigneeFor(email: string | undefined, workspaceId: Id<"workspaces">) {
+      if (!email) return undefined;
+      if (email === AI_ASSIGNEE) return AI_ASSIGNEE;
+      const m = await ctx.db
+        .query("memberships")
+        .withIndex("by_workspace_email", (q) => q.eq("workspaceId", workspaceId).eq("email", normalizeEmail(email)))
+        .first();
+      if (!m) throw new Error(`${email} is not a member of the task's space`);
+      return m.userId ?? `${INVITE_PREFIX}${m.email}`;
+    }
+
+    const taskNodes = new Map<string, Id<"nodes">>();
+    for (const t of tasks) {
+      const parent = t.project ? projectNodes.get(t.project)! : parentFor(t.space, t.area);
+      if (parent.workspaceId !== (t.space === "team" ? team._id : personal._id)) {
+        throw new Error(`task ${t.notionId} and its project are in different spaces`);
+      }
+      const completedAt = t.completedDate
+        ? Date.UTC(+t.completedDate.slice(0, 4), +t.completedDate.slice(5, 7) - 1, +t.completedDate.slice(8, 10), 12)
+        : undefined;
+      const node = await upsert(
+        parent,
+        () => false,
+        {
+          title: t.title,
+          type: "task",
+          status: t.status,
+          assigneeId: await assigneeFor(t.assignee, parent.workspaceId),
+          priority: t.priority,
+          estimatedHours: t.estimatedHours,
+          actualHours: t.actualHours,
+          startDate: t.startDate,
+          dueDate: t.dueDate,
+          completedAt,
+          notionPageId: t.notionId,
+          createdAt: t.createdAt,
+        },
+        await byNotionId(t.notionId),
+      );
+      taskNodes.set(t.notionId, node._id);
+    }
+
+    // 依赖：Depends On → depends_on 连线（重复运行不重复建）
+    let links = 0;
+    for (const t of tasks) {
+      const fromId = taskNodes.get(t.notionId)!;
+      const existing = await ctx.db
+        .query("nodeLinks")
+        .withIndex("by_from", (q) => q.eq("fromId", fromId).eq("kind", "depends_on"))
+        .collect();
+      for (const dep of t.dependsOn) {
+        const toId = taskNodes.get(dep);
+        if (!toId || existing.some((l) => l.toId === toId)) continue;
+        await ctx.db.insert("nodeLinks", { fromId, toId, kind: "depends_on", createdAt: now });
+        links++;
+      }
+    }
+
+    for (const id of touched) await refreshRollups(ctx, id);
+    return { areas: areas.size, projects: projectNodes.size, tasks: taskNodes.size, links };
+  },
+});
+

@@ -23,6 +23,10 @@ msgstr "{est}h"
 msgid "AI 待办"
 msgstr "AI to-do"
 
+#: src/features/tasks/TasksView.tsx
+msgid "上一层"
+msgstr "Parent"
+
 #: src/features/outline/OutlineView.tsx
 msgid "上一级已经删除了，先恢复上一级。"
 msgstr "The item above it was deleted. Restore that first."
@@ -34,6 +38,10 @@ msgstr "Previous / next line"
 #: src/features/outline/OutlineView.tsx
 msgid "上移 / 下移"
 msgstr "Move up / down"
+
+#: src/features/tasks/TasksView.tsx
+msgid "下一层"
+msgstr "Children"
 
 #: src/features/outline/OutlineView.tsx
 msgid "下面挂着别的空间，不能整个删除。"
@@ -179,6 +187,10 @@ msgstr "Actual hours"
 msgid "密码"
 msgstr "Password"
 
+#: src/features/tasks/TasksView.tsx
+msgid "层级"
+msgstr "Level"
+
 #: src/features/outline/OutlineView.tsx
 msgid "展开"
 msgstr "Expand"
@@ -207,10 +219,6 @@ msgstr "Invited {target}. Ask them to open the sign-in page, tap “Invited and 
 #: src/features/members/MembersView.tsx
 msgid "已邀请，等对方注册"
 msgstr "Invited, waiting for them to sign up"
-
-#: src/features/tasks/TasksView.tsx
-msgid "建在哪个空间"
-msgstr "Create in space"
 
 #: src/features/tasks/TasksView.tsx
 msgid "开始"
@@ -262,6 +270,10 @@ msgid "按空间筛选"
 msgstr "Filter by space"
 
 #: src/features/tasks/TasksView.tsx
+msgid "搜索要挂到哪个节点下面"
+msgstr "Search for a new parent"
+
+#: src/features/tasks/TasksView.tsx
 msgid "搜索要等的任务"
 msgstr "Search tasks to wait on"
 
@@ -285,6 +297,10 @@ msgstr "Zoom in"
 msgid "放大到这一项 / 回到上一层"
 msgstr "Zoom in / zoom out"
 
+#: src/features/tasks/TasksView.tsx
+msgid "新建"
+msgstr "New"
+
 #: src/features/outline/OutlineView.tsx
 msgid "新建一行（光标后的文字带到新行）"
 msgstr "New line (text after the cursor moves to it)"
@@ -292,10 +308,6 @@ msgstr "New line (text after the cursor moves to it)"
 #: src/features/tasks/TasksView.tsx
 msgid "新建任务"
 msgstr "New task"
-
-#: src/features/tasks/TasksView.tsx
-msgid "新建任务，回车保存"
-msgstr "New task, press Enter to save"
 
 #: src/features/tasks/TasksView.tsx
 msgid "无"
@@ -403,11 +415,6 @@ msgstr "⌫ on an empty line"
 #: src/features/tasks/TasksView.tsx
 msgid "空间"
 msgstr "Spaces"
-
-#: src/features/tasks/TasksView.tsx
-msgctxt "column"
-msgid "空间"
-msgstr "Space"
 
 #: src/features/home/Home.tsx
 #: src/features/members/MembersView.tsx
@@ -554,5 +561,6 @@ msgid "预估工时"
 msgstr "Estimated hours"
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "领域"
 msgstr "Area"

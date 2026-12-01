@@ -49,11 +49,12 @@ convex/
   lib/order.ts         同级排序键（fractional-indexing 分数索引）
   lib/rollup.ts        进度汇总：沿祖先链重算，某层不变就停
   admin.ts             internal：初始化工作区（命令行运行）
+  notionImport.ts      internal：从 Notion Tasks / Projects 导入（按 notionPageId 去重，可重复运行）
   memberships.ts       认领邀请
   prefs.ts             每个用户自己的界面偏好（语言）
   members.ts           成员管理：列表 / 邀请 / 移除 / 改角色（owner 才能改；守挂载规则和「至少一个所有者」）
   nodes.ts             节点读写：get / listChildren / outline（大纲整棵树）/ create / update / move / remove / restore
-  tasks.ts             多维表格：list（跨空间合并的任务行，含所属项目 / 依赖 / 未完成依赖数）/ people（可指派的人）/ projects
+  tasks.ts             多维表格：list（跨空间合并的任务行，含所属项目 / 上一层 / 下一层 / 层级 / 依赖 / 未完成依赖数）/ people（可指派的人）/ projects / parentOptions（改上一层的候选）
   today.ts             今日视图（首页）：逾期 / 今天要做 / 今天完成 / 进行中的项目 / 愿景，跨空间合并
   links.ts             依赖连线：addDependency / remove（两端都要有权限；拒绝自连和直接成环）
   viewer.ts            当前用户和所在空间
@@ -82,13 +83,17 @@ docs/decisions/        ADR
 LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统要有同样的「多维表格」。下面是对照他的 Notion（只读看过）定下的范围：
 
 - **一份数据，多种视图**：表格、看板、时间线都是同一批节点（`nodes`）的不同视图，不另建表。视图配置（显示哪些列、列宽、筛选、排序、分组）按用户保存在 `viewPrefs`，可以存多个命名视图。
-- **列**（全部对应节点字段）：标题、状态、负责人、空间（替代 Notion 的 Area）、优先级 P0/P1/P2、开始、截止、完成日期、预估工时、实际工时、所属项目（最近的 type=project 祖先）、依赖 / 被依赖（`depends_on` 连线）、未完成依赖数（0 = 可以开工）、备注。
+- **列**（全部对应节点字段）：标题、状态、负责人、领域（对应 Notion 的 Area：最近的 type=area 祖先，EverHarvest 的根就是一个领域；空间改成表格上方的筛选）、优先级 P0/P1/P2、开始、截止、完成日期、预估工时、实际工时、所属项目（最近的 type=project 祖先）、依赖 / 被依赖（`depends_on` 连线）、未完成依赖数（0 = 可以开工）、备注。
 - **状态**：Backlog / Pending / In Progress / Blocked / Done（另有 cancelled）。日期列在前后 5 天内显示「X 天前 / 今天 / X 天后」，否则显示日期。
 - **筛选**：AND / OR 组合，可嵌套一层；**排序**：多列，含按状态的自定义顺序（In Progress → Blocked → Pending → Done → Backlog）；**分组**：任一单选列（负责人、状态、空间、优先级、项目），看板支持「分组 + 子分组」（如按人分列、按状态分行）。
 - **要复刻的 Notion 视图**：默认表格（按负责人分组）、按人看板、时间线（开始→截止）、AI 待办、已完成、依赖、待写日历。
 - **权限不变**：表格只是合并视图的另一种显示，数据仍按「权限规则 7」从 LYC / 成员有权限的空间分别取数；cxuq 打开同一个视图只有 EverHarvest 的行。
 - **阶段安排**：表格 + 看板 + 保存视图放进阶段 1（和今日视图一起，是日常管理任务的主界面，阶段 5 从 Notion 导入后也直接落到这里）；时间线视图和甘特图一起放阶段 3。
 - **进度（2026-11-25）**：表格 + 看板第一版已做（`#/tasks`）：五个预设视图（全部任务按负责人分组、按人看板、AI 待办、已完成、依赖）、按空间筛选、单元格直接编辑、加 / 删依赖、看板拖动换人和换状态。指派给 AI 用固定值 `assigneeId = "ai"`；任务只能指派给该空间已加入的成员（`INVALID_ASSIGNEE`）。还没做：自定义筛选 / 排序 / 分组编辑器和存到 `viewPrefs` 的命名视图（目前只在本机记住上次选的视图）、列宽调整。
+- **「全部任务」对齐 Notion 的 Default view（LYC 2026-12-01）**：列顺序 = 标题、负责人、状态、领域、预估、实际、依赖、开始、完成、截止、优先级、项目，后面是上一层 / 下一层 / 层级 / 备注；按负责人分组（可折叠），只按状态排（In Progress → Blocked → Pending → Done → Backlog），同一状态内按手动顺序（`sortKey`，导入时按 Notion 视图顺序生成）；负责人 / 状态 / 领域显示成中性标签，表头带类型小图标；5 天以外的日期显示「11月21日」。负责人显示成员的显示名（`memberships.displayName`，如 LYC、cxuq）。
+- **Notion 导入（LYC 2026-12-01）**：`convex/notionImport.ts` 的 `importTasks`（internal，命令行或 Convex MCP 运行）。已把 Notion Tasks 的 81 条导入 dev 部署，顺序和 Notion「Default view」逐行一致。映射：Area = EverHarvest → EverHarvest 空间；个人 / 求职 / Side Project → 私人空间「人生」下的同名领域；Area 为空 → 私人（cxuq 看不到，LYC 以后自己挪）。Projects 库的项目建成 project 节点（Business 的 EverHarvest 项目进 EverHarvest，其余进私人）。Depends On → `depends_on` 连线。还没导入：Notion 的 Goals 库、页面正文、Logged。
+- **指派给还没注册的成员**：`assigneeId = "invite:<邮箱>"`，只能指给该空间里已邀请的人；对方注册认领邀请时（`claimInvitesForUser`）自动换成真正的用户 id。
+- **树结构列（LYC 2026-12-01）**：表格加了「上一层」（直接父节点，点开可在同一空间里换父节点 = `nodes.move`，连同子孙一起移动）、「下一层」（直接子节点）、「层级」（在读者看得到的树里是第几层，空间根 = 0）。层级由树自动算，不手填，不会和真实位置不一致；用 `redactNode` 之后的 depth，所以 cxuq 看到的 EverHarvest 层数从 EverHarvest 根算起，不泄露上面有几层私人节点。
 - **今日视图（2026-12-01）**：首页 `#/` 换成真的今日视图（`convex/today.ts` + `src/features/today/`），和任务表同一套跨空间合并 + 按空间筛选。规则：「我的」= 指派给我或没有指派人；**逾期** = 截止日早于今天且未完成；**今天要做** = 今天到期，或开始日已到且未过截止日，或正在进行，外加今天完成的（打勾留在列表末尾）；**进行中的项目** = type=project、未完成、状态是进行中或已有部分子任务完成；**愿景** = 第一条 type=vision 的非根节点。「今天」按浏览器本地日期，由前端传 `today` 和本地零点时间戳。为此加了 `by_workspace_type` 索引。
 - **数据模型**：状态 `blocked`、节点 `priority`、`actualHours` 已加（大纲 PR）。「Logged（已写入日历）」留到阶段 6 跟日历功能一起加。自定义字段（像 Notion 那样随手加一列）以后再做，先把上面的内置字段做全。
 

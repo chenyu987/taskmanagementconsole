@@ -20,6 +20,13 @@ export async function claimInvitesForUser(
     if (invite.userId === undefined) {
       await ctx.db.patch(invite._id, { userId });
       claimed++;
+      // 邀请期间指派给 invite:<邮箱> 的任务，换成真正的用户 id
+      const placeholder = `invite:${invite.email}`;
+      const assigned = await ctx.db
+        .query("nodes")
+        .withIndex("by_workspace_assignee_due", (q) => q.eq("workspaceId", invite.workspaceId).eq("assigneeId", placeholder))
+        .collect();
+      for (const n of assigned) await ctx.db.patch(n._id, { assigneeId: userId });
     }
   }
   return claimed;

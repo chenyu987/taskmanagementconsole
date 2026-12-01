@@ -33,6 +33,36 @@ describe("tasks / links", () => {
     expect(rows.find((r) => r._id === a)!.dependsOn).toEqual([]);
   });
 
+  test("上一层 / 下一层 / 层级，以及改上一层（移动）", async () => {
+    const { lyc, ids } = await setup();
+    const project = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "雪季", type: "project" });
+    const a = await lyc.mutation(api.nodes.create, { parentId: project, title: "A", type: "task", status: "pending" });
+    const sub = await lyc.mutation(api.nodes.create, { parentId: a, title: "A1", type: "task", status: "done" });
+    const bullet = await lyc.mutation(api.nodes.create, { parentId: a, title: "要点", type: "bullet" });
+
+    let rows = await lyc.query(api.tasks.list, {});
+    const ra = rows.find((r) => r._id === a)!;
+    expect(ra.parent).toMatchObject({ _id: project, title: "雪季", type: "project" });
+    expect(ra.children.map((c) => c._id).sort()).toEqual([sub, bullet].sort());
+    // 人生根(0) → EverHarvest 根(1) → 项目(2) → A(3) → A1(4)
+    expect(ra.depth).toBe(3);
+    expect(rows.find((r) => r._id === sub)!.depth).toBe(4);
+
+    // 候选里有同空间的全部节点；把 A 挂到空间根下面，子任务跟着上移一层
+    const options = await lyc.query(api.tasks.parentOptions, { workspaceId: ids.teamWs });
+    expect(options.map((o) => o._id)).toEqual(expect.arrayContaining([ids.teamRoot, project, a, sub]));
+    expect(options.find((o) => o._id === sub)!.ancestorIds).toContain(a);
+    await lyc.mutation(api.nodes.move, { nodeId: a, parentId: ids.teamRoot });
+    rows = await lyc.query(api.tasks.list, {});
+    expect(rows.find((r) => r._id === a)!.parent?._id).toBe(ids.teamRoot);
+    expect(rows.find((r) => r._id === sub)!.depth).toBe(3);
+
+    // 删除的子节点不算在下一层里
+    await lyc.mutation(api.nodes.remove, { nodeId: bullet });
+    rows = await lyc.query(api.tasks.list, {});
+    expect(rows.find((r) => r._id === a)!.children.map((c) => c._id)).toEqual([sub]);
+  });
+
   test("指派给 AI、写备注、删除的任务不再出现", async () => {
     const { lyc, ids } = await setup();
     await lyc.mutation(api.nodes.update, { nodeId: ids.teamChild, status: "pending", assigneeId: "ai", notes: "n" });

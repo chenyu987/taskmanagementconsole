@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
 import { DoneBox, RelDate } from "@/features/tasks/TasksView";
-import { AI_ASSIGNEE, dayDiff, personName, type Person } from "@/features/tasks/model";
+import { AI_ASSIGNEE, dayDiff, type Person } from "@/features/tasks/model";
 import { cn } from "@/lib/utils";
 
 /**
@@ -156,7 +156,8 @@ function assigneeLabel(id: string | undefined, meId: string | undefined, people:
   if (!id || id === meId) return null;
   if (id === AI_ASSIGNEE) return "AI";
   const p = people.find((x) => x.userId === id);
-  return p ? personName(p.email).slice(0, 2) : "?";
+  // 用成员显示名（如 LYC、cxuq），和任务表一致
+  return p ? p.name.slice(0, 2) : "?";
 }
 
 function Stat({ label, value, danger }: { label: string; value: number; danger?: boolean }) {
