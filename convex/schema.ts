@@ -111,6 +111,7 @@ export default defineSchema({
     .index("by_workspace_assignee_due", ["workspaceId", "assigneeId", "dueDate"])
     .index("by_workspace_status", ["workspaceId", "status"])
     .index("by_workspace_completedAt", ["workspaceId", "completedAt"])
+    .index("by_workspace_type", ["workspaceId", "type"])
     .index("by_notionPageId", ["notionPageId"])
     .searchIndex("search_title", {
       searchField: "title",

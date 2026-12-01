@@ -107,7 +107,7 @@ function tasksErrorText(code: string | undefined) {
   }
 }
 
-function RelDate({ date, today }: { date: string; today: string }) {
+export function RelDate({ date, today }: { date: string; today: string }) {
   const r = relativeDate(date, today);
   if (r.kind === "today") return <Trans>今天</Trans>;
   if (r.kind === "ago") {
@@ -468,7 +468,7 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
   );
 }
 
-function DoneBox({ status, onToggle }: { status: Status; onToggle: () => void }) {
+export function DoneBox({ status, onToggle }: { status: Status; onToggle: () => void }) {
   const { t } = useLingui();
   return (
     <button
