@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { TasksView, type TaskPatch, type TasksActions } from "@/features/tasks/TasksView";
+import type { SavedView } from "@/features/tasks/views";
 import { AI_ASSIGNEE, type NodeOption, type Person, type Task } from "@/features/tasks/model";
 
 /**
@@ -106,6 +107,17 @@ function derive(base: Seed[], deps: { id: string; from: string; to: string }[]):
 
 export default function TasksPreview() {
   const [rows, setRows] = useState<Seed[]>(SEED.map((s, i) => ({ ...s, createdAt: i })));
+  // 命名视图存在内存里；先放一个示例「我的进行中」
+  const [views, setViews] = useState<SavedView[]>([
+    {
+      id: "mine",
+      name: "我的进行中",
+      kind: "table",
+      filter: { op: "and", rules: [{ field: "assignee", op: "is", value: "lyc" }, { field: "status", op: "isNot", value: "done" }] },
+      sort: [{ key: "priority", dir: "asc" }, { key: "dueDate", dir: "asc" }],
+      group: "status",
+    },
+  ]);
   const [deps, setDeps] = useState(DEPS.map(([from, to], i) => ({ id: `l${i}`, from, to })));
   const tasks = useMemo(() => derive(rows, deps), [rows, deps]);
 
@@ -151,5 +163,16 @@ export default function TasksPreview() {
     },
   };
 
-  return <TasksView tasks={tasks} people={PEOPLE} workspaces={WORKSPACES} actions={actions} onBack={() => undefined} today={TODAY} />;
+  return (
+    <TasksView
+      tasks={tasks}
+      people={PEOPLE}
+      workspaces={WORKSPACES}
+      actions={actions}
+      onBack={() => undefined}
+      today={TODAY}
+      savedViews={views}
+      onSaveViews={setViews}
+    />
+  );
 }

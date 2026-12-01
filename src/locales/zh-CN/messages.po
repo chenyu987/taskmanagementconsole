@@ -47,9 +47,25 @@ msgstr "下一层"
 msgid "下面挂着别的空间，不能整个删除。"
 msgstr "下面挂着别的空间，不能整个删除。"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "不为空"
+msgstr "不为空"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "不分组"
+msgstr "不分组"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "不包含"
+msgstr "不包含"
+
 #: src/features/tasks/TasksView.tsx
 msgid "不属于任何项目"
 msgstr "不属于任何项目"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "不是"
+msgstr "不是"
 
 #: src/features/outline/OutlineView.tsx
 msgid "不能移到另一个空间里，那样会让原来看不到它的人看到。"
@@ -63,11 +79,16 @@ msgstr "不能移到它自己下面。"
 msgid "不能这样连：会让两个任务互相等待。"
 msgstr "不能这样连：会让两个任务互相等待。"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "为空"
+msgstr "为空"
+
 #: src/features/auth/SignIn.tsx
 msgid "人生操作系统"
 msgstr "人生操作系统"
 
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 #: src/features/today/TodayView.tsx
 msgid "今天"
 msgstr "今天"
@@ -85,6 +106,10 @@ msgstr "今天要做"
 msgid "以后再说"
 msgstr "以后再说"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "任一满足"
+msgstr "任一满足"
+
 #: src/features/outline/OutlineView.tsx
 msgid "任务"
 msgstr "任务"
@@ -96,6 +121,7 @@ msgid "任务"
 msgstr "任务"
 
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "优先级"
 msgstr "优先级"
 
@@ -111,6 +137,14 @@ msgstr "你"
 msgid "依赖"
 msgstr "依赖"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "倒序"
+msgstr "倒序"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "值"
+msgstr "值"
+
 #: src/features/today/TodayView.tsx
 msgid "全部"
 msgstr "全部"
@@ -119,25 +153,61 @@ msgstr "全部"
 msgid "全部任务"
 msgstr "全部任务"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "全部满足"
+msgstr "全部满足"
+
 #: src/features/tasks/TasksView.tsx
 msgid "全部空间"
 msgstr "全部空间"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "关闭"
+msgstr "关闭"
 
 #: src/features/tasks/TasksView.tsx
 msgid "内容太长了。"
 msgstr "内容太长了。"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "最近完成 / 新建"
+msgstr "最近完成 / 新建"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "分组"
+msgstr "分组"
+
 #: src/features/outline/OutlineView.tsx
 msgid "删除"
 msgstr "删除"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "删除排序"
+msgstr "删除排序"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "删除条件"
+msgstr "删除条件"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "删除条件组"
+msgstr "删除条件组"
 
 #: src/features/outline/OutlineView.tsx
 msgid "删除这一行"
 msgstr "删除这一行"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "删除这个视图"
+msgstr "删除这个视图"
+
 #: src/features/tasks/TasksView.tsx
 msgid "加依赖"
 msgstr "加依赖"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "包含"
+msgstr "包含"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -165,10 +235,18 @@ msgstr "只有所有者能管理成员。"
 msgid "备注"
 msgstr "备注"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "大于"
+msgstr "大于"
+
 #: src/features/home/Home.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "大纲"
 msgstr "大纲"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "字段"
+msgstr "字段"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -220,7 +298,12 @@ msgstr "已邀请 {target}。请对方打开登录页，点「收到邀请、第
 msgid "已邀请，等对方注册"
 msgstr "已邀请，等对方注册"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "布局"
+msgstr "布局"
+
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "开始"
 msgstr "开始"
 
@@ -246,12 +329,17 @@ msgid "成员能看到并编辑所在空间里的全部内容，看不到其他�
 msgstr "成员能看到并编辑所在空间里的全部内容，看不到其他空间。"
 
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "截止"
 msgstr "截止"
 
 #: src/features/members/MembersView.tsx
 msgid "所有者"
 msgstr "所有者"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "手动顺序"
+msgstr "手动顺序"
 
 #: src/features/outline/OutlineView.tsx
 msgid "折叠"
@@ -261,6 +349,10 @@ msgstr "折叠"
 msgid "折叠 / 展开"
 msgstr "折叠 / 展开"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "指定日期"
+msgstr "指定日期"
+
 #: src/features/tasks/TasksView.tsx
 msgid "按人看板"
 msgstr "按人看板"
@@ -268,6 +360,14 @@ msgstr "按人看板"
 #: src/features/today/TodayView.tsx
 msgid "按空间筛选"
 msgstr "按空间筛选"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "排序"
+msgstr "排序"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "排序字段"
+msgstr "排序字段"
 
 #: src/features/tasks/TasksView.tsx
 msgid "搜索要挂到哪个节点下面"
@@ -310,6 +410,18 @@ msgid "新建任务"
 msgstr "新建任务"
 
 #: src/features/tasks/TasksView.tsx
+msgid "新建视图"
+msgstr "新建视图"
+
+#: src/features/tasks/TasksView.tsx
+msgid "新视图"
+msgstr "新视图"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "方向"
+msgstr "方向"
+
+#: src/features/tasks/TasksView.tsx
 msgid "无"
 msgstr "无"
 
@@ -321,9 +433,45 @@ msgstr "无标题"
 msgid "无状态"
 msgstr "无状态"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "日期"
+msgstr "日期"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "早于"
+msgstr "早于"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "是"
+msgstr "是"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "晚于"
+msgstr "晚于"
+
 #: src/features/outline/OutlineView.tsx
 msgid "更多"
 msgstr "更多"
+
+#: src/features/tasks/TasksView.tsx
+msgid "未命名视图"
+msgstr "未命名视图"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "未完成依赖"
+msgstr "未完成依赖"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "条件"
+msgstr "条件"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "条件之间的关系"
+msgstr "条件之间的关系"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "条件组"
+msgstr "条件组"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -341,6 +489,7 @@ msgstr "标为未完成"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "标题"
 msgstr "标题"
 
@@ -355,6 +504,10 @@ msgstr "标题太长了。"
 #: src/features/today/TodayView.tsx
 msgid "正在加载…"
 msgstr "正在加载…"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "正序"
+msgstr "正序"
 
 #: src/features/members/MembersView.tsx
 msgid "每个空间至少要留一个所有者。"
@@ -374,6 +527,10 @@ msgstr "没有成功，请重试。"
 msgid "没有找到"
 msgstr "没有找到"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "没有排序时按状态排"
+msgstr "没有排序时按状态排"
+
 #: src/features/tasks/TasksView.tsx
 msgid "没有负责人"
 msgstr "没有负责人"
@@ -384,6 +541,7 @@ msgstr "点击切换角色"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "状态"
 msgstr "状态"
 
@@ -399,9 +557,17 @@ msgstr "登录"
 msgid "登录失败，请重试"
 msgstr "登录失败，请重试"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "看板"
+msgstr "看板"
+
 #: src/features/tasks/TasksView.tsx
 msgid "视图"
 msgstr "视图"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "视图名字"
+msgstr "视图名字"
 
 #: src/features/members/MembersView.tsx
 msgid "移除"
@@ -413,6 +579,7 @@ msgstr "空行按 ⌫"
 
 #: src/features/members/MembersView.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "空间"
 msgstr "空间"
 
@@ -433,13 +600,30 @@ msgstr "笔记"
 msgid "等 {deps} 项"
 msgstr "等 {deps} 项"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "等于"
+msgstr "等于"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "筛选"
+msgstr "筛选"
+
 #: src/features/outline/OutlineView.tsx
 msgid "类型"
 msgstr "类型"
 
+#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
+msgid "编辑视图"
+msgstr "编辑视图"
+
 #: src/features/outline/OutlineView.tsx
 msgid "缩进 / 反缩进"
 msgstr "缩进 / 反缩进"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "表格"
+msgstr "表格"
 
 #: src/features/members/MembersView.tsx
 msgid "要先把这个人加进挂在本空间下面的空间（例如 EverHarvest），才能加进这里。"
@@ -474,6 +658,7 @@ msgid "请让空间的所有者用你的登录邮箱邀请你。"
 msgstr "请让空间的所有者用你的登录邮箱邀请你。"
 
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "负责人"
 msgstr "负责人"
 
@@ -485,6 +670,10 @@ msgstr "返回"
 #: src/features/outline/OutlineView.tsx
 msgid "返回今天"
 msgstr "返回今天"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "还没有条件，显示全部任务"
+msgstr "还没有条件，显示全部任务"
 
 #: src/features/tasks/TasksView.tsx
 msgid "这个人不在任务所在的空间里，不能指派。"
@@ -549,6 +738,7 @@ msgstr "邮箱格式不对。"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "项目"
 msgstr "项目"
 
@@ -562,5 +752,6 @@ msgstr "预估工时"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "领域"
 msgstr "领域"
