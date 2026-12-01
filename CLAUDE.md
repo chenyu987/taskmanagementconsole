@@ -75,6 +75,7 @@ docs/decisions/        ADR
   - **只能在同一个工作区里移动**（`CROSS_WORKSPACE`）：私人节点不能挂进 EverHarvest，否则 cxuq 会看到。以后要做「把私人内容转给团队」时，另做一个明确的操作，不放宽 move。
   - 工作区根节点不能移动或删除（`ROOT_LOCKED`），挂载关系以后单独做；下面挂着别的工作区的子树不能删（`CONTAINS_WORKSPACE`）。
   - 删除 = 整棵子树打上同一个 `deletedAt`；恢复按这个时间戳恢复同一批（前端删除后有「撤销」）。
+  - 删除有子节点的节点时（大纲「…」菜单里的删除），先问子节点怎么处理：「下面的内容上移一层」= `nodes.remove({ children: "lift" })`，直接子节点连同各自的子树按原顺序挪到被删节点的位置，只删这一个节点；「连同下面一起删除」= 默认的整棵子树。撤销 lift 时恢复节点再把子节点挪回去。快捷键 ⇧⌘⌫ 仍然是整棵一起删，不问。
 - 状态有 backlog / pending / in_progress / blocked / done / cancelled；节点有 `priority`（p0–p2）、`estimatedHours`、`actualHours`。
 - `startedAt` / `completedAt` 只能由 `lib/status.ts` 的 `applyStatusChange` 写：变成 in_progress 写 startedAt（保留首次值），变成 done 写 completedAt，离开 done 清空 completedAt。
 

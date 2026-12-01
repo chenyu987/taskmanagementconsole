@@ -19,6 +19,10 @@ msgstr "in {days}d"
 msgid "{est} 小时"
 msgstr "{est}h"
 
+#: src/features/outline/OutlineView.tsx
+msgid "「{name}」下面有 {count} 项，怎么处理？"
+msgstr "\"{name}\" has {count} items under it. What should happen to them?"
+
 #: src/features/tasks/TasksView.tsx
 msgid "AI 待办"
 msgstr "AI to-do"
@@ -46,6 +50,10 @@ msgstr "Children"
 #: src/features/outline/OutlineView.tsx
 msgid "下面挂着别的空间，不能整个删除。"
 msgstr "Another space is nested under this, so it can’t be deleted as a whole."
+
+#: src/features/outline/OutlineView.tsx
+msgid "下面的内容上移一层"
+msgstr "Move them up a level"
 
 #: src/features/tasks/TasksView.tsx
 msgid "不属于任何项目"
@@ -156,6 +164,11 @@ msgstr "Remove dependency"
 #: src/features/tasks/TasksView.tsx
 msgid "取消"
 msgstr "Cancelled"
+
+#: src/features/outline/OutlineView.tsx
+msgctxt "action"
+msgid "取消"
+msgstr "Cancel"
 
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能管理成员。"
@@ -518,6 +531,10 @@ msgstr "In progress"
 #: src/features/today/TodayView.tsx
 msgid "进行中的项目"
 msgstr "Active projects"
+
+#: src/features/outline/OutlineView.tsx
+msgid "连同下面一起删除"
+msgstr "Delete them too"
 
 #: src/features/outline/OutlineView.tsx
 msgid "连同下面的内容一起删除"

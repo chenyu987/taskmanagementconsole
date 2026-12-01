@@ -75,6 +75,7 @@ Data model notes:
   - **Moves only within one workspace** (`CROSS_WORKSPACE`): a private node can't be put under EverHarvest, or cxuq would see it. A future "hand private content over to the team" feature will be its own explicit action; `move` will not be loosened.
   - A workspace root can't be moved or deleted (`ROOT_LOCKED`); mounting is handled separately later. A subtree with another workspace mounted under it can't be deleted (`CONTAINS_WORKSPACE`).
   - Delete = the whole subtree gets the same `deletedAt`; restore brings back that same batch by timestamp (the frontend offers "Undo" after deleting).
+  - Deleting a node that has children (Delete in the outline's "…" menu) first asks what to do with them: "Move them up a level" = `nodes.remove({ children: "lift" })`, which moves the direct children (with their subtrees) into the deleted node's place in their original order and deletes only that node; "Delete them too" = the default whole-subtree delete. Undoing a lift restores the node and moves the children back. The ⇧⌘⌫ shortcut still deletes the whole subtree without asking.
 - Statuses are backlog / pending / in_progress / blocked / done / cancelled; nodes have `priority` (p0–p2), `estimatedHours`, `actualHours`.
 - `startedAt` / `completedAt` are written only by `applyStatusChange` in `lib/status.ts`: becoming in_progress sets startedAt (keeping the first value), becoming done sets completedAt, leaving done clears completedAt.
 
