@@ -1,5 +1,5 @@
 import type { Doc, Id } from "./_generated/dataModel";
-import { redactNode } from "./lib/access";
+import { canAccessWorkspace, redactNode } from "./lib/access";
 import { authedQuery } from "./lib/functions";
 
 /**
@@ -125,6 +125,19 @@ export const all = authedQuery({
         .collect();
       for (const a of rows) {
         if (!visibleIds.has(a.nodeId)) continue;
+        // 记录里引用的别的节点（依赖另一端、移动前后的父节点、新建时的父节点）读者也必须看得到：
+        // 依赖另一端看不到就整条不导出（和 activity.recent 一样），其余看不到的 id 换成 null
+        const changes = { ...((a.changes ?? {}) as Record<string, unknown>) };
+        let hidden = false;
+        for (const key of ["otherId", "fromParentId", "toParentId", "parentId"]) {
+          const id = changes[key];
+          if (typeof id !== "string") continue;
+          const n = await ctx.db.get(id as Id<"nodes">);
+          if (n && canAccessWorkspace(viewer, n.workspaceId)) continue;
+          if (key === "otherId") hidden = true;
+          changes[key] = null;
+        }
+        if (hidden) continue;
         activity.push({
           _id: a._id,
           workspaceId: a.workspaceId,
@@ -132,7 +145,7 @@ export const all = authedQuery({
           actorId: a.actorId,
           actorKind: a.actorKind,
           action: a.action,
-          changes: a.changes ?? null,
+          changes: a.changes === undefined ? null : changes,
           at: a.at,
         });
       }

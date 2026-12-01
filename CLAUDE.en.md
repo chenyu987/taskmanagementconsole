@@ -190,6 +190,11 @@ Use Convex's MCP server for querying data, inspecting the schema, reading logs a
 
 - Delivered in phases; each phase starts only after LYC accepts the previous one. Plan doc: https://claude.ai/artifact/7jp1Tg8Gxt1GqqbCWaWtYP
 - Every change goes through a branch + PR, and merges only when CI (typecheck, lint, test) is fully green.
+- **PRs and CI quota (LYC 2026-12-01, hard rule)**: GitHub Actions minutes are limited and ran out quickly last month.
+  - **Never open a PR unless LYC asks for it.** Commit finished work on a local branch, tell LYC, and wait until he says to open one. Don't push on your own to trigger CI either.
+  - A run of small changes (like the export / activity log / PWA / delete choice / saved views batch) goes into **one PR so CI runs once**, not one PR per item.
+  - Run typecheck / lint / test / build locally first and push once when everything is green; don't push, fix, push again — every push is another CI run.
+  - CI runs only on PRs (`ci.yml` no longer re-runs after merging to main), and a new push to the same PR cancels the unfinished older run.
 - All data is exportable as JSON from day one: the "Export JSON" button on the home page (`convex/exportData.ts`, since 2026-12-01); format in `docs/export-format.md`.
 
 ## Key decisions

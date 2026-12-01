@@ -190,6 +190,11 @@ npm test                # vitest + convex-test，不需要真实部署
 
 - 分阶段交付，每个阶段 LYC 验收后才进入下一阶段。计划文档：https://claude.ai/artifact/7jp1Tg8Gxt1GqqbCWaWtYP
 - 每个改动走分支 + PR，CI（typecheck、lint、test）全绿才合并。
+- **PR 和 CI 额度（LYC 2026-12-01，硬性）**：GitHub Actions 额度有限，上个月就很快用完过。
+  - **LYC 没让开 PR 就不能开 PR**。做完的改动先在本地分支提交，告诉 LYC，等他说开再开。也不要自己 push 触发 CI。
+  - 一连串小改动（像这次的导出 / 变更记录 / PWA / 删除选项 / 命名视图）**合成一个 PR，CI 只跑一次**，不要每项各开一个 PR。
+  - 推送前先在本地跑完 typecheck / lint / test / build，全绿了一次推上去；不要推了再修、修了再推，每推一次 CI 就跑一次。
+  - CI 只在 PR 上跑（`ci.yml` 不在合并到 main 后再跑一遍），同一个 PR 新推送会取消还没跑完的旧一轮。
 - 数据从第一天起可以完整导出 JSON：首页「导出 JSON」按钮（`convex/exportData.ts`，2026-12-01 起），格式见 `docs/export-format.md`。
 
 ## 关键决定

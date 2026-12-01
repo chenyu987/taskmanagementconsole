@@ -143,6 +143,9 @@ describe("大纲编辑", () => {
 
     const res = await lyc.mutation(api.nodes.remove, { nodeId: a, children: "lift" });
     expect(res.liftedIds).toEqual([a1, a2]);
+    // 变更记录：删除一条 + 每个上移的子节点各一条 move
+    const log = await lyc.query(api.activity.forNode, { nodeId: a1 });
+    expect(log.some((r) => r.action === "move")).toBe(true);
     const kids = await lyc.query(api.nodes.listChildren, { parentId: p });
     expect(kids.map((n) => n.title)).toEqual(["前", "A1", "A2", "后"]);
     const deep = await lyc.query(api.nodes.get, { nodeId: a11 });
