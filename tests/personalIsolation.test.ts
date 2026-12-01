@@ -311,6 +311,16 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     expect((await lyc.query(api.activity.recent, { since: 0 })).some((r) => r.action === "link_add")).toBe(true);
   });
 
+  test("savedViews：每个人只看得到自己存的视图", async () => {
+    const { lyc, cxuq } = await tableSetup();
+    await lyc.mutation(api.savedViews.save, { views: [{ id: "v1", name: `私人视图 ${SECRET}` }] });
+    expect(await cxuq.query(api.savedViews.get, {})).toEqual([]);
+    expectNoPrivateData(await cxuq.query(api.savedViews.get, {}), []);
+    await cxuq.mutation(api.savedViews.save, { views: [{ id: "c1", name: "cxuq 的视图" }] });
+    expect(await lyc.query(api.savedViews.get, {})).toEqual([{ id: "v1", name: `私人视图 ${SECRET}` }]);
+    await expect(lyc.mutation(api.savedViews.save, { views: ["x".repeat(70_000)] })).rejects.toThrow(/TOO_LONG/);
+  });
+
   test("links：cxuq 不能连到私人任务，也不能删跨空间的连线", async () => {
     const { cxuq, ids, personalTask, crossLink } = await tableSetup();
     await expectError(cxuq.mutation(api.links.addDependency, { fromId: ids.teamChild, toId: personalTask }), "NOT_FOUND");

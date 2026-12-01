@@ -5,6 +5,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { TaskDetail } from "./TaskDetail";
 import { TasksView, type TasksActions } from "./TasksView";
+import { normalizeViews } from "./views";
 
 /** 多维表格（真数据）。路由：#/tasks */
 export function TasksPage({ onBack }: { onBack: () => void }) {
@@ -31,6 +32,12 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (me && tasks && people) saveSnapshot(me.userId, { workspaces: me.workspaces, people, tasks });
   }, [me, tasks, people]);
+  // 自己存的命名视图：改了立刻生效（乐观更新），再存到服务器
+  const rawViews = useQuery(api.savedViews.get);
+  const savedViews = useMemo(() => (rawViews === undefined ? undefined : normalizeViews(rawViews)), [rawViews]);
+  const saveViews = useMutation(api.savedViews.save).withOptimisticUpdate((store, { views }) => {
+    store.setQuery(api.savedViews.get, {}, views);
+  });
 
   const actions: TasksActions = useMemo(
     () => ({
@@ -79,6 +86,8 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
           onClose={close}
         />
       )}
+      savedViews={savedViews}
+      onSaveViews={(views) => void saveViews({ views })}
     />
   );
 }

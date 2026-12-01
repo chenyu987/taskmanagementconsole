@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, CircleDot, Hash, Loader, PanelRightOpen, Plus, Text, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, CircleDot, Hash, Loader, PanelRightOpen, Plus, SlidersHorizontal, Text, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -24,6 +24,8 @@ import {
   type Status,
   type Task,
 } from "./model";
+import { ViewEditor } from "./ViewEditor";
+import { applySavedView, isGroup, newView, type SavedView } from "./views";
 
 export type TaskPatch = {
   title?: string;
@@ -137,15 +139,29 @@ export function RelDate({ date, today }: { date: string; today: string }) {
   return <>{d.toLocaleDateString(zh ? "zh-CN" : "en-US", { month: zh ? "long" : "short", day: "numeric", timeZone: "UTC" })}</>;
 }
 
+/** 本机记住上次打开的视图：预设视图的 id，或 "saved:<命名视图 id>" */
 const PRESET_KEY = "tasks.preset";
-function loadPreset(): PresetId {
+function loadActive(): string {
   try {
     const v = localStorage.getItem(PRESET_KEY);
-    if (v && PRESETS.some((p) => p.id === v)) return v as PresetId;
+    if (v && (PRESETS.some((p) => p.id === v) || v.startsWith("saved:"))) return v;
   } catch {
     /* 隐私模式等读不到本地存储时用默认视图 */
   }
   return "all";
+}
+
+/** 命名视图里「全部满足」的「是」条件，在这个视图里新建任务时直接带上（新任务不会一建就从视图里消失） */
+function viewDefaults(v: SavedView): TaskPatch {
+  const out: TaskPatch = {};
+  if (v.filter.op !== "and") return out;
+  for (const r of v.filter.rules) {
+    if (isGroup(r) || r.op !== "is" || !r.value) continue;
+    if (r.field === "assignee") out.assigneeId = r.value;
+    if (r.field === "status") out.status = r.value as Status;
+    if (r.field === "priority") out.priority = r.value as Priority;
+  }
+  return out;
 }
 
 /**
@@ -160,6 +176,8 @@ export function TasksView({
   onBack,
   today = todayString(),
   renderDetail,
+  savedViews,
+  onSaveViews,
 }: {
   tasks: Task[] | undefined;
   people: Person[];
@@ -169,22 +187,45 @@ export function TasksView({
   today?: string;
   /** 任务详情抽屉（评论 + 变更历史），由真数据页或示例页提供 */
   renderDetail?: (task: Task, close: () => void) => ReactNode;
+  /** 自己存的命名视图（convex/savedViews.ts）；不传就只有预设视图 */
+  savedViews?: SavedView[];
+  onSaveViews?: (views: SavedView[]) => void;
 }) {
   const { t } = useLingui();
-  const [presetId, setPresetId] = useState<PresetId>(loadPreset);
+  const [active, setActive] = useState<string>(loadActive);
+  const [editing, setEditing] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const openTask = openId ? tasks?.find((x) => x._id === openId) : undefined;
   const [space, setSpace] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const saved = active.startsWith("saved:") ? savedViews?.find((v) => `saved:${v.id}` === active) : undefined;
+  // 记住的命名视图被删了（或还没加载），就回到预设视图
+  const presetId: PresetId = saved ? "all" : PRESETS.some((p) => p.id === active) ? (active as PresetId) : "all";
   const preset = PRESETS.find((p) => p.id === presetId)!;
+  const kind = saved ? saved.kind : preset.kind;
+  const group = saved ? saved.group : preset.group;
 
   useEffect(() => {
     try {
-      localStorage.setItem(PRESET_KEY, presetId);
+      localStorage.setItem(PRESET_KEY, active);
     } catch {
       /* 同上 */
     }
-  }, [presetId]);
+  }, [active]);
+
+  const views = savedViews ?? [];
+  const saveView = (v: SavedView) => onSaveViews?.(views.map((x) => (x.id === v.id ? v : x)));
+  const addView = () => {
+    const v = newView(t`新视图`);
+    onSaveViews?.([...views, v]);
+    setActive(`saved:${v.id}`);
+    setEditing(true);
+  };
+  const deleteView = (id: string) => {
+    onSaveViews?.(views.filter((x) => x.id !== id));
+    setEditing(false);
+    setActive("all");
+  };
 
   useEffect(() => {
     if (!error) return;
@@ -208,11 +249,14 @@ export function TasksView({
     run,
     actions,
     multiSpace: workspaces.length > 1,
-    defaults: presetDefaults(presetId),
+    defaults: saved ? viewDefaults(saved) : presetDefaults(presetId),
     open: renderDetail ? setOpenId : undefined,
   };
 
-  const rows = useMemo(() => (tasks ? applyPreset(tasks, preset, space) : []), [tasks, preset, space]);
+  const rows = useMemo(
+    () => (!tasks ? [] : saved ? applySavedView(tasks, saved, space, today) : applyPreset(tasks, preset, space)),
+    [tasks, saved, preset, space, today],
+  );
 
   return (
     <main className="min-h-dvh px-6 py-10 md:px-10">
@@ -233,16 +277,51 @@ export function TasksView({
             <button
               key={p.id}
               type="button"
-              aria-pressed={p.id === presetId}
-              onClick={() => setPresetId(p.id)}
+              aria-pressed={!saved && p.id === presetId}
+              onClick={() => setActive(p.id)}
               className={cn(
                 "rounded-sm px-2.5 py-1 text-sm transition-colors duration-150",
-                p.id === presetId ? "bg-fill text-ink" : "text-ink-3 hover:text-ink",
+                !saved && p.id === presetId ? "bg-fill text-ink" : "text-ink-3 hover:text-ink",
               )}
             >
               {presetLabel(p.id)}
             </button>
           ))}
+          {views.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={saved?.id === v.id}
+              onClick={() => setActive(`saved:${v.id}`)}
+              className={cn(
+                "max-w-40 truncate rounded-sm px-2.5 py-1 text-sm transition-colors duration-150",
+                saved?.id === v.id ? "bg-fill text-ink" : "text-ink-3 hover:text-ink",
+              )}
+            >
+              {v.name || t`未命名视图`}
+            </button>
+          ))}
+          {onSaveViews && (
+            <button
+              type="button"
+              onClick={addView}
+              aria-label={t`新建视图`}
+              title={t`新建视图`}
+              className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+            >
+              <Plus size={14} />
+            </button>
+          )}
+          {saved && onSaveViews && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+            >
+              <SlidersHorizontal size={14} />
+              <Trans>编辑视图</Trans>
+            </button>
+          )}
         </nav>
         {workspaces.length > 1 && (
           <div className="ml-auto flex gap-1 text-sm" role="group" aria-label={t`空间`}>
@@ -270,20 +349,31 @@ export function TasksView({
         </p>
       ) : (
         <>
-          {preset.kind === "table" ? (
+          {kind === "table" ? (
             // 表格即使没有行也显示，最下面有「+ 新建」
-            <Table ctx={ctx} rows={rows} group={preset.group} />
+            <Table ctx={ctx} rows={rows} group={group} />
           ) : rows.length === 0 ? (
             <p className="py-10 text-sm text-ink-3">
               <Trans>这个视图里没有任务。</Trans>
             </p>
           ) : (
-            <Board ctx={ctx} rows={rows} group={preset.group} />
+            <Board ctx={ctx} rows={rows} group={group} />
           )}
         </>
       )}
 
       {openTask && renderDetail?.(openTask, () => setOpenId(null))}
+      {saved && editing && (
+        <ViewEditor
+          view={saved}
+          tasks={tasks ?? []}
+          people={people}
+          workspaces={workspaces}
+          onChange={saveView}
+          onDelete={() => deleteView(saved.id)}
+          onClose={() => setEditing(false)}
+        />
+      )}
 
       {error && (
         <div

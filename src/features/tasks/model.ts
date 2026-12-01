@@ -96,7 +96,8 @@ export const PRESETS: Preset[] = [
   },
 ];
 
-function cmp(a: Task, b: Task, key: SortKey): number {
+/** 按一列比较两个任务（升序；"recent" 本身是最近的在前） */
+export function compareTasks(a: Task, b: Task, key: SortKey): number {
   switch (key) {
     case "status":
       return STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status);
@@ -125,7 +126,7 @@ function cmp(a: Task, b: Task, key: SortKey): number {
 export function sortTasks(tasks: readonly Task[], keys: readonly SortKey[]): Task[] {
   return [...tasks].sort((a, b) => {
     for (const k of keys) {
-      const c = cmp(a, b, k);
+      const c = compareTasks(a, b, k);
       if (c !== 0) return c;
     }
     return a.createdAt - b.createdAt;
