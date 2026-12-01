@@ -25,6 +25,7 @@ import type * as links from "../links.js";
 import type * as members from "../members.js";
 import type * as memberships from "../memberships.js";
 import type * as nodes from "../nodes.js";
+import type * as notionImport from "../notionImport.js";
 import type * as prefs from "../prefs.js";
 import type * as tasks from "../tasks.js";
 import type * as viewer from "../viewer.js";
@@ -53,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   members: typeof members;
   memberships: typeof memberships;
   nodes: typeof nodes;
+  notionImport: typeof notionImport;
   prefs: typeof prefs;
   tasks: typeof tasks;
   viewer: typeof viewer;

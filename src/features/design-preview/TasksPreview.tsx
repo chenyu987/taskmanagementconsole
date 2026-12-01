@@ -14,8 +14,8 @@ const WORKSPACES = [
   { _id: E, name: "EverHarvest" },
 ];
 const PEOPLE: Person[] = [
-  { userId: "lyc", email: "lyc@example.com", workspaceIds: [P, E], isMe: true },
-  { userId: "team", email: "team@example.com", workspaceIds: [E], isMe: false },
+  { userId: "lyc", email: "lyc@example.com", name: "LYC", pending: false, workspaceIds: [P, E], isMe: true },
+  { userId: "team", email: "team@example.com", name: "team", pending: false, workspaceIds: [E], isMe: false },
 ];
 const season = { _id: "season", title: "2026–27 雪季上架" };
 const job = { _id: "job", title: "求职" };
@@ -79,17 +79,20 @@ function derive(base: Seed[], deps: { id: string; from: string; to: string }[]):
     return { linkId, _id: id, title: t.title, status: t.status };
   };
   const treeRef = (n: TreeNode) => ({ _id: n._id, title: n.title, type: n.type, status: n.status });
-  return base.map((t) => {
+  return base.map((t, i) => {
     const dependsOn = deps.filter((d) => d.from === t._id).map((d) => ref(d.to, d.id));
     const blocking = deps.filter((d) => d.to === t._id).map((d) => ref(d.from, d.id));
     const parent = nodes.get(parentOf(t));
     const anc = ancestors(nodes, t._id);
     const projectId = [...anc].reverse().find((a) => nodes.get(a)?.type === "project");
+    const areaId = [...anc].reverse().find((a) => nodes.get(a)?.type === "area");
     return {
       type: "task",
       createdAt: 0,
       ...t,
       project: projectId ? { _id: projectId, title: nodes.get(projectId)!.title } : null,
+      area: areaId ? { _id: areaId, title: nodes.get(areaId)!.title } : null,
+      sortKey: String(i).padStart(4, "0"),
       parentId: parent?._id,
       parent: parent ? treeRef(parent) : null,
       children: [...nodes.values()].filter((n) => n.parentId === t._id).map(treeRef),

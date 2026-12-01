@@ -254,6 +254,20 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     expect(mine.find((o) => o._id === ids.teamRoot)!.depth).toBe(1);
   });
 
+  test("tasks.people：cxuq 看不到私人空间里待注册的邀请；tasks.list 的领域不含私人领域", async () => {
+    const { t, cxuq, ids, privateIds } = await tableSetup();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("memberships", { workspaceId: ids.personalWs, email: `friend-${SECRET}@example.com`, role: "member", createdAt: 0 });
+    });
+    const people = await cxuq.query(api.tasks.people, {});
+    expect(people.some((p) => p.pending)).toBe(false);
+    expectNoPrivateData(people, privateIds);
+    const rows = await cxuq.query(api.tasks.list, {});
+    // EverHarvest 根本身是领域；它上面的私人「人生」根不会出现
+    expect(rows[0].area?._id).toBe(ids.teamRoot);
+    expectNoPrivateData(rows, privateIds);
+  });
+
   test("links：cxuq 不能连到私人任务，也不能删跨空间的连线", async () => {
     const { cxuq, ids, personalTask, crossLink } = await tableSetup();
     await expectError(cxuq.mutation(api.links.addDependency, { fromId: ids.teamChild, toId: personalTask }), "NOT_FOUND");

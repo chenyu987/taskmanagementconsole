@@ -295,10 +295,6 @@ msgid "新建任务"
 msgstr "New task"
 
 #: src/features/tasks/TasksView.tsx
-msgid "新建任务，回车保存"
-msgstr "New task, press Enter to save"
-
-#: src/features/tasks/TasksView.tsx
 msgid "无"
 msgstr "None"
 
@@ -404,11 +400,6 @@ msgstr "⌫ on an empty line"
 #: src/features/tasks/TasksView.tsx
 msgid "空间"
 msgstr "Spaces"
-
-#: src/features/tasks/TasksView.tsx
-msgctxt "column"
-msgid "空间"
-msgstr "Space"
 
 #: src/features/home/Home.tsx
 #: src/features/members/MembersView.tsx
@@ -547,5 +538,6 @@ msgid "预估工时"
 msgstr "Estimated hours"
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "领域"
 msgstr "Area"

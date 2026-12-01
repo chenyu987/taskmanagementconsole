@@ -44,6 +44,8 @@ export default defineSchema({
     email: v.string(),
     userId: v.optional(v.string()),
     role: v.union(v.literal("owner"), v.literal("member")),
+    // 在任务表等处显示的名字（如 LYC、cxuq），由所有者设定；没有时显示邮箱 @ 前面的部分
+    displayName: v.optional(v.string()),
     createdAt: v.number(),
   })
     .index("by_user", ["userId"])

@@ -30,6 +30,10 @@ export type Task = {
   notes?: string;
   createdAt: number;
   project: Ref | null;
+  /** 领域：最近的 type = area 的祖先（对应 Notion 的 Area；EverHarvest 的根就是一个领域） */
+  area: Ref | null;
+  /** 同级排序键；表格里同一状态内按它排，对应 Notion 的手动顺序 */
+  sortKey: string;
   /** 上一层：直接父节点（读者看不到时为 null） */
   parent: TreeRef | null;
   /** 下一层：直接子节点 */
@@ -41,7 +45,8 @@ export type Task = {
   openDeps: number;
 };
 
-export type Person = { userId: string; email: string; workspaceIds: string[]; isMe: boolean };
+/** 可指派的人。name 是显示名（如 LYC、cxuq）；pending = 已邀请还没注册，userId 是 `invite:<邮箱>` 占位 */
+export type Person = { userId: string; email: string; name: string; pending: boolean; workspaceIds: string[]; isMe: boolean };
 
 /** 指派给 AI 的固定值（与 convex/nodes.ts 的 AI_ASSIGNEE 一致） */
 export const AI_ASSIGNEE = "ai";
@@ -51,7 +56,8 @@ export const STATUS_ORDER: Status[] = ["in_progress", "blocked", "pending", "don
 export const PRIORITIES: Priority[] = ["p0", "p1", "p2"];
 
 export type GroupBy = "assignee" | "status" | "workspace" | "priority" | "project" | "none";
-export type SortKey = "status" | "priority" | "dueDate" | "startDate" | "title" | "recent";
+/** manual = 手动顺序（sortKey），对应 Notion 里没有排序条件时的行顺序 */
+export type SortKey = "status" | "priority" | "dueDate" | "startDate" | "title" | "recent" | "manual";
 
 export type ViewKind = "table" | "board";
 export type PresetId = "all" | "board" | "ai" | "done" | "deps";
@@ -70,7 +76,8 @@ const open = (t: Task) => t.status !== "done" && t.status !== "cancelled";
 
 /** 对照 LYC 的 Notion Tasks 复刻的视图（时间线、待写日历在阶段 3 / 6） */
 export const PRESETS: Preset[] = [
-  { id: "all", kind: "table", filter: () => true, sort: ["status", "priority", "dueDate"], group: "assignee" },
+  // 和 Notion「Default view」一样：按负责人分组，只按状态排（In Progress → Blocked → Pending → Done → Backlog），同状态保持手动顺序
+  { id: "all", kind: "table", filter: () => true, sort: ["status", "manual"], group: "assignee" },
   { id: "board", kind: "board", filter: open, sort: ["priority", "dueDate"], group: "assignee", subGroup: "status" },
   { id: "ai", kind: "table", filter: (t) => t.assigneeId === AI_ASSIGNEE && open(t), sort: ["priority", "dueDate"], group: "none" },
   {
@@ -110,6 +117,8 @@ function cmp(a: Task, b: Task, key: SortKey): number {
     case "recent":
       // 最近完成 / 最近创建的在前
       return (b.completedAt ?? b.createdAt) - (a.completedAt ?? a.createdAt);
+    case "manual":
+      return a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0;
   }
 }
 

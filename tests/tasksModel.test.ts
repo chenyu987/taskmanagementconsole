@@ -7,6 +7,8 @@ const base = (p: Partial<Task> & Pick<Task, "_id" | "status">): Task => ({
   workspaceId: "w",
   createdAt: 0,
   project: null,
+  area: null,
+  sortKey: "a0",
   parent: null,
   children: [],
   depth: 1,

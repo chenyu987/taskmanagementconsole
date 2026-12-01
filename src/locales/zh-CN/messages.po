@@ -295,10 +295,6 @@ msgid "新建任务"
 msgstr "新建任务"
 
 #: src/features/tasks/TasksView.tsx
-msgid "新建任务，回车保存"
-msgstr "新建任务，回车保存"
-
-#: src/features/tasks/TasksView.tsx
 msgid "无"
 msgstr "无"
 
@@ -402,11 +398,6 @@ msgstr "空行按 ⌫"
 
 #: src/features/members/MembersView.tsx
 #: src/features/tasks/TasksView.tsx
-msgid "空间"
-msgstr "空间"
-
-#: src/features/tasks/TasksView.tsx
-msgctxt "column"
 msgid "空间"
 msgstr "空间"
 
@@ -547,5 +538,6 @@ msgid "预估工时"
 msgstr "预估工时"
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "领域"
 msgstr "领域"

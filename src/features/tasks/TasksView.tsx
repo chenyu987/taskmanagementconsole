@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Check, ChevronLeft, Plus, X } from "lucide-react";
+import { ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, CircleDot, Hash, Loader, Plus, Text, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -14,7 +14,6 @@ import {
   dateString,
   groupKey,
   groupTasks,
-  personName,
   relativeDate,
   todayString,
   type GroupBy,
@@ -119,6 +118,7 @@ function tasksErrorText(code: string | undefined) {
 }
 
 function RelDate({ date, today }: { date: string; today: string }) {
+  const { i18n } = useLingui();
   const r = relativeDate(date, today);
   if (r.kind === "today") return <Trans>今天</Trans>;
   if (r.kind === "ago") {
@@ -129,7 +129,10 @@ function RelDate({ date, today }: { date: string; today: string }) {
     const days = r.days;
     return <Trans>{days} 天后</Trans>;
   }
-  return <>{r.date.slice(5).replace("-", "/")}</>;
+  // 5 天以外显示具体日期：中文「11月21日」，英文「Nov 21」（对齐 Notion 里的显示）
+  const d = new Date(Date.UTC(+r.date.slice(0, 4), +r.date.slice(5, 7) - 1, +r.date.slice(8, 10)));
+  const zh = i18n.locale.startsWith("zh");
+  return <>{d.toLocaleDateString(zh ? "zh-CN" : "en-US", { month: zh ? "long" : "short", day: "numeric", timeZone: "UTC" })}</>;
 }
 
 const PRESET_KEY = "tasks.preset";
@@ -287,7 +290,7 @@ function assigneeName(ctx: Ctx, id: string | undefined) {
   if (!id) return null;
   if (id === AI_ASSIGNEE) return "AI";
   const p = ctx.personById.get(id);
-  return p ? personName(p.email) : "—";
+  return p ? p.name : "—";
 }
 
 function groupTitle(ctx: Ctx, by: GroupBy, key: string, sample: Task): ReactNode {
@@ -334,7 +337,6 @@ function NewTask({
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && submit()}
-        placeholder={t`新建任务，回车保存`}
         aria-label={t`新建任务`}
         className="min-w-0 flex-1 bg-transparent py-1 text-sm text-ink outline-none placeholder:text-ink-3"
       />
@@ -353,8 +355,28 @@ function NewTask({
   );
 }
 
-// 列宽固定，标题列最宽；放不下时横向滚动（像 Notion）
-const COLS = "22rem 7rem 6rem 7rem 3.5rem 5rem 5rem 5rem 3.5rem 3.5rem 10rem 10rem 12rem 3rem 12rem 14rem";
+/**
+ * 列顺序对齐 LYC 的 Notion Tasks「Default view」：Name、Assignee、Status、Area、Est Hours、Actual Hours、
+ * Depends On、开始、完成、截止、Priority、Project；之后是本系统多出来的上一层 / 下一层 / 层级和备注。
+ * 列宽固定，标题列最宽；放不下时横向滚动（像 Notion）。
+ */
+const COLS = "26rem 6.5rem 7.5rem 8rem 4rem 4rem 12rem 5.5rem 5.5rem 5.5rem 4rem 10rem 10rem 12rem 3.5rem 14rem";
+
+/** 表头前的小图标，和 Notion 的属性类型图标一样表示「这是什么类型的列」 */
+function Head({ icon: Icon, children, right }: { icon: LucideIcon; children: ReactNode; right?: boolean }) {
+  return (
+    <span
+      role="columnheader"
+      className={cn("flex items-center gap-1.5 px-2 py-1.5 text-xs font-normal text-ink-3", right && "justify-end")}
+    >
+      <Icon size={12} className="shrink-0" />
+      <span className="truncate">{children}</span>
+    </span>
+  );
+}
+
+/** 像 Notion 的选项标签：中性底色，不用彩虹色（DESIGN.md：颜色只表达含义） */
+const TAG = "inline-flex max-w-full items-center rounded-sm bg-fill px-1.5 py-0.5 text-xs text-ink-2";
 
 /** 按人分组时：自己排第一，然后是其他成员、AI，没有负责人的放最后 */
 function groupOrder(ctx: Ctx, group: GroupBy): string[] | undefined {
@@ -365,41 +387,59 @@ function groupOrder(ctx: Ctx, group: GroupBy): string[] | undefined {
 
 function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy }) {
   const groups = groupTasks(rows, group, groupOrder(ctx, group));
-  const head = "px-2 py-1.5 text-left text-xs font-normal text-ink-3";
+  // 分组可以折叠（像 Notion 的 ▼ LYC）
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (key: string) =>
+    setCollapsed((c) => {
+      const next = new Set(c);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   return (
     <div className="-mx-2 overflow-x-auto pb-6">
       <div role="table" className="min-w-max">
         <div role="row" className="grid border-b border-line" style={{ gridTemplateColumns: COLS }}>
-          <span role="columnheader" className={head}><Trans>标题</Trans></span>
-          <span role="columnheader" className={head}><Trans>状态</Trans></span>
-          <span role="columnheader" className={head}><Trans>负责人</Trans></span>
-          <span role="columnheader" className={head}><Trans context="column">空间</Trans></span>
-          <span role="columnheader" className={head}><Trans>优先级</Trans></span>
-          <span role="columnheader" className={head}><Trans>开始</Trans></span>
-          <span role="columnheader" className={head}><Trans>截止</Trans></span>
-          <span role="columnheader" className={head}><Trans>完成</Trans></span>
-          <span role="columnheader" className={cn(head, "text-right")}><Trans>预估</Trans></span>
-          <span role="columnheader" className={cn(head, "text-right")}><Trans>实际</Trans></span>
-          <span role="columnheader" className={head}><Trans>项目</Trans></span>
-          <span role="columnheader" className={head}><Trans>上一层</Trans></span>
-          <span role="columnheader" className={head}><Trans>下一层</Trans></span>
-          <span role="columnheader" className={cn(head, "text-right")}><Trans>层级</Trans></span>
-          <span role="columnheader" className={head}><Trans>依赖</Trans></span>
-          <span role="columnheader" className={head}><Trans>备注</Trans></span>
+          <Head icon={Text}><Trans>标题</Trans></Head>
+          <Head icon={CircleDot}><Trans>负责人</Trans></Head>
+          <Head icon={Loader}><Trans>状态</Trans></Head>
+          <Head icon={CircleDot}><Trans>领域</Trans></Head>
+          <Head icon={Hash} right><Trans>预估</Trans></Head>
+          <Head icon={Hash} right><Trans>实际</Trans></Head>
+          <Head icon={ArrowUpRight}><Trans>依赖</Trans></Head>
+          <Head icon={Calendar}><Trans>开始</Trans></Head>
+          <Head icon={Calendar}><Trans>完成</Trans></Head>
+          <Head icon={Calendar}><Trans>截止</Trans></Head>
+          <Head icon={CircleDot}><Trans>优先级</Trans></Head>
+          <Head icon={ArrowUpRight}><Trans>项目</Trans></Head>
+          <Head icon={ArrowUpRight}><Trans>上一层</Trans></Head>
+          <Head icon={ArrowUpRight}><Trans>下一层</Trans></Head>
+          <Head icon={Hash} right><Trans>层级</Trans></Head>
+          <Head icon={Text}><Trans>备注</Trans></Head>
         </div>
-        {groups.map((g) => (
-          <div key={g.key} role="rowgroup">
-            {group !== "none" && (
-              <div className="flex items-baseline gap-2 px-2 pb-1 pt-5 text-sm">
-                <span className="font-medium text-ink">{groupTitle(ctx, group, g.key, g.tasks[0])}</span>
-                <span className="font-mono text-xs text-ink-3">{g.tasks.length}</span>
-              </div>
-            )}
-            {g.tasks.map((task) => (
-              <TaskRow key={task._id} ctx={ctx} task={task} />
-            ))}
-          </div>
-        ))}
+        {groups.map((g) => {
+          const shut = collapsed.has(g.key);
+          return (
+            <div key={g.key} role="rowgroup">
+              {group !== "none" && (
+                <button
+                  type="button"
+                  aria-expanded={!shut}
+                  onClick={() => toggle(g.key)}
+                  className="flex items-center gap-2 px-2 pb-1 pt-5 text-sm"
+                >
+                  <ChevronDown
+                    size={14}
+                    className={cn("text-ink-3 transition-transform duration-150 motion-reduce:transition-none", shut && "-rotate-90")}
+                  />
+                  <span className={cn(TAG, "text-sm font-medium text-ink")}>{groupTitle(ctx, group, g.key, g.tasks[0])}</span>
+                  <span className="font-mono text-xs text-ink-3">{g.tasks.length}</span>
+                </button>
+              )}
+              {!shut && g.tasks.map((task) => <TaskRow key={task._id} ctx={ctx} task={task} />)}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -426,25 +466,28 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
         />
       </div>
       <div role="cell" className={cell}>
+        <AssigneePicker ctx={ctx} task={task} onPick={(assigneeId) => up({ assigneeId })} />
+      </div>
+      <div role="cell" className={cell}>
         <StatusPicker status={task.status} onPick={(status) => up({ status })} />
       </div>
       <div role="cell" className={cell}>
-        <AssigneePicker ctx={ctx} task={task} onPick={(assigneeId) => up({ assigneeId })} />
+        {task.area && <span className={cn(TAG, "truncate")}>{task.area.title}</span>}
       </div>
-      <div role="cell" className={cn(cell, "text-ink-2")}>
-        <span className="truncate">{ctx.wsName[task.workspaceId]}</span>
+      <div role="cell" className={cn(cell, "justify-end")}>
+        <NumberCell value={task.estimatedHours} ariaLabel={t`预估工时`} onSave={(estimatedHours) => up({ estimatedHours })} />
       </div>
-      <div role="cell" className={cell}>
-        <Picker
-          label={task.priority ? <span className={cn("font-mono text-xs", PRIORITY_TEXT[task.priority])}>{task.priority.toUpperCase()}</span> : null}
-          ariaLabel={t`优先级`}
-          options={[{ value: null, label: tGlobal`无` }, ...PRIORITIES.map((p) => ({ value: p, label: p.toUpperCase() }))]}
-          value={task.priority ?? null}
-          onPick={(v) => up({ priority: v as Priority | null })}
-        />
+      <div role="cell" className={cn(cell, "justify-end")}>
+        <NumberCell value={task.actualHours} ariaLabel={t`实际工时`} onSave={(actualHours) => up({ actualHours })} />
+      </div>
+      <div role="cell" className={cn(cell, "gap-1 overflow-hidden")}>
+        <Deps ctx={ctx} task={task} />
       </div>
       <div role="cell" className={cell}>
         <DateCell value={task.startDate} today={ctx.today} ariaLabel={t`开始`} onSave={(startDate) => up({ startDate })} />
+      </div>
+      <div role="cell" className={cn(cell, "text-ink-3")}>
+        {task.completedAt && <RelDate date={dateString(task.completedAt)} today={ctx.today} />}
       </div>
       <div role="cell" className={cell}>
         <DateCell
@@ -455,14 +498,14 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
           onSave={(dueDate) => up({ dueDate })}
         />
       </div>
-      <div role="cell" className={cn(cell, "text-ink-3")}>
-        {task.completedAt && <RelDate date={dateString(task.completedAt)} today={ctx.today} />}
-      </div>
-      <div role="cell" className={cn(cell, "justify-end")}>
-        <NumberCell value={task.estimatedHours} ariaLabel={t`预估工时`} onSave={(estimatedHours) => up({ estimatedHours })} />
-      </div>
-      <div role="cell" className={cn(cell, "justify-end")}>
-        <NumberCell value={task.actualHours} ariaLabel={t`实际工时`} onSave={(actualHours) => up({ actualHours })} />
+      <div role="cell" className={cell}>
+        <Picker
+          label={task.priority ? <span className={cn("font-mono text-xs", PRIORITY_TEXT[task.priority])}>{task.priority.toUpperCase()}</span> : null}
+          ariaLabel={t`优先级`}
+          options={[{ value: null, label: tGlobal`无` }, ...PRIORITIES.map((p) => ({ value: p, label: p.toUpperCase() }))]}
+          value={task.priority ?? null}
+          onPick={(v) => up({ priority: v as Priority | null })}
+        />
       </div>
       <div role="cell" className={cn(cell, "text-ink-2")}>
         <span className="truncate">{task.project?.title}</span>
@@ -475,9 +518,6 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
       </div>
       <div role="cell" className={cn(cell, "justify-end font-mono text-xs text-ink-3")}>
         {task.depth}
-      </div>
-      <div role="cell" className={cn(cell, "gap-1 overflow-hidden")}>
-        <Deps ctx={ctx} task={task} />
       </div>
       <div role="cell" className={cell}>
         <TextCell
@@ -719,9 +759,9 @@ function Popover({ children, onClose, align = "left" }: { children: ReactNode; o
   );
 }
 
-function StatusChip({ status }: { status: Status }) {
+function StatusChip({ status, tag }: { status: Status; tag?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+    <span className={tag ? cn(TAG, "gap-1.5") : "inline-flex items-center gap-1.5 text-sm text-ink-2"}>
       <span className={cn("size-2 rounded-full", STATUS_DOT[status])} />
       {statusLabel(status)}
     </span>
@@ -732,7 +772,7 @@ function StatusPicker({ status, onPick }: { status: Status; onPick: (s: Status) 
   const { t } = useLingui();
   return (
     <Picker
-      label={<StatusChip status={status} />}
+      label={<StatusChip status={status} tag />}
       ariaLabel={t`状态`}
       options={STATUS_ORDER.map((s) => ({ value: s, label: <StatusChip status={s} /> }))}
       value={status}
@@ -748,12 +788,12 @@ function AssigneePicker({ ctx, task, onPick }: { ctx: Ctx; task: Task; onPick: (
     { value: null, label: tGlobal`没有负责人` },
     ...ctx.people
       .filter((p) => p.workspaceIds.includes(task.workspaceId))
-      .map((p) => ({ value: p.userId, label: personName(p.email) })),
+      .map((p) => ({ value: p.userId, label: p.name })),
     { value: AI_ASSIGNEE, label: "AI" },
   ];
   return (
     <Picker
-      label={assigneeName(ctx, task.assigneeId)}
+      label={task.assigneeId ? <span className={cn(TAG, "truncate")}>{assigneeName(ctx, task.assigneeId)}</span> : null}
       ariaLabel={t`负责人`}
       options={options}
       value={task.assigneeId ?? null}

@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { assertWorkspace, canAccessWorkspace, redactNode } from "./lib/access";
 import { authedQuery } from "./lib/functions";
+import { INVITE_PREFIX } from "./nodes";
 
 /**
  * 多维表格（CLAUDE.md「多维表格视图」）的数据：有状态的节点就是任务。
@@ -39,14 +40,14 @@ export const list = authedQuery({
           docs.set(n._id, n);
           const r = await redactNode(ctx, ctx.viewer, n, redactCache);
 
-          // 所属项目：最近的 type = project 的可见祖先
+          // 所属项目 / 领域：最近的 type = project / area 的可见祖先（领域对应 Notion 的 Area）
           let project: Ref | null = null;
-          for (let i = r.ancestorIds.length - 1; i >= 0; i--) {
+          let area: Ref | null = null;
+          for (let i = r.ancestorIds.length - 1; i >= 0 && !(project && area); i--) {
             const a = await get(r.ancestorIds[i]);
-            if (visible(a) && a.type === "project") {
-              project = { _id: a._id, title: a.title };
-              break;
-            }
+            if (!visible(a)) continue;
+            if (!project && a.type === "project") project = { _id: a._id, title: a.title };
+            if (!area && a.type === "area") area = { _id: a._id, title: a.title };
           }
 
           // 上一层 / 下一层：直接父节点和直接子节点，只给读者看得到的（父节点已经过 redactNode 裁剪）
@@ -102,6 +103,9 @@ export const list = authedQuery({
             notes: n.notes,
             createdAt: n.createdAt,
             project,
+            area,
+            // 同一状态里的先后顺序（对应 Notion 的手动顺序；导入时按 Notion 视图的顺序生成）
+            sortKey: n.sortKey,
             parent,
             children,
             // 层级：在读者看得到的树里是第几层（工作区根 = 0）。用 redactNode 之后的 depth，不泄露上面的私人层数
@@ -117,21 +121,33 @@ export const list = authedQuery({
   },
 });
 
-/** 可以指派的人：读者所在各空间里已加入的成员（按空间分开，私人任务只能指给私人空间的成员）。 */
+/**
+ * 可以指派的人：读者所在各空间里的成员（按空间分开，私人任务只能指给私人空间的成员）。
+ * 已邀请还没注册的成员也列出来，userId 用 `invite:<邮箱>` 占位（pending = true）。
+ * name 是所有者设定的显示名（如 LYC、cxuq），没有时用邮箱 @ 前面的部分。
+ */
 export const people = authedQuery({
   args: {},
   handler: async (ctx) => {
-    const byUser = new Map<string, { userId: string; email: string; workspaceIds: Id<"workspaces">[] }>();
+    type Person = { userId: string; email: string; name: string; pending: boolean; workspaceIds: Id<"workspaces">[] };
+    const byUser = new Map<string, Person>();
     for (const workspaceId of ctx.viewer.workspaceIds) {
       const ms = await ctx.db
         .query("memberships")
         .withIndex("by_workspace_email", (q) => q.eq("workspaceId", workspaceId))
         .collect();
       for (const m of ms) {
-        if (!m.userId) continue;
-        const p = byUser.get(m.userId) ?? { userId: m.userId, email: m.email, workspaceIds: [] };
+        const key = m.userId ?? `${INVITE_PREFIX}${m.email}`;
+        const p = byUser.get(key) ?? {
+          userId: key,
+          email: m.email,
+          name: m.displayName ?? m.email.split("@")[0],
+          pending: !m.userId,
+          workspaceIds: [],
+        };
+        if (m.displayName) p.name = m.displayName;
         p.workspaceIds.push(workspaceId);
-        byUser.set(m.userId, p);
+        byUser.set(key, p);
       }
     }
     return [...byUser.values()].map((p) => ({ ...p, isMe: p.userId === ctx.viewer.userId }));

@@ -110,9 +110,22 @@ async function subtree(ctx: QueryCtx, node: Doc<"nodes">) {
   return result;
 }
 
-/** 负责人只能是 "ai"，或这个节点所在空间里已加入的成员（不能把私人任务指给 cxuq，也不能指给外人）。 */
+/**
+ * 负责人只能是 "ai"、这个节点所在空间里已加入的成员，或这个空间里已邀请还没注册的成员（`invite:<邮箱>`，
+ * 对方注册认领邀请时换成真正的用户 id，见 memberships.claimInvitesForUser）。
+ * 不能把私人任务指给 cxuq，也不能指给外人。
+ */
 export async function assertAssignable(ctx: QueryCtx, workspaceId: Id<"workspaces">, assigneeId: string) {
   if (assigneeId === AI_ASSIGNEE) return;
+  if (assigneeId.startsWith(INVITE_PREFIX)) {
+    const email = assigneeId.slice(INVITE_PREFIX.length);
+    const invite = await ctx.db
+      .query("memberships")
+      .withIndex("by_workspace_email", (q) => q.eq("workspaceId", workspaceId).eq("email", email))
+      .first();
+    if (!invite || invite.userId !== undefined) fail("INVALID_ASSIGNEE");
+    return;
+  }
   const m = await ctx.db
     .query("memberships")
     .withIndex("by_workspace_user", (q) => q.eq("workspaceId", workspaceId).eq("userId", assigneeId))
@@ -121,6 +134,8 @@ export async function assertAssignable(ctx: QueryCtx, workspaceId: Id<"workspace
 }
 
 export const AI_ASSIGNEE = "ai";
+/** 指派给已邀请、还没注册的成员时 assigneeId 的前缀 */
+export const INVITE_PREFIX = "invite:";
 
 const optionalAfter = v.optional(v.union(v.id("nodes"), v.null()));
 
