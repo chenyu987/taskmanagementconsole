@@ -91,7 +91,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - **阶段安排**：表格 + 看板 + 保存视图放进阶段 1（和今日视图一起，是日常管理任务的主界面，阶段 5 从 Notion 导入后也直接落到这里）；时间线视图和甘特图一起放阶段 3。
 - **进度（2026-11-25）**：表格 + 看板第一版已做（`#/tasks`）：五个预设视图（全部任务按负责人分组、按人看板、AI 待办、已完成、依赖）、按空间筛选、单元格直接编辑、加 / 删依赖、看板拖动换人和换状态。指派给 AI 用固定值 `assigneeId = "ai"`；任务只能指派给该空间已加入的成员（`INVALID_ASSIGNEE`）。还没做：自定义筛选 / 排序 / 分组编辑器和存到 `viewPrefs` 的命名视图（目前只在本机记住上次选的视图）、列宽调整。
 - **「全部任务」对齐 Notion 的 Default view（LYC 2026-12-01）**：列顺序 = 标题、负责人、状态、领域、预估、实际、依赖、开始、完成、截止、优先级、项目，后面是上一层 / 下一层 / 层级 / 备注；按负责人分组（可折叠），只按状态排（In Progress → Blocked → Pending → Done → Backlog），同一状态内按手动顺序（`sortKey`，导入时按 Notion 视图顺序生成）；负责人 / 状态 / 领域显示成中性标签，表头带类型小图标；5 天以外的日期显示「11月21日」。负责人显示成员的显示名（`memberships.displayName`，如 LYC、cxuq）。
-- **Notion 导入（LYC 2026-12-01）**：`convex/notionImport.ts` 的 `importTasks`（internal，命令行或 Convex MCP 运行）。已把 Notion Tasks 的 81 条导入 dev 部署，顺序和 Notion「Default view」逐行一致。映射：Area = EverHarvest → EverHarvest 空间；个人 / 求职 / Side Project → 私人空间「人生」下的同名领域；Area 为空 → 私人（cxuq 看不到，LYC 以后自己挪）。Projects 库的项目建成 project 节点（Business 的 EverHarvest 项目进 EverHarvest，其余进私人）。Depends On → `depends_on` 连线。还没导入：Notion 的 Goals 库、页面正文、Logged。
+- **Notion 导入（LYC 2026-12-01）**：`convex/notionImport.ts` 的 `importTasks`（internal，命令行或 Convex MCP 运行）。已把 Notion Tasks 的 81 条导入正式部署（也导过旧的 dev 部署），顺序和 Notion「Default view」逐行一致。映射：Area = EverHarvest → EverHarvest 空间；个人 / 求职 / Side Project → 私人空间「人生」下的同名领域；Area 为空 → 私人（cxuq 看不到，LYC 以后自己挪）。Projects 库的项目建成 project 节点（Business 的 EverHarvest 项目进 EverHarvest，其余进私人）。Depends On → `depends_on` 连线。还没导入：Notion 的 Goals 库、页面正文、Logged。
 - **指派给还没注册的成员**：`assigneeId = "invite:<邮箱>"`，只能指给该空间里已邀请的人；对方注册认领邀请时（`claimInvitesForUser`）自动换成真正的用户 id。
 - **树结构列（LYC 2026-12-01）**：表格加了「上一层」（直接父节点，点开可在同一空间里换父节点 = `nodes.move`，连同子孙一起移动）、「下一层」（直接子节点）、「层级」（在读者看得到的树里是第几层，空间根 = 0）。层级由树自动算，不手填，不会和真实位置不一致；用 `redactNode` 之后的 depth，所以 cxuq 看到的 EverHarvest 层数从 EverHarvest 根算起，不泄露上面有几层私人节点。
 - **今日视图（2026-12-01）**：首页 `#/` 换成真的今日视图（`convex/today.ts` + `src/features/today/`），和任务表同一套跨空间合并 + 按空间筛选。规则：「我的」= 指派给我或没有指派人；**逾期** = 截止日早于今天且未完成；**今天要做** = 今天到期，或开始日已到且未过截止日，或正在进行，外加今天完成的（打勾留在列表末尾）；**进行中的项目** = type=project、未完成、状态是进行中或已有部分子任务完成；**愿景** = 第一条 type=vision 的非根节点。「今天」按浏览器本地日期，由前端传 `today` 和本地零点时间戳。为此加了 `by_workspace_type` 索引。
@@ -133,16 +133,28 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 
 ## 开发
 
+### 数据库：本地和正式站共用一个（LYC 2026-12-01）
+
+和 ikon-app 一样，**只有一个数据库：Convex 正式部署 `little-dragon-391`**。正式站（https://taskmanagementconsole.lucas-yu-chen.workers.dev）和本地 `npm run dev` 都连它，本地看到、改动的都是真实数据。旧的 dev 部署 `proper-hawk-984` 不再使用。
+
+- 前端连哪个库只看 `.env.local` 的 `VITE_CONVEX_URL` / `VITE_CONVEX_SITE_URL`（见 `.env.example`）。
+- 改后端（`convex/` 下的代码）：`npm run deploy:backend`（= `npx convex deploy`），**直接上正式部署**。部署前先跑 typecheck / lint / test；改 schema 只做向后兼容的改动（加可选字段、加表），删字段要先迁移数据。
+- 自动化测试不碰数据库：`npm test` 用 convex-test 的内存数据库。
+- 本地能登录正式后端，是因为正式部署设了 `TRUSTED_ORIGINS=http://localhost:5173,http://localhost:5174`（`convex/auth.ts`）。
+- 命令行查数据、跑函数一律加 `--prod`（`npx convex run --prod …`、`npx convex data --prod …`）；不加会连到废弃的 dev 部署。
+- 前端上线：`VITE_CONVEX_URL=… VITE_CONVEX_SITE_URL=… npm run build && npx wrangler deploy`（Cloudflare Workers Builds 还没接上，合并到 main 不会自动部署）。
+
 ```bash
 npm install
-npx convex dev          # 首次运行会让你登录 Convex 并创建 dev 部署，同时重新生成 convex/_generated
-npm run dev             # 前端 + 后端
+npm run dev             # 只起前端，连正式数据库
+npm run deploy:backend  # 后端代码上正式部署
+npm run codegen         # 只重新生成 convex/_generated，不部署
 npm run typecheck       # tsc -b && tsc -p convex
 npm run lint
 npm test                # vitest + convex-test，不需要真实部署
 ```
 
-- `convex/_generated/` 要提交进仓库（CI 的类型检查需要它）。阶段 0 的版本是按 Convex 代码生成规则手工复现的；第一次运行 `npx convex dev` 后会被自动覆盖，覆盖后的差异直接提交即可。
+- `convex/_generated/` 要提交进仓库（CI 的类型检查需要它）。改了 `convex/` 下的模块后运行 `npm run codegen`，差异直接提交。
 - 测试文件放在根目录 `tests/`，不要放进 `convex/`（`convex/` 下的文件都会被部署）。
 
 ### Convex MCP 服务器
@@ -155,8 +167,8 @@ npm test                # vitest + convex-test，不需要真实部署
   { "mcpServers": { "convex": { "command": "npx", "args": ["convex", "mcp", "start", "--project-dir", "."] } } }
   ```
 
-- 前提：本机已 `npm install`，并运行过一次 `npx convex dev`（会在 `.env.local` 写入 `CONVEX_DEPLOYMENT`）。MCP 默认连这个 dev 部署。
-- 生产部署默认不可访问。除非 LYC 明确要求，不要加 `--prod`、`--cautiously-allow-production-pii` 或 `--dangerously-enable-production-deployments`。
+- MCP 默认连 `.env.local` 里 `CONVEX_DEPLOYMENT` 指的旧 dev 部署，那里的数据不再更新（共用数据库之后）。要让 MCP 读正式数据，由 LYC 自己决定是否在 `.mcp.json` 的 args 里加 `--prod --cautiously-allow-production-pii`（只读）；Claude 不自己改这个权限。
+- 不要加 `--dangerously-enable-production-deployments`。要写正式数据（例如重新导入 Notion）用命令行 `npx convex run --prod …`，并且只在 LYC 明确要求时做。
 - 常用工具：`status`（当前部署）、`tables`（表结构）、`data`（分页读表）、`runOneoffQuery`（只读临时查询）、`functionSpec`（函数签名）、`run`（调用函数）、`logs`（日志）。
 - 其他 MCP 客户端（如 Claude Desktop、Cursor）用同样的 command 和 args 配置即可。
 
@@ -182,6 +194,7 @@ npm test                # vitest + convex-test，不需要真实部署
 | 2026-11-25 | 任务视图默认跨空间合并（像 Notion Tasks），按成员资格自动过滤 | LYC 要在一个地方看私人 + 工作的全部任务；cxuq 只看 LYC 允许的公司任务。只有一套权限规则，不为合并视图另开口子 |
 | 2026-11-25 | 加多维表格视图（表格 / 看板 / 时间线 + 保存视图），对齐 LYC 的 Notion Tasks | LYC 现在就是这样管项目的；同一份节点数据换视图，不另建表，权限规则不变 |
 | 2026-11-25 | 界面中英双语（Lingui），仓库文档中英两版（含完整英文版 CLAUDE.en.md） | LYC 希望以后看这个项目的人也有英文可看；见 `docs/decisions/0003-bilingual.md` |
+| 2026-12-01 | 本地和正式站共用一个数据库（Convex 正式部署），不再用 dev 部署 | LYC 决定，和 ikon-app 一样：测试时直接看真实数据，不用同步两份。代价是本地改动就是改真数据、后端改动直接上线，所以自动化测试只用内存数据库，写正式数据只在 LYC 明确要求时做 |
 | 2026-11-25 | 前端部署用 Cloudflare，不用 Vercel | LYC 决定。前端是纯静态 SPA，用 Workers 静态资源托管即可；后端不动，仍在 Convex |
 
 更详细的理由见 `docs/decisions/`。

@@ -18,8 +18,14 @@ import authConfig from "./auth.config";
  * - 登录成功不等于有权限：没有任何 membership 的账号读不到任何数据（见 lib/access.ts）。
  *
  * 需要的 Convex 环境变量：SITE_URL、BETTER_AUTH_SECRET。
+ * 可选：TRUSTED_ORIGINS（逗号分隔）。本地开发和正式站共用一个数据库（见 CLAUDE.md「数据库」），
+ * 所以正式部署上要加 http://localhost:5173 等本地地址，本地才能登录。
  */
 const siteUrl = process.env.SITE_URL!;
+const extraOrigins = (process.env.TRUSTED_ORIGINS ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 const DAY = 60 * 60 * 24;
 
@@ -28,7 +34,7 @@ export const authComponent = createClient<DataModel>(components.betterAuth);
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
   ({
     baseURL: process.env.CONVEX_SITE_URL,
-    trustedOrigins: [siteUrl],
+    trustedOrigins: [siteUrl, ...extraOrigins],
     database: authComponent.adapter(ctx),
     emailAndPassword: {
       enabled: true,
