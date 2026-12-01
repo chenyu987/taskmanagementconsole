@@ -2,7 +2,9 @@ import { Trans } from "@lingui/react/macro";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../../../convex/_generated/api";
+import { ExportButton } from "@/features/export/ExportButton";
 import { TodayView } from "@/features/today/TodayView";
+import { cn } from "@/lib/utils";
 import { todayString } from "@/features/tasks/model";
 import { authClient } from "@/lib/auth-client";
 import { LocaleSwitch } from "@/lib/LocaleSwitch";
@@ -55,6 +57,7 @@ export function Home() {
           <a href="#/members" className={link}>
             <Trans>空间与成员</Trans>
           </a>
+          <ExportButton className={cn(link, "disabled:text-ink-3")} />
           <LocaleSwitch onSwitch={(locale) => void saveLocale({ locale })} />
           <button type="button" onClick={() => void authClient.signOut()} className={link}>
             <Trans>退出</Trans>

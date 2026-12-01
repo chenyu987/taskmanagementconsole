@@ -58,6 +58,7 @@ convex/
   today.ts             今日视图（首页）：逾期 / 今天要做 / 今天完成 / 进行中的项目 / 愿景，跨空间合并
   links.ts             依赖连线：addDependency / remove（两端都要有权限；拒绝自连和直接成环）
   viewer.ts            当前用户和所在空间
+  exportData.ts        导出 JSON：当前用户能看到的全部数据（格式见 docs/export-format.md）
 tests/                 Vitest + convex-test；fixtures.ts 造 lyc / cxuq 两个身份
 src/                   前端（features/ 按功能分目录；lib/useHashRoute.ts 是极简 hash 路由，如 #/members、#/tasks；lib/i18n.ts 语言切换；features/tasks/ 是表格和看板，model.ts 放筛选 / 排序 / 分组纯函数）
   locales/{zh-CN,en}/messages.po   界面翻译文件（`npm run i18n:extract` 生成）
@@ -176,7 +177,7 @@ npm test                # vitest + convex-test，不需要真实部署
 
 - 分阶段交付，每个阶段 LYC 验收后才进入下一阶段。计划文档：https://claude.ai/artifact/7jp1Tg8Gxt1GqqbCWaWtYP
 - 每个改动走分支 + PR，CI（typecheck、lint、test）全绿才合并。
-- 数据从第一天起可以完整导出 JSON（阶段 1 起提供导出按钮）。
+- 数据从第一天起可以完整导出 JSON：首页「导出 JSON」按钮（`convex/exportData.ts`，2026-12-01 起），格式见 `docs/export-format.md`。
 
 ## 关键决定
 

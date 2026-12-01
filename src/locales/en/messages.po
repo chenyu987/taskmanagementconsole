@@ -187,6 +187,14 @@ msgstr "Actual hours"
 msgid "密码"
 msgstr "Password"
 
+#: src/features/export/ExportButton.tsx
+msgid "导出 JSON"
+msgstr "Export JSON"
+
+#: src/features/export/ExportButton.tsx
+msgid "导出失败，再试一次"
+msgstr "Export failed, try again"
+
 #: src/features/tasks/TasksView.tsx
 msgid "层级"
 msgstr "Level"
@@ -355,6 +363,10 @@ msgstr "The title is too long."
 #: src/features/today/TodayView.tsx
 msgid "正在加载…"
 msgstr "Loading…"
+
+#: src/features/export/ExportButton.tsx
+msgid "正在导出…"
+msgstr "Exporting…"
 
 #: src/features/members/MembersView.tsx
 msgid "每个空间至少要留一个所有者。"

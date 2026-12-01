@@ -11,6 +11,7 @@
 import type * as admin from "../admin.js";
 import type * as apiTokens from "../apiTokens.js";
 import type * as auth from "../auth.js";
+import type * as exportData from "../exportData.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as lib_access from "../lib/access.js";
@@ -41,6 +42,7 @@ declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   apiTokens: typeof apiTokens;
   auth: typeof auth;
+  exportData: typeof exportData;
   http: typeof http;
   invites: typeof invites;
   "lib/access": typeof lib_access;

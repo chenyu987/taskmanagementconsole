@@ -1,4 +1,6 @@
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
+import { ExportButtonView } from "@/features/export/ExportButton";
 import { LocaleSwitch } from "@/lib/LocaleSwitch";
 import { TodayView, type TodayData, type TodayTask } from "@/features/today/TodayView";
 import type { Person } from "@/features/tasks/model";
@@ -9,6 +11,7 @@ import type { Person } from "@/features/tasks/model";
  * 演示 LYC 的合并视图：私人和 EverHarvest 的任务在同一个列表里，每行标出空间，可按空间筛选。
  */
 const TODAY = "2026-12-01";
+const NAV_LINK = "text-sm text-ink-3 transition-colors duration-150 hover:text-ink";
 const E = "e";
 const P = "p";
 const WORKSPACES = [
@@ -58,7 +61,22 @@ export default function TodayPreview() {
       meId="lyc"
       today={TODAY}
       onToggleDone={toggle}
-      nav={<LocaleSwitch />}
+      nav={
+        // 和真首页（Home.tsx）一样的右上角导航；导出用样例数据
+        <>
+          <a href="?preview=tasks" className={NAV_LINK}>
+            <Trans context="page">任务</Trans>
+          </a>
+          <a href="?preview=outline" className={NAV_LINK}>
+            <Trans>大纲</Trans>
+          </a>
+          <a href="?preview=members" className={NAV_LINK}>
+            <Trans>空间与成员</Trans>
+          </a>
+          <ExportButtonView className={NAV_LINK} load={async () => ({ format: "taskmanagementconsole-export", version: 1, sample: true })} />
+          <LocaleSwitch />
+        </>
+      }
     />
   );
 }
