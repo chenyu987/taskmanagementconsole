@@ -91,7 +91,7 @@ LYC currently manages projects with Notion's Tasks + Projects databases, and thi
 - **Phasing**: table + board + saved views are in phase 1 (with the Today view, this is the main daily task UI, and the phase 5 Notion import lands here); the timeline view ships with the gantt in phase 3.
 - **Progress (2026-11-25)**: first version of table + board is in (`#/tasks`): five preset views (all tasks grouped by assignee, board by person, AI to-do, done, dependencies), space filter, inline cell editing, adding / removing dependencies, and dragging cards on the board to change assignee and status. Assigning to AI uses the fixed value `assigneeId = "ai"`; a task can only be assigned to joined members of its space (`INVALID_ASSIGNEE`). Not done yet: a custom filter / sort / group editor and named views saved in `viewPrefs` (for now only the last chosen view is remembered on the device), and column resizing.
 - **"All tasks" matches Notion's Default view (LYC 2026-12-01)**: column order = title, assignee, status, area, est, actual, depends on, start, completed, due, priority, project, then parent / children / level / notes; grouped by assignee (collapsible), sorted only by status (In Progress → Blocked → Pending → Done → Backlog), and within a status by manual order (`sortKey`, generated in Notion's view order on import); assignee / status / area show as neutral tags, headers have small type icons; dates more than 5 days away show as "Nov 21". Assignees show the member's display name (`memberships.displayName`, e.g. LYC, cxuq).
-- **Notion import (LYC 2026-12-01)**: `importTasks` in `convex/notionImport.ts` (internal; run from the command line or the Convex MCP). The 81 Notion Tasks are imported into the dev deployment, row-for-row in the same order as Notion's Default view. Mapping: Area = EverHarvest → EverHarvest space; 个人 / 求职 / Side Project → areas of the same name under 人生 in the private space; empty Area → private (cxuq can't see it; LYC can move it later). Projects become project nodes (the Business EverHarvest project goes to EverHarvest, the rest to private). Depends On → `depends_on` links. Not imported yet: the Notion Goals database, page bodies, Logged.
+- **Notion import (LYC 2026-12-01)**: `importTasks` in `convex/notionImport.ts` (internal; run from the command line or the Convex MCP). The 81 Notion Tasks are imported into the production deployment (and earlier into the retired dev deployment), row-for-row in the same order as Notion's Default view. Mapping: Area = EverHarvest → EverHarvest space; 个人 / 求职 / Side Project → areas of the same name under 人生 in the private space; empty Area → private (cxuq can't see it; LYC can move it later). Projects become project nodes (the Business EverHarvest project goes to EverHarvest, the rest to private). Depends On → `depends_on` links. Not imported yet: the Notion Goals database, page bodies, Logged.
 - **Assigning to members who haven't signed up**: `assigneeId = "invite:<email>"`, only for people invited to that space; when they claim the invite (`claimInvitesForUser`) it is replaced with their real user id.
 - **Tree columns (LYC 2026-12-01)**: the table now has Parent (the direct parent; click to pick a new parent in the same space = `nodes.move`, which moves the whole subtree), Children (direct children) and Level (which level of the tree the reader can see, space root = 0). Level is computed from the tree, not typed in, so it can never disagree with the node's real position; it uses the depth after `redactNode`, so cxuq's EverHarvest levels count from the EverHarvest root and don't leak how many private levels sit above it.
 - **Today view (2026-12-01)**: the home page `#/` is now the real Today view (`convex/today.ts` + `src/features/today/`), merged across spaces with a space filter, same as the task table. Rules: "mine" = assigned to me or unassigned; **overdue** = due before today and not done; **to do today** = due today, or started and not yet past due, or in progress, plus tasks completed today (checked, at the end of the list); **active projects** = type=project, not done, either in progress or with some subtasks done; **vision** = the first non-root node with type=vision. "Today" is the browser's local date: the client passes `today` and the local-midnight timestamp. Added the `by_workspace_type` index for this.
@@ -133,16 +133,28 @@ Members and sign-in:
 
 ## Development
 
+### Database: one database for local and live (LYC 2026-12-01)
+
+Like ikon-app, **there is only one database: the Convex production deployment `little-dragon-391`**. The live site (https://taskmanagementconsole.lucas-yu-chen.workers.dev) and local `npm run dev` both connect to it, so everything you see and change locally is real data. The old dev deployment `proper-hawk-984` is no longer used.
+
+- Which database the frontend uses depends only on `VITE_CONVEX_URL` / `VITE_CONVEX_SITE_URL` in `.env.local` (see `.env.example`).
+- Backend changes (code under `convex/`): `npm run deploy:backend` (= `npx convex deploy`), which **goes straight to production**. Run typecheck / lint / test first; only make backward-compatible schema changes (optional fields, new tables); removing a field needs a data migration first.
+- Automated tests never touch the database: `npm test` uses convex-test's in-memory database.
+- Local login against the production backend works because production has `TRUSTED_ORIGINS=http://localhost:5173,http://localhost:5174` (`convex/auth.ts`).
+- Always add `--prod` on the command line when reading data or running functions (`npx convex run --prod …`, `npx convex data --prod …`); without it you hit the retired dev deployment.
+- Frontend release: `VITE_CONVEX_URL=… VITE_CONVEX_SITE_URL=… npm run build && npx wrangler deploy` (Cloudflare Workers Builds isn't connected yet, so merging to main doesn't deploy).
+
 ```bash
 npm install
-npx convex dev          # first run signs you in to Convex, creates the dev deployment and regenerates convex/_generated
-npm run dev             # frontend + backend
+npm run dev             # frontend only, connected to the production database
+npm run deploy:backend  # deploy backend code to production
+npm run codegen         # regenerate convex/_generated without deploying
 npm run typecheck       # tsc -b && tsc -p convex
 npm run lint
 npm test                # vitest + convex-test, no real deployment needed
 ```
 
-- `convex/_generated/` is committed (CI's typecheck needs it). The phase 0 version was reproduced by hand following Convex's codegen rules; the first `npx convex dev` overwrites it, and the resulting diff can be committed as is.
+- `convex/_generated/` is committed (CI's typecheck needs it). After changing modules under `convex/`, run `npm run codegen` and commit the diff.
 - Test files live in the root `tests/`, not in `convex/` (everything under `convex/` gets deployed).
 
 ### Convex MCP server
@@ -155,8 +167,8 @@ Use Convex's MCP server for querying data, inspecting the schema, reading logs a
   { "mcpServers": { "convex": { "command": "npx", "args": ["convex", "mcp", "start", "--project-dir", "."] } } }
   ```
 
-- Prerequisites: `npm install` done locally, and `npx convex dev` run once (it writes `CONVEX_DEPLOYMENT` to `.env.local`). MCP connects to that dev deployment by default.
-- Production is not accessible by default. Unless LYC explicitly asks, never add `--prod`, `--cautiously-allow-production-pii` or `--dangerously-enable-production-deployments`.
+- MCP connects by default to the old dev deployment named by `CONVEX_DEPLOYMENT` in `.env.local`; its data no longer updates now that there is one shared database. Whether MCP may read production data is LYC's call: adding `--prod --cautiously-allow-production-pii` (read-only) to the args in `.mcp.json`. Claude doesn't change this permission itself.
+- Never add `--dangerously-enable-production-deployments`. To write production data (e.g. re-running the Notion import), use the CLI `npx convex run --prod …`, and only when LYC explicitly asks.
 - Common tools: `status` (current deployment), `tables` (schema), `data` (paged table reads), `runOneoffQuery` (read-only ad-hoc query), `functionSpec` (function signatures), `run` (call a function), `logs` (logs).
 - Other MCP clients (Claude Desktop, Cursor, …) use the same command and args.
 
@@ -182,6 +194,7 @@ Use Convex's MCP server for querying data, inspecting the schema, reading logs a
 | 2026-11-25 | Task views merge spaces by default (like Notion Tasks), filtered by membership | LYC wants private + work tasks in one place; cxuq sees only the company tasks LYC allows. One set of permission rules, no special path for the merged view |
 | 2026-11-25 | Add multi-view table (table / board / timeline + saved views), matching LYC's Notion Tasks | That's how LYC manages projects today; same node data in different views, no separate tables, permission rules unchanged |
 | 2026-11-25 | Bilingual UI (Lingui) and bilingual repo docs, including a full English CLAUDE.en.md | LYC wants future readers to have English too; see `docs/decisions/0003-bilingual.en.md` |
+| 2026-12-01 | Local and live share one database (the Convex production deployment); the dev deployment is retired | LYC's decision, same as ikon-app: test against real data without syncing two copies. The cost is that local changes edit real data and backend changes go live at once, so automated tests only use an in-memory database, and production data is written only when LYC explicitly asks |
 | 2026-11-25 | Deploy the frontend on Cloudflare, not Vercel | LYC's decision. The frontend is a pure static SPA served by Workers static assets; the backend stays on Convex |
 
 More detailed reasoning is in `docs/decisions/`.
