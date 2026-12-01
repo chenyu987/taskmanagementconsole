@@ -401,3 +401,18 @@ describe("未登录和非成员", () => {
     }
   });
 });
+
+describe("长笔记（notes.getSnapshot / latestVersion / getSteps，prosemirror-sync）", () => {
+  test("cxuq 读不到私人节点的笔记，也写不进去", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const content = JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `私人笔记 ${SECRET}` }] }] });
+    await lyc.mutation(api.notes.submitSnapshot, { id: ids.personalChild, version: 1, content });
+    await expectError(cxuq.query(api.notes.getSnapshot, { id: ids.personalChild }), "NOT_FOUND");
+    await expectError(cxuq.query(api.notes.latestVersion, { id: ids.personalChild }), "NOT_FOUND");
+    await expectError(cxuq.query(api.notes.getSteps, { id: ids.personalChild, version: 0 }), "NOT_FOUND");
+    await expectError(cxuq.mutation(api.notes.submitSnapshot, { id: ids.personalRoot, version: 1, content }), "NOT_FOUND");
+    // EverHarvest 的笔记 cxuq 能读，里面没有私人内容
+    await lyc.mutation(api.notes.submitSnapshot, { id: ids.teamChild, version: 1, content: content.replace(`私人笔记 ${SECRET}`, "团队笔记") });
+    expectNoPrivateData(await cxuq.query(api.notes.getSnapshot, { id: ids.teamChild }), [ids.personalChild, ids.personalRoot]);
+  });
+});

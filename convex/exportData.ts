@@ -1,6 +1,7 @@
 import type { Doc, Id } from "./_generated/dataModel";
 import { canAccessWorkspace, redactNode } from "./lib/access";
 import { authedQuery } from "./lib/functions";
+import { readNoteJson } from "./notes";
 
 /**
  * 「导出 JSON」：当前用户能看到的全部数据，格式见 docs/export-format.md（带版本号）。
@@ -78,6 +79,8 @@ export const all = authedQuery({
         completedAt: r.completedAt ?? null,
         notes: r.notes ?? null,
         noteText: r.noteText ?? null,
+        // 长笔记全文（BlockNote 的 ProseMirror JSON）；只读有文字的，没有笔记的节点不多查一次组件
+        noteDoc: r.noteText ? parseJson(await readNoteJson(ctx, r._id)) : null,
         collapsed: r.collapsed ?? false,
         notionPageId: r.notionPageId ?? null,
         createdAt: r.createdAt,
@@ -165,3 +168,12 @@ export const all = authedQuery({
     };
   },
 });
+
+function parseJson(s: string | null): unknown {
+  if (s === null) return null;
+  try {
+    return JSON.parse(s);
+  } catch {
+    return null;
+  }
+}

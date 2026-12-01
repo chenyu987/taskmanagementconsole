@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import prosemirrorTest from "@convex-dev/prosemirror-sync/test";
 import { convexTest } from "convex-test";
 import { expect } from "vitest";
 import { internal } from "../convex/_generated/api";
@@ -22,6 +23,8 @@ export const STRANGER = { subject: "user_stranger", email: "x@example.com" };
  */
 export async function setup() {
   const t = convexTest(schema, modules);
+  // 长笔记组件（convex/notes.ts）
+  prosemirrorTest.register(t);
   await t.mutation(internal.admin.bootstrap, {
     ownerEmail: LYC.email,
     teamEmails: [CXUQ.email],

@@ -49,6 +49,10 @@ msgid "{who} 新建了 {what}"
 msgstr "{who} 新建了 {what}"
 
 #: src/features/activity/ActivityView.tsx
+msgid "{who} 编辑了 {what} 的笔记"
+msgstr "{who} 编辑了 {what} 的笔记"
+
+#: src/features/activity/ActivityView.tsx
 msgid "{who} 让 {what} 依赖 {other}"
 msgstr "{who} 让 {what} 依赖 {other}"
 
@@ -226,6 +230,10 @@ msgstr "最近 7 天"
 #: src/features/tasks/ViewEditor.tsx
 msgid "最近完成 / 新建"
 msgstr "最近完成 / 新建"
+
+#: src/features/notes/NoteEditor.tsx
+msgid "写笔记…"
+msgstr "写笔记…"
 
 #: src/features/tasks/TaskDetailView.tsx
 msgid "写评论"
@@ -432,6 +440,10 @@ msgid "手动顺序"
 msgstr "手动顺序"
 
 #: src/features/tasks/TasksView.tsx
+msgid "打开笔记"
+msgstr "打开笔记"
+
+#: src/features/tasks/TasksView.tsx
 msgid "打开详情"
 msgstr "打开详情"
 
@@ -607,6 +619,7 @@ msgstr "标题太长了。"
 #: src/App.tsx
 #: src/features/activity/ActivityView.tsx
 #: src/features/members/MembersView.tsx
+#: src/features/notes/NoteEditor.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TaskDetailView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -720,8 +733,13 @@ msgid "空间的最上层不能移动或删除。"
 msgstr "空间的最上层不能移动或删除。"
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TaskDetailView.tsx
 msgid "笔记"
 msgstr "笔记"
+
+#: src/features/notes/NoteEditor.tsx
+msgid "笔记暂时没同步上，会自动重试。"
+msgstr "笔记暂时没同步上，会自动重试。"
 
 #: src/features/tasks/TasksView.tsx
 msgid "等 {deps} 项"
@@ -794,6 +812,10 @@ msgstr "请让空间的所有者用你的登录邮箱邀请你。"
 #: src/features/tasks/ViewEditor.tsx
 msgid "负责人"
 msgstr "负责人"
+
+#: src/features/notes/NoteEditor.tsx
+msgid "输入「/」插入标题、列表、待办…"
+msgstr "输入「/」插入标题、列表、待办…"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx

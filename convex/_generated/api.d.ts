@@ -21,6 +21,7 @@ import type * as lib_activity from "../lib/activity.js";
 import type * as lib_apiTokens from "../lib/apiTokens.js";
 import type * as lib_email from "../lib/email.js";
 import type * as lib_functions from "../lib/functions.js";
+import type * as lib_noteText from "../lib/noteText.js";
 import type * as lib_order from "../lib/order.js";
 import type * as lib_rollup from "../lib/rollup.js";
 import type * as lib_status from "../lib/status.js";
@@ -29,6 +30,7 @@ import type * as links from "../links.js";
 import type * as members from "../members.js";
 import type * as memberships from "../memberships.js";
 import type * as nodes from "../nodes.js";
+import type * as notes from "../notes.js";
 import type * as notionImport from "../notionImport.js";
 import type * as prefs from "../prefs.js";
 import type * as savedViews from "../savedViews.js";
@@ -56,6 +58,7 @@ declare const fullApi: ApiFromModules<{
   "lib/apiTokens": typeof lib_apiTokens;
   "lib/email": typeof lib_email;
   "lib/functions": typeof lib_functions;
+  "lib/noteText": typeof lib_noteText;
   "lib/order": typeof lib_order;
   "lib/rollup": typeof lib_rollup;
   "lib/status": typeof lib_status;
@@ -64,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   members: typeof members;
   memberships: typeof memberships;
   nodes: typeof nodes;
+  notes: typeof notes;
   notionImport: typeof notionImport;
   prefs: typeof prefs;
   savedViews: typeof savedViews;
@@ -100,4 +104,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   betterAuth: import("@convex-dev/better-auth/_generated/component.js").ComponentApi<"betterAuth">;
+  prosemirrorSync: import("@convex-dev/prosemirror-sync/_generated/component.js").ComponentApi<"prosemirrorSync">;
 };

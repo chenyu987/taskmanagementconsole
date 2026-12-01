@@ -18,7 +18,8 @@ export type Action =
   | "restore"
   | "link_add"
   | "link_remove"
-  | "comment";
+  | "comment"
+  | "note";
 
 export type FieldChange = { from: unknown; to: unknown };
 

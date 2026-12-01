@@ -49,6 +49,10 @@ msgid "{who} 新建了 {what}"
 msgstr "{who} created {what}"
 
 #: src/features/activity/ActivityView.tsx
+msgid "{who} 编辑了 {what} 的笔记"
+msgstr "{who} edited the note on {what}"
+
+#: src/features/activity/ActivityView.tsx
 msgid "{who} 让 {what} 依赖 {other}"
 msgstr "{who} made {what} depend on {other}"
 
@@ -226,6 +230,10 @@ msgstr "Last 7 days"
 #: src/features/tasks/ViewEditor.tsx
 msgid "最近完成 / 新建"
 msgstr "Recently done / created"
+
+#: src/features/notes/NoteEditor.tsx
+msgid "写笔记…"
+msgstr "Write a note…"
 
 #: src/features/tasks/TaskDetailView.tsx
 msgid "写评论"
@@ -432,6 +440,10 @@ msgid "手动顺序"
 msgstr "Manual order"
 
 #: src/features/tasks/TasksView.tsx
+msgid "打开笔记"
+msgstr "Open note"
+
+#: src/features/tasks/TasksView.tsx
 msgid "打开详情"
 msgstr "Open details"
 
@@ -607,6 +619,7 @@ msgstr "The title is too long."
 #: src/App.tsx
 #: src/features/activity/ActivityView.tsx
 #: src/features/members/MembersView.tsx
+#: src/features/notes/NoteEditor.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TaskDetailView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -720,8 +733,13 @@ msgid "空间的最上层不能移动或删除。"
 msgstr "The top of a space can’t be moved or deleted."
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TaskDetailView.tsx
 msgid "笔记"
 msgstr "Note"
+
+#: src/features/notes/NoteEditor.tsx
+msgid "笔记暂时没同步上，会自动重试。"
+msgstr "The note hasn't synced yet; retrying automatically."
 
 #: src/features/tasks/TasksView.tsx
 msgid "等 {deps} 项"
@@ -794,6 +812,10 @@ msgstr "Ask a space owner to invite the email you signed in with."
 #: src/features/tasks/ViewEditor.tsx
 msgid "负责人"
 msgstr "Assignee"
+
+#: src/features/notes/NoteEditor.tsx
+msgid "输入「/」插入标题、列表、待办…"
+msgstr "Type \"/\" for headings, lists, to-dos…"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx

@@ -28,6 +28,8 @@ export type Task = {
   estimatedHours?: number;
   actualHours?: number;
   notes?: string;
+  /** 有长笔记（convex/notes.ts） */
+  hasNote?: boolean;
   createdAt: number;
   project: Ref | null;
   /** 领域：最近的 type = area 的祖先（对应 Notion 的 Area；EverHarvest 的根就是一个领域） */
