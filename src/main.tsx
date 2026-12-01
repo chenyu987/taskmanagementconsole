@@ -19,6 +19,7 @@ const PREVIEWS = {
   outline: lazy(() => import("@/features/design-preview/OutlinePreview")),
   tasks: lazy(() => import("@/features/design-preview/TasksPreview")),
   activity: lazy(() => import("@/features/design-preview/ActivityPreview")),
+  offline: lazy(() => import("@/features/design-preview/OfflinePreview")),
   signin: lazy(() => import("@/features/auth/SignIn").then((m) => ({ default: m.SignIn }))),
 };
 const Preview = preview && preview in PREVIEWS ? PREVIEWS[preview as keyof typeof PREVIEWS] : null;

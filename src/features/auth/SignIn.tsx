@@ -49,7 +49,8 @@ export function SignIn() {
       <LocaleSwitch className="fixed right-6 top-6" />
       <div className="space-y-2">
         <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">
-          <Trans>人生操作系统</Trans>
+          {/* 产品名，中英文都叫 LifeOS，不翻译 */}
+          LifeOS
         </h1>
         <p className="text-sm text-ink-3">
           {mode === "signIn" ? (

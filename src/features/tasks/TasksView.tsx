@@ -107,6 +107,8 @@ function tasksErrorText(code: string | undefined) {
       return tGlobal`不能这样连：会让两个任务互相等待。`;
     case "TOO_LONG":
       return tGlobal`内容太长了。`;
+    case "OFFLINE":
+      return tGlobal`离线时不能修改。`;
     case "CROSS_WORKSPACE":
     case "ROOT_LOCKED":
     case "INVALID_MOVE":

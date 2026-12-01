@@ -100,10 +100,6 @@ msgstr "不能移到它自己下面。"
 msgid "不能这样连：会让两个任务互相等待。"
 msgstr "不能这样连：会让两个任务互相等待。"
 
-#: src/features/auth/SignIn.tsx
-msgid "人生操作系统"
-msgstr "人生操作系统"
-
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/today/TodayView.tsx
@@ -128,6 +124,7 @@ msgid "任务"
 msgstr "任务"
 
 #: src/features/home/Home.tsx
+#: src/features/offline/OfflineApp.tsx
 #: src/features/tasks/TasksView.tsx
 msgctxt "page"
 msgid "任务"
@@ -494,6 +491,10 @@ msgstr "点击切换角色"
 msgid "状态"
 msgstr "状态"
 
+#: src/features/offline/OfflineApp.tsx
+msgid "现在没有网络，这台设备上还没有存过数据。连上网打开一次以后，离线时就能看到最近的任务。"
+msgstr "现在没有网络，这台设备上还没有存过数据。连上网打开一次以后，离线时就能看到最近的任务。"
+
 #: src/features/auth/SignIn.tsx
 msgid "用邮箱和密码登录。"
 msgstr "用邮箱和密码登录。"
@@ -509,6 +510,14 @@ msgstr "登录失败，请重试"
 #: src/features/tasks/TasksView.tsx
 msgid "视图"
 msgstr "视图"
+
+#: src/features/offline/OfflineApp.tsx
+msgid "离线中 · 显示的是 {time} 的数据，现在不能修改"
+msgstr "离线中 · 显示的是 {time} 的数据，现在不能修改"
+
+#: src/features/tasks/TasksView.tsx
+msgid "离线时不能修改。"
+msgstr "离线时不能修改。"
 
 #: src/features/members/MembersView.tsx
 msgid "移除"
