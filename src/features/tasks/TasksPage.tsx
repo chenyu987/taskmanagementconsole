@@ -122,7 +122,8 @@ export function TasksPage() {
           parentId: (parentId as Id<"nodes"> | undefined) ?? ws.rootNodeId,
           title,
           type: "task",
-          status: patch.status ?? "pending",
+          // 不替 LYC 定状态（LYC 2026-12-03）：只有视图要求时（比如在「Done」视图、按状态分组的某一组里新建）才带上
+          ...(patch.status ? { status: patch.status } : {}),
           ...(patch.assigneeId ? { assigneeId: patch.assigneeId } : {}),
           ...(patch.priority ? { priority: patch.priority } : {}),
         });

@@ -2146,7 +2146,8 @@ function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: 
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState("");
 
-  const patch: TaskPatch = { status: "pending", ...ctx.defaults };
+  // 不替 LYC 定状态（LYC 2026-12-03）：只有视图的条件或分组要求时才带上
+  const patch: TaskPatch = { ...ctx.defaults };
   if (group === "assignee" && groupKey) patch.assigneeId = groupKey;
   if (group === "status" && groupKey) patch.status = groupKey as Status;
   if (group === "priority" && groupKey) patch.priority = groupKey as Priority;

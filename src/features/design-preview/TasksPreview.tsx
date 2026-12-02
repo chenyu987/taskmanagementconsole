@@ -218,7 +218,7 @@ export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }
     create: async (workspaceId, title, patch, parentId) => {
       counter += 1;
       setRows((rs) => [
-        { _id: `new-${counter}`, title, workspaceId, ...(parentId ? { parentId } : {}), status: patch.status ?? "pending", assigneeId: patch.assigneeId ?? undefined, priority: patch.priority ?? undefined, createdAt: 100 + counter },
+        { _id: `new-${counter}`, title, workspaceId, ...(parentId ? { parentId } : {}), status: patch.status ?? undefined, assigneeId: patch.assigneeId ?? undefined, priority: patch.priority ?? undefined, createdAt: 100 + counter },
         ...rs,
       ]);
       return `new-${counter}`;
