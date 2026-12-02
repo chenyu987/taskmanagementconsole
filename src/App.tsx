@@ -81,7 +81,7 @@ export default function App() {
 function ClaimInvites() {
   const claim = useMutation(api.memberships.claimInvites);
   useEffect(() => {
-    void claim();
+    void claim({});
   }, [claim]);
   return null;
 }

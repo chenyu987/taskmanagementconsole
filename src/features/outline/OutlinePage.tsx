@@ -22,8 +22,8 @@ export function OutlinePage({
   onZoom: (id: string | null) => void;
   onBack: () => void;
 }) {
-  const data = useQuery(api.nodes.outline);
-  const me = useQuery(api.viewer.me);
+  const data = useQuery(api.nodes.outline, {});
+  const me = useQuery(api.viewer.me, {});
   const create = useMutation(api.nodes.create);
   const update = useMutation(api.nodes.update).withOptimisticUpdate((store, args) => {
     // 折叠、改状态、改类型立刻生效，不等服务器

@@ -132,6 +132,37 @@ describe("cxuq 碰不到私人空间", () => {
     });
     expectNoPrivateData({ title: team.title }, [ids.personalRoot, ids.personalChild]);
   });
+  test("/mcp（HTTP 入口）：cxuq 的 token 调每个读类工具都拿不到私人内容，私人节点 NOT_FOUND", async () => {
+    const { t, ids } = await setup();
+    const { token } = await t.action(internal.apiTokens.issue, { email: CXUQ.email, name: "mcp" });
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild];
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const res = await t.fetch("/mcp", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+      });
+      return (await res.json()).result as { isError?: boolean; content: { text: string }[] };
+    };
+    for (const [name, args] of [
+      ["list_spaces", {}],
+      ["list_tasks", { include_done: true, limit: 500 }],
+      ["today", { date: "2026-12-03" }],
+      ["get_node", { id: ids.teamRoot }],
+      ["get_node", { id: ids.teamChild }],
+    ] as const) {
+      const r = await call(name, args);
+      expect(r.isError, name).toBeFalsy();
+      expectNoPrivateData(JSON.parse(r.content[0].text), privateIds);
+      expect(r.content[0].text).not.toContain(SECRET);
+    }
+    for (const id of [ids.personalRoot, ids.personalChild]) {
+      const r = await call("get_node", { id });
+      expect(r.isError).toBe(true);
+      expect(r.content[0].text).toMatch(/NOT_FOUND/);
+      expect(r.content[0].text).not.toContain(SECRET);
+    }
+  });
 });
 
 describe("你本人能看到完整的树", () => {

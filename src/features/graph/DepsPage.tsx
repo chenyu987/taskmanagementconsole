@@ -21,11 +21,11 @@ function loadExtra(key: string): string[] {
 
 /** 依赖图（真数据）。路由：#/deps */
 export function DepsPage({ onBack }: { onBack: () => void }) {
-  const data = useQuery(api.nodes.outline);
-  const links = useQuery(api.graph.links);
+  const data = useQuery(api.nodes.outline, {});
+  const links = useQuery(api.graph.links, {});
   const [style, setStyle] = useGraphStyle();
   const layouts = useQuery(api.graph.layouts, { view: VIEW });
-  const me = useQuery(api.viewer.me);
+  const me = useQuery(api.viewer.me, {});
   const addDependency = useMutation(api.links.addDependency);
   const addServes = useMutation(api.links.addServes);
   const removeLink = useMutation(api.links.remove).withOptimisticUpdate((store, { linkId }) => {

@@ -29,6 +29,7 @@ import type * as lib_rollup from "../lib/rollup.js";
 import type * as lib_status from "../lib/status.js";
 import type * as lib_tree from "../lib/tree.js";
 import type * as links from "../links.js";
+import type * as mcp from "../mcp.js";
 import type * as members from "../members.js";
 import type * as memberships from "../memberships.js";
 import type * as nodes from "../nodes.js";
@@ -71,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   "lib/status": typeof lib_status;
   "lib/tree": typeof lib_tree;
   links: typeof links;
+  mcp: typeof mcp;
   members: typeof members;
   memberships: typeof memberships;
   nodes: typeof nodes;

@@ -15,9 +15,9 @@ import { normalizeViews } from "./views";
 /** 多维表格（真数据），也是首页。路由：#/（旧链接 #/tasks 也到这里） */
 export function TasksPage() {
   const { t } = useLingui();
-  const tasks = useQuery(api.tasks.list);
-  const people = useQuery(api.tasks.people);
-  const me = useQuery(api.viewer.me);
+  const tasks = useQuery(api.tasks.list, {});
+  const people = useQuery(api.tasks.people, {});
+  const me = useQuery(api.viewer.me, {});
   const update = useMutation(api.nodes.update).withOptimisticUpdate((store, args) => {
     // 改状态、负责人、优先级等立刻生效，不等服务器
     const cur = store.getQuery(api.tasks.list, {});
@@ -30,7 +30,7 @@ export function TasksPage() {
   const move = useMutation(api.nodes.move);
   const convex = useConvex();
   const addDependency = useMutation(api.links.addDependency);
-  const areaOptions = useQuery(api.areas.options);
+  const areaOptions = useQuery(api.areas.options, {});
   // 改领域立刻显示（乐观更新）：按候选里的标题换掉这一行的 areas
   const setAreas = useMutation(api.areas.set).withOptimisticUpdate((store, { nodeId, areaIds }) => {
     const cur = store.getQuery(api.tasks.list, {});
@@ -46,7 +46,7 @@ export function TasksPage() {
   const addServes = useMutation(api.links.addServes);
 
   // 自定义属性（convex/properties.ts）：填值立刻显示（乐观更新）
-  const properties = useQuery(api.properties.list);
+  const properties = useQuery(api.properties.list, {});
   const setProp = useMutation(api.properties.setValue).withOptimisticUpdate((store, { nodeId, propertyId, value }) => {
     const cur = store.getQuery(api.tasks.list, {});
     if (!cur) return;
@@ -75,8 +75,8 @@ export function TasksPage() {
   const duplicateProperty = useMutation(api.properties.duplicate);
   const removeProperty = useMutation(api.properties.remove);
   const restoreProperty = useMutation(api.properties.restore);
-  const columnNames = useQuery(api.savedViews.names);
-  const levelNames = useQuery(api.savedViews.levelNames);
+  const columnNames = useQuery(api.savedViews.names, {});
+  const levelNames = useQuery(api.savedViews.levelNames, {});
   const createSpace = useMutation(api.workspaces.create);
   const saveLevelNames = useMutation(api.savedViews.saveLevelNames).withOptimisticUpdate((store, { workspaceId, names }) => {
     const cur = store.getQuery(api.savedViews.levelNames, {}) ?? {};
@@ -93,15 +93,15 @@ export function TasksPage() {
     if (me && tasks && people) saveSnapshot(me.userId, { workspaces: me.workspaces, people, tasks });
   }, [me, tasks, people]);
   // 自己存的命名视图：改了立刻生效（乐观更新），再存到服务器
-  const rawViews = useQuery(api.savedViews.get);
+  const rawViews = useQuery(api.savedViews.get, {});
   const savedViews = useMemo(() => (rawViews === undefined ? undefined : normalizeViews(rawViews)), [rawViews]);
   const saveViews = useMutation(api.savedViews.save).withOptimisticUpdate((store, { views }) => {
     store.setQuery(api.savedViews.get, {}, views);
   });
 
   // 列宽：拖动表头边缘，松手后存到服务器（每人一份，所有表格视图共用）
-  const columnWidths = useQuery(api.savedViews.widths);
-  const rawLayouts = useQuery(api.savedViews.layouts);
+  const columnWidths = useQuery(api.savedViews.widths, {});
+  const rawLayouts = useQuery(api.savedViews.layouts, {});
   const layouts = useMemo(() => normalizeLayouts(rawLayouts), [rawLayouts]);
   const saveLayouts = useMutation(api.savedViews.saveLayouts).withOptimisticUpdate((store, args) => {
     store.setQuery(api.savedViews.layouts, {}, args.layouts);

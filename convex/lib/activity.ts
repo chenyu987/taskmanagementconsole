@@ -42,6 +42,13 @@ export const TRACKED_FIELDS = [
 
 export const MERGE_WINDOW_MS = 10 * 60 * 1000;
 
+/** 通过 API token（MCP）改的记成 AI，网页上改的记成本人 */
+export const actorKind = (viewer: Viewer): "user" | "ai" => (viewer.viaApi ? "ai" : "user");
+
+/** 合并变更记录时：同一个人、同一种身份（本人在网页上改的和 AI 改的不合并） */
+export const sameActor = (last: { actorId: string; actorKind: "user" | "ai" }, viewer: Viewer) =>
+  last.actorId === viewer.userId && last.actorKind === actorKind(viewer);
+
 export async function logActivity(
   ctx: MutationCtx,
   viewer: Viewer,
@@ -54,7 +61,7 @@ export async function logActivity(
     workspaceId: node.workspaceId,
     nodeId: node._id,
     actorId: viewer.userId,
-    actorKind: "user",
+    actorKind: actorKind(viewer),
     action,
     title: node.title,
     changes,
@@ -84,7 +91,7 @@ export async function logUpdate(
     .withIndex("by_node_at", (q) => q.eq("nodeId", before._id))
     .order("desc")
     .first();
-  if (last && last.action === "update" && last.actorId === viewer.userId && now - last.at < MERGE_WINDOW_MS) {
+  if (last && last.action === "update" && sameActor(last, viewer) && now - last.at < MERGE_WINDOW_MS) {
     const merged: Record<string, FieldChange> = { ...(last.changes as Record<string, FieldChange>) };
     for (const [f, c] of Object.entries(changes)) {
       merged[f] = { from: merged[f] ? merged[f].from : c.from, to: c.to };

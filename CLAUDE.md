@@ -29,7 +29,7 @@
 | 前端 | React + TypeScript + Vite，Tailwind v4，shadcn/ui 只当底层组件（按 DESIGN.md 重做主题） |
 | 编辑器 | 大纲是自研组件（每行一个节点）；长笔记用 BlockNote + `@convex-dev/prosemirror-sync`（阶段 1） |
 | 图 | React Flow + elkjs（阶段 2）；甘特图 / 时间线是任务表的一种布局，用 div + SVG 自绘（2026-12-03） |
-| AI | Convex HTTP action 实现的 MCP 服务器（阶段 4），用 API token 认证（`apiTokens` 表，已预留） |
+| AI | Convex HTTP action 实现的 MCP 服务器（阶段 4，`/mcp`，见「MCP 服务器」），用 API token 认证（`apiTokens` 表） |
 | 部署 | 前端静态站点放 Cloudflare Workers（`wrangler.jsonc`），后端 Convex 云 |
 | 多语言 | Lingui（中文为源语言，英文翻译在 `src/locales/en/messages.po`），见「中英双语」 |
 
@@ -40,7 +40,8 @@ convex/
   schema.ts            数据模型（nodes / nodeLinks / workspaces / memberships / …）
   auth.ts, auth.config.ts, http.ts   Better Auth 接入（邮箱 + 密码、注册门禁、会话时长）
   invites.ts           注册门禁：邮箱有没有未认领的邀请
-  apiTokens.ts         internal：签发 / 吊销 API token（为 MCP 预留）
+  apiTokens.ts         internal：签发 / 吊销 API token（MCP 用）
+  mcp.ts               MCP 服务器（HTTP action，`/mcp`）：工具带 token 调同一批公开函数
   lib/apiTokens.ts     token 生成与 SHA-256 哈希
   lib/email.ts         邮箱规范化
   lib/access.ts        公共权限检查（唯一入口）
@@ -158,6 +159,16 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 
 - **数据模型**：状态 `blocked`、节点 `priority`、`actualHours` 已加（大纲 PR）。「Logged（已写入日历）」留到阶段 6 跟日历功能一起加。
 
+## MCP 服务器（阶段 4，2026-12-03）
+
+让 Claude 等 AI 客户端直接读写任务。地址 `https://little-dragon-391.convex.site/mcp`，请求头 `Authorization: Bearer <token>`。
+
+- **协议**：Streamable HTTP，只用 `POST /mcp` 收发 JSON-RPC（单条或批量），直接回 JSON、不用 SSE；通知回 202；GET / DELETE 回 405；没有 token、token 错或已吊销回 401。`initialize` 支持 2025-06-18 / 2025-03-26 / 2024-11-05。代码 `convex/mcp.ts`，路由在 `convex/http.ts`。
+- **工具**：`list_spaces`、`list_tasks`（按空间 / 状态 / 负责人 / 关键词筛，默认不含已完成，最多 500 条）、`today`（和今日视图同一套规则，传日期和时区偏移）、`get_node`（节点字段 + 子节点 / 笔记纯文本 / 评论 / 进度；依赖和「同时服务于」在 `list_tasks` 的结果里）、`create_task`（给 `parent_id` 或 `space`；没给状态就不填状态）、`update_node`（传 `null` 清空字段）、`move_node`、`add_comment`、`link` / `unlink`（depends_on / serves）。**没有删除工具**：删除只在网页上做（可撤销）。工具出错作为结果返回（`isError`），不是协议错误。
+- **权限只有一套**：`authedQuery` / `authedMutation` 多收一个可选参数 `apiToken`；带了就用 `getViewerFromApiToken` 解析成 Viewer（`viaApi: true`），否则照旧用登录会话。MCP 的每个工具都是带着 token 调同一批公开函数，所以 `assertNode`、挂载规则、`CROSS_WORKSPACE`、变更记录全都一样，cxuq 的 token 只能碰 EverHarvest（`tests/mcp.test.ts`、`personalIsolation` 有用例）。因为多了这个可选参数，前端调没有参数的 query / mutation 要写 `useQuery(api.x, {})`。
+- **记成 AI**：用 token 做的修改，变更记录里 `actorKind = "ai"`（`lib/activity.ts` 的 `actorKind` / `sameActor`），而且不会和本人在网页上的修改合并成一条。
+- **签发 token**（LYC 自己在命令行运行，明文只显示一次）：`npx convex run --prod apiTokens:issue '{"email":"<你的邮箱>","name":"claude-mcp"}'`；吊销用 `apiTokens:revoke`。
+
 ## 权限规则（硬性，最重要）
 
 1. 每个节点属于且只属于一个工作区。能否读写一个节点，**只看当前用户是不是该工作区的成员**。
@@ -176,7 +187,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - 门禁放行的邮箱注册时直接标记为已验证（邀请即验证），之后前端调用 `memberships.claimInvites` 按邮箱绑定成员资格。已知风险：没有发信验证，谁先用被邀请的邮箱注册谁就拿到邀请——发出邀请后让对方尽快注册；以后接入发信服务再加邮箱验证。
 - 登录成功不代表有权限，权限只看 `memberships`。
 - 会话 90 天有效，每天使用会自动续期（`session.expiresIn` / `updateAge`），手机 PWA 上基本不用重新登录。
-- **API token（MCP 预留）**：`npx convex run apiTokens:issue '{"email":"…","name":"…"}'` 签发，明文只显示一次，库里只存 SHA-256。HTTP action 里用 `lib/access.ts` 的 `getViewerFromApiToken` 解析成与网页登录相同的 `Viewer`，之后照常走 `assertNode` / `assertWorkspace`，token 的权限与本人完全相同。
+- **API token（MCP 用）**：`npx convex run --prod apiTokens:issue '{"email":"…","name":"…"}'` 签发，明文只显示一次，库里只存 SHA-256。HTTP action 里用 `lib/access.ts` 的 `getViewerFromApiToken` 解析成与网页登录相同的 `Viewer`，之后照常走 `assertNode` / `assertWorkspace`，token 的权限与本人完全相同。
 
 ## 中英双语（LYC 的需求，2026-11-25）
 

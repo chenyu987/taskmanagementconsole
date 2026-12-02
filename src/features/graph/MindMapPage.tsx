@@ -24,17 +24,17 @@ export function MindMapPage({
   onBack: () => void;
 }) {
   const VIEW = mode;
-  const me = useQuery(api.viewer.me);
+  const me = useQuery(api.viewer.me, {});
   const [spaces, setSpaces] = useCurrentSpaces(me?.workspaces);
   const [style, setStyle] = useGraphStyle();
-  const data = useQuery(api.nodes.outline);
+  const data = useQuery(api.nodes.outline, {});
   // 勾选的空间（和今日、任务表、大纲共用）：只勾一个就从这个空间的根开始画；勾了几个就把这几棵并排画
   const roots = useMemo(() => spaceRoots(spaces, me?.workspaces, data?.nodes), [spaces, me, data]);
   const spaceRoot = roots?.length === 1 ? roots[0] : null;
   const allRoots = data?.rootIds;
   const rootIds = useMemo(() => (roots && roots.length > 1 ? roots : (allRoots ?? [])), [roots, allRoots]);
   const layouts = useQuery(api.graph.layouts, { view: VIEW });
-  const links = useQuery(api.graph.links);
+  const links = useQuery(api.graph.links, {});
   // 层级的名字（和任务表「层级」列同一份，每人一份）：树状图在每一层左边标出来
   const levelNames = useQuery(api.savedViews.levelNames, mode === "tree" ? {} : "skip");
   const create = useMutation(api.nodes.create);

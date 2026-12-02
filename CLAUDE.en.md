@@ -29,7 +29,7 @@ This is LYC's long-term, self-maintained "Life OS": the task system for the Ever
 | Frontend | React + TypeScript + Vite, Tailwind v4, shadcn/ui only as low-level building blocks (re-themed per DESIGN.md) |
 | Editor | The outline is a custom component (one node per line); long notes use BlockNote + `@convex-dev/prosemirror-sync` (phase 1) |
 | Diagrams | React Flow + elkjs (phase 2); the gantt / timeline is a task-table layout hand-drawn with divs + SVG (2026-12-03) |
-| AI | MCP server implemented as Convex HTTP actions (phase 4), authenticated with API tokens (`apiTokens` table, reserved) |
+| AI | MCP server implemented as Convex HTTP actions (phase 4, `/mcp`, see "MCP server"), authenticated with API tokens (`apiTokens` table) |
 | Deploy | Static frontend on Cloudflare Workers (`wrangler.jsonc`), backend on Convex cloud |
 | i18n | Lingui (Chinese is the source language; English translations in `src/locales/en/messages.po`), see "Chinese and English" |
 
@@ -40,7 +40,8 @@ convex/
   schema.ts            data model (nodes / nodeLinks / workspaces / memberships / …)
   auth.ts, auth.config.ts, http.ts   Better Auth setup (email + password, sign-up gate, session length)
   invites.ts           sign-up gate: does the email have an unclaimed invite
-  apiTokens.ts         internal: issue / revoke API tokens (reserved for MCP)
+  apiTokens.ts         internal: issue / revoke API tokens (used by MCP)
+  mcp.ts               MCP server (HTTP action, `/mcp`): tools call the same public functions with the token
   lib/apiTokens.ts     token generation and SHA-256 hashing
   lib/email.ts         email normalization
   lib/access.ts        shared permission checks (the only entry point)
@@ -158,6 +159,16 @@ Plan: mind map, tree view, dependency graph (React Flow `@xyflow/react` + ELK `e
 
 - **Data model**: status `blocked` and node fields `priority`, `actualHours` are in (outline PR). "Logged (written to calendar)" comes with the calendar work in phase 6.
 
+## MCP server (phase 4, 2026-12-03)
+
+Lets AI clients such as Claude read and write tasks directly. URL `https://little-dragon-391.convex.site/mcp`, header `Authorization: Bearer <token>`.
+
+- **Protocol**: Streamable HTTP, JSON-RPC over `POST /mcp` only (single message or batch), plain JSON responses, no SSE; notifications get 202; GET / DELETE get 405; a missing, wrong or revoked token gets 401. `initialize` supports 2025-06-18 / 2025-03-26 / 2024-11-05. Code in `convex/mcp.ts`, routes in `convex/http.ts`.
+- **Tools**: `list_spaces`, `list_tasks` (filter by space / status / assignee / keyword; done tasks excluded by default; up to 500), `today` (same rules as the Today view; pass the date and timezone offset), `get_node` (node fields + children / note text / comments / progress; dependencies and serves links are in `list_tasks` results), `create_task` (give `parent_id` or `space`; no status unless one is given), `update_node` (`null` clears a field), `move_node`, `add_comment`, `link` / `unlink` (depends_on / serves). **No delete tool**: deleting happens only on the web (with undo). Tool failures come back as results (`isError`), not protocol errors.
+- **One set of permissions**: `authedQuery` / `authedMutation` accept an optional `apiToken` argument; when present the Viewer comes from `getViewerFromApiToken` (`viaApi: true`), otherwise from the session as before. Every MCP tool calls the same public functions with the token, so `assertNode`, the mount rule, `CROSS_WORKSPACE` and the activity log all behave the same, and cxuq's token can only touch EverHarvest (cases in `tests/mcp.test.ts` and `personalIsolation`). Because of the extra optional argument, the frontend calls no-arg queries / mutations as `useQuery(api.x, {})`.
+- **Recorded as AI**: edits made with a token get `actorKind = "ai"` in the activity log (`actorKind` / `sameActor` in `lib/activity.ts`) and are never merged with the owner's own web edits.
+- **Issuing a token** (LYC runs it himself; the plain text is shown once): `npx convex run --prod apiTokens:issue '{"email":"<your email>","name":"claude-mcp"}'`; revoke with `apiTokens:revoke`.
+
 ## Permission rules (hard, most important)
 
 1. Every node belongs to exactly one workspace. Whether a user can read or write a node depends **only on whether they are a member of that workspace**.
@@ -176,7 +187,7 @@ Members and sign-in:
 - An email let through the gate is marked verified at sign-up (the invite is the verification); the frontend then calls `memberships.claimInvites` to bind memberships by email. Known risk: with no email verification, whoever registers an invited email first gets the invite, so ask invitees to register promptly; email verification comes once an email service is added.
 - Signing in doesn't grant access; access depends only on `memberships`.
 - Sessions last 90 days and renew with daily use (`session.expiresIn` / `updateAge`), so the phone PWA rarely needs a new sign-in.
-- **API tokens (reserved for MCP)**: issue with `npx convex run apiTokens:issue '{"email":"…","name":"…"}'`; the plain text is shown once and only the SHA-256 is stored. In HTTP actions, `getViewerFromApiToken` in `lib/access.ts` resolves the same `Viewer` as a web sign-in, then `assertNode` / `assertWorkspace` apply as usual; a token has exactly its owner's permissions.
+- **API tokens (used by MCP)**: issue with `npx convex run --prod apiTokens:issue '{"email":"…","name":"…"}'`; the plain text is shown once and only the SHA-256 is stored. In HTTP actions, `getViewerFromApiToken` in `lib/access.ts` resolves the same `Viewer` as a web sign-in, then `assertNode` / `assertWorkspace` apply as usual; a token has exactly its owner's permissions.
 
 ## Chinese and English (LYC's requirement, 2026-11-25)
 

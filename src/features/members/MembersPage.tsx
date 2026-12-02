@@ -7,7 +7,7 @@ import { MembersView, memberErrorText } from "./MembersView";
 
 /** 空间与成员（真数据）。路由：#/members */
 export function MembersPage({ onBack }: { onBack: () => void }) {
-  const me = useQuery(api.viewer.me);
+  const me = useQuery(api.viewer.me, {});
   const [picked, setPicked] = useState<string | null>(null);
   const selectedId = picked ?? me?.workspaces[0]?._id ?? null;
   const members = useQuery(

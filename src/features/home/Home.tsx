@@ -8,8 +8,8 @@ import { AppNav } from "./AppNav";
 
 /** 今日视图（真数据，#/today；首页是任务表）。「今天」按浏览器本地日期，过了零点自动换天。 */
 export function Home() {
-  const me = useQuery(api.viewer.me);
-  const people = useQuery(api.tasks.people);
+  const me = useQuery(api.viewer.me, {});
+  const people = useQuery(api.tasks.people, {});
   const today = useToday();
   const args = useMemo(() => {
     const [y, m, d] = today.split("-").map(Number);

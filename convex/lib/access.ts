@@ -21,6 +21,8 @@ export type Viewer = {
   /** 当前用户已绑定成员资格的工作区 */
   workspaceIds: ReadonlySet<Id<"workspaces">>;
   roles: ReadonlyMap<Id<"workspaces">, "owner" | "member">;
+  /** 通过 API token（MCP 客户端，阶段 4）调用：权限和本人完全一样，只是变更记录里记成「AI」 */
+  viaApi?: boolean;
 };
 
 export const errors = {
@@ -56,7 +58,7 @@ export async function getViewerFromApiToken(
     .withIndex("by_hash", (q) => q.eq("tokenHash", tokenHash))
     .unique();
   if (!token || token.revokedAt !== undefined) throw errors.unauthenticated();
-  return await viewerForUserId(ctx, token.userId);
+  return { ...(await viewerForUserId(ctx, token.userId)), viaApi: true };
 }
 
 async function viewerForUserId(ctx: QueryCtx, userId: string): Promise<Viewer> {
