@@ -1,7 +1,8 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Eye, EyeOff, FileText, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ import {
   calculate,
   insertColumn,
   orderColumns,
+  normalizeLayouts,
   sortFirst,
   type BuiltinColumn,
   type CalcFn,
@@ -56,7 +58,8 @@ import {
   type PropOption,
   type StatusGroup,
 } from "./properties";
-import { applySavedView, isGroup, newView, opsFor, sortByRules, type FilterField, type FilterRule, type SavedView, type SortRule } from "./views";
+import { loadUndoHistory, saveUndoHistory, UNDO_MAX } from "@/lib/undoHistory";
+import { applySavedView, isGroup, newView, normalizeViews, opsFor, sortByRules, type FilterField, type FilterRule, type SavedView, type SortRule } from "./views";
 
 export type TaskPatch = {
   title?: string;
@@ -73,7 +76,8 @@ export type TaskPatch = {
 /** 表格 / 看板的全部写操作。真数据页接 Convex，示例页接内存实现。失败时抛带 code 的错误。 */
 export type TasksActions = {
   update: (id: string, patch: TaskPatch) => Promise<void>;
-  create: (workspaceId: string, title: string, patch: TaskPatch) => Promise<void>;
+  /** 新建任务，返回新任务的 id（用来接着填自定义属性） */
+  create: (workspaceId: string, title: string, patch: TaskPatch) => Promise<string | null | void>;
   addDependency: (fromId: string, toId: string) => Promise<void>;
   removeDependency: (linkId: string) => Promise<void>;
   /** 改「上一层」= 把任务（连同子孙）移到另一个节点下面，只能在同一个空间里 */
@@ -99,8 +103,22 @@ export type AreaOption = { _id: string; title: string; workspaceId: string };
 export type Workspace = { _id: string; name: string };
 
 /** 一笔可以撤销的操作 */
-type UndoEntry = { id: number; label: string; revert: () => void };
+type PropPatch = { name?: string; type?: PropertyType; options?: PropOption[] };
+/** 怎么改回去：都是可以存进 localStorage 的数据（刷新页面后还能撤销） */
+type UndoAction =
+  | { kind: "layouts"; prev: Layouts }
+  | { kind: "views"; prev: SavedView[]; activate?: string }
+  | { kind: "names"; prev: Record<string, string> }
+  | { kind: "propUpdate"; id: string; patch: PropPatch }
+  | { kind: "propRestore"; id: string }
+  /** 撤销插入 / 复制属性：删掉新属性，列设置改回去 */
+  | { kind: "propRemove"; id: string; layouts: Layouts };
+type UndoEntry = { id: string; at: number; label: string; action: UndoAction };
 let undoSeq = 0;
+function makeUndoEntry(label: string, action: UndoAction): UndoEntry {
+  const now = Date.now();
+  return { id: `${now.toString(36)}-${++undoSeq}`, at: now, label, action };
+}
 /** layouts 里不属于任何视图的键：所有视图都不显示的列（删除的内置属性） */
 const ALL_VIEWS = "*";
 
@@ -337,6 +355,26 @@ function HiddenColumns({ hidden, label, onShow }: { hidden: ColumnId[]; label: (
   );
 }
 
+/** 命名视图里「全部满足」的自定义属性「是」条件：新建任务时也带上（属性 id → 值） */
+function viewPropDefaults(v: SavedView | undefined, defs: PropDefs): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!v || v.filter.op !== "and") return out;
+  for (const r of v.filter.rules) {
+    if (isGroup(r) || r.op !== "is" || !r.value || !isPropKey(r.field)) continue;
+    const def = defs.get(propIdOf(r.field));
+    if (def) out[def._id] = propValueFor(def, r.value);
+  }
+  return out;
+}
+
+/** 分组键 / 筛选值（字符串）换成这个属性要存的值 */
+function propValueFor(def: PropertyDef, key: string): unknown {
+  if (def.type === "checkbox") return key === "1" || key === "true";
+  if (def.type === "number") return Number(key);
+  if (def.type === "multi_select") return [key];
+  return key;
+}
+
 /** 命名视图里「全部满足」的「是」条件，在这个视图里新建任务时直接带上（新任务不会一建就从视图里消失） */
 function viewDefaults(v: SavedView): TaskPatch {
   const out: TaskPatch = {};
@@ -372,6 +410,7 @@ export function TasksView({
   properties,
   columnNames,
   onSaveColumnNames,
+  undoKey,
 }: {
   tasks: Task[] | undefined;
   people: Person[];
@@ -397,6 +436,8 @@ export function TasksView({
   /** 内置列改过的名字（每人一份，convex/savedViews.ts 的 names） */
   columnNames?: Record<string, string>;
   onSaveColumnNames?: (names: Record<string, string>) => void;
+  /** 撤销记录存在本机的键（按人区分）；不传就只在这次打开期间有效（示例页） */
+  undoKey?: string;
 }) {
   const { t } = useLingui();
   const [active, setActive] = useState<string>(loadActive);
@@ -467,19 +508,55 @@ export function TasksView({
    * 撤销（像 Notion 的 ⌘Z）：表头上的每个操作都记一笔「怎么改回去」，最多记 30 笔。
    * 工具栏有撤销按钮，⌘Z / Ctrl+Z（不在输入框里时）也行；刚做完的操作下面会弹出提示和「撤销」。
    */
-  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+  const run = (fn: () => Promise<unknown>) =>
+    void fn().catch((e: unknown) => setError(tasksErrorText(errorCode(e))));
+  // 撤销记录跟着 undoKey（登录的人）：键变了（比如刚加载出是谁）就读那个人存的记录
+  const [undoState, setUndoState] = useState<{ key?: string; stack: UndoEntry[] }>(() => ({
+    key: undoKey,
+    stack: undoKey ? loadUndoHistory<UndoEntry>(undoKey) : [],
+  }));
+  if (undoState.key !== undoKey) setUndoState({ key: undoKey, stack: undoKey ? loadUndoHistory<UndoEntry>(undoKey) : [] });
+  const undoStack = undoState.stack;
+  const setUndoStack = (fn: (st: UndoEntry[]) => UndoEntry[]) => setUndoState((cur) => ({ ...cur, stack: fn(cur.stack) }));
+  useEffect(() => {
+    if (undoState.key) saveUndoHistory(undoState.key, undoState.stack);
+  }, [undoState]);
   const [toast, setToast] = useState<UndoEntry | null>(null);
-  const pushUndo = (label: string, revert: () => void) => {
-    const entry = { id: ++undoSeq, label, revert };
-    setUndoStack((st) => [...st.slice(-29), entry]);
+  const pushUndo = (label: string, action: UndoAction) => {
+    const entry = makeUndoEntry(label, action);
+    setUndoStack((st) => [...st.slice(-(UNDO_MAX - 1)), entry]);
     setToast(entry);
+  };
+  const revert = (a: UndoAction) => {
+    switch (a.kind) {
+      case "layouts":
+        onSaveLayouts?.(normalizeLayouts(a.prev));
+        return;
+      case "views":
+        onSaveViews?.(normalizeViews(a.prev));
+        if (a.activate) setActive(a.activate);
+        return;
+      case "names":
+        onSaveColumnNames?.(a.prev);
+        return;
+      case "propUpdate":
+        if (actions.updateProperty) run(() => actions.updateProperty!(a.id, a.patch));
+        return;
+      case "propRestore":
+        if (actions.restoreProperty) run(() => actions.restoreProperty!(a.id));
+        return;
+      case "propRemove":
+        onSaveLayouts?.(normalizeLayouts(a.layouts));
+        if (actions.removeProperty) run(() => actions.removeProperty!(a.id));
+        return;
+    }
   };
   const undoLast = () => {
     const last = undoStack.at(-1);
     if (!last) return;
     setUndoStack((st) => st.slice(0, -1));
     setToast(null);
-    last.revert();
+    revert(last.action);
   };
   useEffect(() => {
     if (!toast) return;
@@ -505,7 +582,7 @@ export function TasksView({
     if (!onSaveLayouts) return;
     const prev = allLayouts;
     onSaveLayouts(next);
-    if (label) pushUndo(label, () => onSaveLayouts(prev));
+    if (label) pushUndo(label, { kind: "layouts", prev });
   };
   const cleanLayout = (l: ViewLayout): ViewLayout => {
     const next: ViewLayout = { ...l };
@@ -521,7 +598,7 @@ export function TasksView({
   const changeView = (v: SavedView, label: string) => {
     const prev = views;
     saveView(v);
-    pushUndo(label, () => onSaveViews?.(prev));
+    pushUndo(label, { kind: "views", prev });
   };
   // 删除内置属性 = 在所有视图里都不显示（数据还在），记在 layouts 的 "*" 里；「已隐藏」里可以加回来
   const removedBuiltins = allLayouts[ALL_VIEWS]?.hidden ?? [];
@@ -613,7 +690,7 @@ export function TasksView({
       if (!v || v === COLUMN_META[col].label()) delete next[col];
       else next[col] = v;
       onSaveColumnNames(next);
-      pushUndo(t`已改名为「${v || COLUMN_META[col].label()}」`, () => onSaveColumnNames(prev));
+      pushUndo(t`已改名为「${v || COLUMN_META[col].label()}」`, { kind: "names", prev });
     },
     canRename: (col) => (isPropKey(col) ? !!actions.updateProperty : !!onSaveColumnNames),
     def: (col) => (isPropKey(col) ? defs.get(propIdOf(col)) : undefined),
@@ -628,10 +705,7 @@ export function TasksView({
       run(async () => {
         const id = await createProperty(workspaceId, typeLabel(type), type);
         onSaveLayouts?.({ ...allLayouts, [viewKey]: cleanLayout({ ...layout, order: insertColumn(allColumns, layout.order, anchor, propKey(id), side) }) });
-        pushUndo(t`已插入属性`, () => {
-          onSaveLayouts?.(allLayouts);
-          if (actions.removeProperty) run(() => actions.removeProperty!(id));
-        });
+        pushUndo(t`已插入属性`, { kind: "propRemove", id, layouts: allLayouts });
       });
     },
     duplicate: actions.duplicateProperty
@@ -642,10 +716,7 @@ export function TasksView({
           run(async () => {
             const id = await actions.duplicateProperty!(def._id, t`${base} 副本`.slice(0, 60));
             onSaveLayouts?.({ ...allLayouts, [viewKey]: cleanLayout({ ...layout, order: insertColumn(allColumns, layout.order, col, propKey(id), "right") }) });
-            pushUndo(t`已创建「${base}」的副本`, () => {
-              onSaveLayouts?.(allLayouts);
-              if (actions.removeProperty) run(() => actions.removeProperty!(id));
-            });
+            pushUndo(t`已创建「${base}」的副本`, { kind: "propRemove", id, layouts: allLayouts });
           });
         }
       : undefined,
@@ -666,11 +737,11 @@ export function TasksView({
         return;
       }
       const def = defs.get(propIdOf(col));
-      const { removeProperty, restoreProperty } = actions;
+      const { removeProperty } = actions;
       if (!def || !removeProperty) return;
       run(async () => {
         await removeProperty(def._id);
-        pushUndo(t`已删除属性「${label}」`, () => restoreProperty && run(() => restoreProperty(def._id)));
+        pushUndo(t`已删除属性「${label}」`, { kind: "propRestore", id: def._id });
       });
     },
     canRemove: (col) => col !== "title" && (!isPropKey(col) || !!actions.removeProperty),
@@ -687,7 +758,7 @@ export function TasksView({
       back.options = def.options;
     }
     run(() => updateProperty(id, patch));
-    pushUndo(label, () => run(() => updateProperty(id, back)));
+    pushUndo(label, { kind: "propUpdate", id, patch: back });
   }
   // 删除视图后可以撤销（放回原来的位置）
   const deleteView = (id: string) => {
@@ -699,10 +770,7 @@ export function TasksView({
     onSaveViews?.(views.filter((x) => x.id !== id));
     setEditing(false);
     if (wasActive) setActive("all");
-    pushUndo(t`已删除视图「${name}」`, () => {
-      onSaveViews?.(prev);
-      if (wasActive) setActive(`saved:${id}`);
-    });
+    pushUndo(t`已删除视图「${name}」`, { kind: "views", prev, activate: wasActive ? `saved:${id}` : undefined });
   };
 
   useEffect(() => {
@@ -711,8 +779,6 @@ export function TasksView({
     return () => clearTimeout(id);
   }, [error]);
 
-  const run = (fn: () => Promise<unknown>) =>
-    void fn().catch((e: unknown) => setError(tasksErrorText(errorCode(e))));
 
   const wsName = useMemo(() => Object.fromEntries(workspaces.map((w) => [w._id, w.name])), [workspaces]);
   const personById = useMemo(() => new Map(people.map((p) => [p.userId, p])), [people]);
@@ -728,6 +794,7 @@ export function TasksView({
     actions,
     multiSpace: workspaces.length > 1,
     defaults: saved ? viewDefaults(saved) : presetDefaults(presetId),
+    defaultProps: viewPropDefaults(saved, defs),
     open: renderDetail ? setOpenId : undefined,
     cols,
     areaOptions: areaOptions ?? [],
@@ -906,6 +973,8 @@ type Ctx = {
   space: string | null;
   /** 在这个视图里新建时默认带上的值，让新任务留在当前视图里 */
   defaults: TaskPatch;
+  /** 同上，自定义属性的值（属性 id → 值） */
+  defaultProps: Record<string, unknown>;
   /** 打开任务详情（没有详情抽屉时为空） */
   open?: (id: string) => void;
   /** 列宽 */
@@ -1792,12 +1861,26 @@ function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: 
   let target = (group === "workspace" ? groupKey : ctx.space) ?? ctx.workspaces[0]?._id;
   const person = patch.assigneeId ? ctx.personById.get(patch.assigneeId) : undefined;
   if (person && target && !person.workspaceIds.includes(target)) target = person.workspaceIds[0];
+  // 按自定义属性分组：新任务建在这个属性的空间里，并填上这一组的值
+  const props: Record<string, unknown> = { ...ctx.defaultProps };
+  const groupDef = isPropKey(group) ? ctx.defs.get(propIdOf(group)) : undefined;
+  if (groupDef && groupKey) {
+    props[groupDef._id] = propValueFor(groupDef, groupKey);
+    target = groupDef.workspaceId;
+  }
 
   const submit = () => {
     const value = title.trim();
     setTitle("");
     if (!value || !target) return;
-    ctx.run(() => ctx.actions.create(target, value, patch));
+    const ws = target;
+    const { setProp } = ctx.actions;
+    // 属性只能填在同一个空间的任务上
+    const fill = Object.entries(props).filter(([id]) => ctx.defs.get(id)?.workspaceId === ws);
+    ctx.run(async () => {
+      const id = await ctx.actions.create(ws, value, patch);
+      if (id && setProp) for (const [propertyId, v] of fill) await setProp(id, propertyId, v);
+    });
   };
 
   if (!editing) {
@@ -2304,6 +2387,10 @@ function ViewTab({
 const MENU_ITEM =
   "flex w-full items-center justify-between gap-3 rounded-sm px-2 py-1 text-left text-sm text-ink-2 transition-colors duration-150 hover:bg-line/60 hover:text-ink";
 
+/**
+ * 弹出菜单。画在页面最上层（portal 到 body，fixed 定位），不会被表格的横向滚动区域裁掉；
+ * 下面放不下就往上弹，高度不超过窗口能放下的部分。位置跟着放它的那个元素（父元素），滚动、缩放窗口时跟着走。
+ */
 function Popover({
   children,
   onClose,
@@ -2319,9 +2406,14 @@ function Popover({
   tall?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const marker = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<CSSProperties | null>(null);
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      const target = e.target as Node;
+      // 点在菜单里，或点在打开它的那个按钮上（按钮自己会切换开关）都不算「点外面」
+      if (ref.current?.contains(target) || marker.current?.parentElement?.contains(target)) return;
+      onClose();
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("mousedown", onDown);
@@ -2331,19 +2423,54 @@ function Popover({
       document.removeEventListener("keydown", onKey);
     };
   }, [onClose]);
+  useLayoutEffect(() => {
+    const place = () => {
+      const anchor = marker.current?.parentElement;
+      const menu = ref.current;
+      if (!anchor || !menu) return;
+      const r = anchor.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const vw = window.innerWidth;
+      const want = Math.min(tall ? vh * 0.7 : wide ? 384 : 288, menu.scrollHeight);
+      const below = vh - r.bottom - 12;
+      const above = r.top - 12;
+      const up = below < want && above > below;
+      const width = menu.offsetWidth;
+      const left = align === "right" ? r.right - width : r.left;
+      setPos({
+        position: "fixed",
+        left: Math.max(8, Math.min(left, vw - width - 8)),
+        ...(up ? { bottom: vh - r.top + 4 } : { top: r.bottom + 4 }),
+        maxHeight: Math.max(120, Math.min(want, up ? above : below)),
+      });
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    // 内容变了（翻到别的菜单页、加了选项）高度会变，重新放
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    if (ref.current?.firstElementChild) ro?.observe(ref.current.firstElementChild);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+      ro?.disconnect();
+    };
+  }, [align, wide, tall]);
   return (
-    <div
-      ref={ref}
-      role="menu"
-      className={cn(
-        "absolute top-8 z-20 overflow-y-auto rounded-md bg-raised p-1 shadow-pop",
-        wide ? "w-64" : "w-52",
-        tall ? "max-h-[70vh]" : wide ? "max-h-96" : "max-h-72",
-        align === "right" ? "right-0" : "left-0",
+    <>
+      <span ref={marker} hidden />
+      {createPortal(
+        <div
+          ref={ref}
+          role="menu"
+          style={pos ?? { position: "fixed", visibility: "hidden", top: 0, left: 0 }}
+          className={cn("z-50 overflow-y-auto rounded-md bg-raised p-1 shadow-pop", wide ? "w-64" : "w-52")}
+        >
+          <div>{children}</div>
+        </div>,
+        document.body,
       )}
-    >
-      {children}
-    </div>
+    </>
   );
 }
 

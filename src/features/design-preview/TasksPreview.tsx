@@ -178,6 +178,7 @@ export default function TasksPreview() {
         { _id: `new-${counter}`, title, workspaceId, status: patch.status ?? "pending", assigneeId: patch.assigneeId ?? undefined, priority: patch.priority ?? undefined, createdAt: 100 + counter },
         ...rs,
       ]);
+      return `new-${counter}`;
     },
     addDependency: async (from, to) => {
       counter += 1;

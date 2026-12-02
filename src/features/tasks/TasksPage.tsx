@@ -107,8 +107,8 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       },
       create: async (workspaceId, title, patch) => {
         const ws = workspaces.find((w) => w._id === workspaceId);
-        if (!ws?.rootNodeId) return;
-        await create({
+        if (!ws?.rootNodeId) return null;
+        return await create({
           parentId: ws.rootNodeId,
           title,
           type: "task",
@@ -180,6 +180,7 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       properties={properties}
       columnNames={columnNames}
       onSaveColumnNames={(names) => void saveNames({ names })}
+      undoKey={me ? `tasks:${me.userId}` : undefined}
       // JSON 往返去掉 undefined 字段（Convex 不收 undefined）
       onSaveLayouts={(layouts) => void saveLayouts({ layouts: JSON.parse(JSON.stringify(layouts)) as Layouts })}
     />

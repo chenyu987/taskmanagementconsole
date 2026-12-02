@@ -1,3 +1,4 @@
+import { clearUndoHistory } from "./undoHistory";
 import type { Person, Task } from "@/features/tasks/model";
 import type { TodayData } from "@/features/today/TodayView";
 import { clearNotes } from "./noteCache";
@@ -46,8 +47,9 @@ export function saveSnapshot(userId: string, part: Partial<Omit<Snapshot, "userI
 }
 
 export function clearSnapshot() {
-  // 笔记的离线副本也一起清
+  // 笔记的离线副本、任务表的撤销记录也一起清
   clearNotes();
+  clearUndoHistory();
   try {
     localStorage.removeItem(KEY);
   } catch {
