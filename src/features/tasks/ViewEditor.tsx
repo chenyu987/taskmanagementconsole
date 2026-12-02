@@ -120,6 +120,9 @@ export function ViewEditor({
             <button type="button" aria-pressed={view.kind === "board"} onClick={() => set({ kind: "board" })} className={pill(view.kind === "board")}>
               <Trans>看板</Trans>
             </button>
+            <button type="button" aria-pressed={view.kind === "timeline"} onClick={() => set({ kind: "timeline" })} className={pill(view.kind === "timeline")}>
+              <Trans>时间线</Trans>
+            </button>
           </div>
         </Section>
 

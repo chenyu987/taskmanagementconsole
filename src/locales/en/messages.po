@@ -11,6 +11,7 @@ msgstr ""
 #: src/features/graph/DepsView.tsx
 #: src/features/graph/MindMapView.tsx
 #: src/features/tasks/TaskDetailView.tsx
+#: src/features/tasks/Timeline.tsx
 msgid "（无标题）"
 msgstr "(untitled)"
 
@@ -54,6 +55,14 @@ msgstr "in {days}d"
 #: src/features/tasks/TasksView.tsx
 msgid "{est} 小时"
 msgstr "{est}h"
+
+#: src/features/tasks/Timeline.tsx
+msgid "{unscheduled} 项没排期"
+msgstr "{unscheduled} unscheduled"
+
+#: src/features/tasks/Timeline.tsx
+msgid "{unscheduled} 项没排期：点一下那一行的时间线就排在那天"
+msgstr "{unscheduled} unscheduled: click a row's timeline to schedule it on that day"
 
 #: src/features/activity/ActivityView.tsx
 msgid "{who} 修改了 {what}"
@@ -561,6 +570,14 @@ msgstr "Also serves"
 msgid "名字不能为空，也不能超过 60 个字。"
 msgstr "The name can't be empty or longer than 60 characters."
 
+#: src/features/tasks/Timeline.tsx
+msgid "周"
+msgstr "Week"
+
+#: src/features/tasks/Timeline.tsx
+msgid "回到今天"
+msgstr "Today"
+
 #: src/features/tasks/SpacePicker.tsx
 msgid "回车建好；现在只有你能看到，去「空间与成员」邀请别人"
 msgstr "Press Enter to create. Only you can see it for now; invite people in Spaces & members"
@@ -606,6 +623,10 @@ msgstr "greater than"
 #: src/features/outline/OutlineView.tsx
 msgid "大纲"
 msgstr "Outline"
+
+#: src/features/tasks/Timeline.tsx
+msgid "天"
+msgstr "Day"
 
 #: src/features/tasks/TasksView.tsx
 msgid "如：人生"
@@ -1173,6 +1194,12 @@ msgstr "Date"
 msgid "早于"
 msgstr "before"
 
+#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/Timeline.tsx
+#: src/features/tasks/ViewEditor.tsx
+msgid "时间线"
+msgstr "Timeline"
+
 #: src/features/activity/ActivityView.tsx
 msgid "时间范围"
 msgstr "Time range"
@@ -1212,6 +1239,10 @@ msgstr "More"
 #: src/features/tasks/TasksView.tsx
 msgid "更改类型"
 msgstr "Change type"
+
+#: src/features/tasks/Timeline.tsx
+msgid "月"
+msgstr "Month"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "未勾选"
@@ -1264,6 +1295,7 @@ msgstr "Mark not done"
 #: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/Timeline.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "标题"
 msgstr "Title"
@@ -1343,6 +1375,10 @@ msgstr "No assignee"
 #: src/features/tasks/TasksView.tsx
 msgid "添加选项"
 msgstr "Add option"
+
+#: src/features/tasks/Timeline.tsx
+msgid "点一下排在这一天"
+msgstr "Click to schedule on this day"
 
 #: src/features/members/MembersView.tsx
 msgid "点击切换角色"
@@ -1543,6 +1579,10 @@ msgstr "Edit view"
 msgid "编辑选项"
 msgstr "Edit options"
 
+#: src/features/tasks/Timeline.tsx
+msgid "缩放"
+msgstr "Zoom"
+
 #: src/features/outline/OutlineView.tsx
 msgid "缩进 / 反缩进"
 msgstr "Indent / outdent"
@@ -1672,6 +1712,7 @@ msgid "这个值不符合属性的类型。"
 msgstr "That value doesn't fit the property's type."
 
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/Timeline.tsx
 msgid "这个视图里没有任务。"
 msgstr "No tasks in this view."
 

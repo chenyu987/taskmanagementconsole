@@ -25,6 +25,7 @@ import {
 } from "./model";
 import { isSubItem, nestRows } from "./model";
 import { ViewEditor } from "./ViewEditor";
+import { Timeline } from "./Timeline";
 import {
   COLUMN_FILTER,
   COLUMN_GROUP,
@@ -173,6 +174,8 @@ function presetLabel(id: PresetId) {
       return tGlobal`今天要做`;
     case "board":
       return tGlobal`按人看板`;
+    case "timeline":
+      return tGlobal`时间线`;
     case "ai":
       return tGlobal`AI 待办`;
     case "done":
@@ -269,6 +272,7 @@ function presetRules(id: PresetId): FilterRule[] {
     case "done":
       return [{ field: "status", op: "is", value: "done" }];
     case "board":
+    case "timeline":
     case "deps":
       return open;
   }
@@ -1022,6 +1026,8 @@ export function TasksView({
           {kind === "table" ? (
             // 表格即使没有行也显示，最下面有「+ 新建」
             <Table ctx={ctx} rows={rows} group={group} />
+          ) : kind === "timeline" ? (
+            <TimelineView ctx={ctx} rows={rows} group={group} />
           ) : rows.length === 0 ? (
             <p className="py-10 text-sm text-ink-3">
               <Trans>这个视图里没有任务。</Trans>
@@ -1967,6 +1973,16 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
       </div>
     </div>
   );
+}
+
+/** 时间线布局：和表格同样的行和分组，交给 Timeline 画 */
+function TimelineView({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy }) {
+  const groups = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs).map((g) => ({
+    key: g.key,
+    title: group === "none" ? null : groupTitle(ctx, group, g.key, g.tasks[0]),
+    tasks: g.tasks,
+  }));
+  return <Timeline groups={groups} today={ctx.today} onUpdate={(id, patch) => ctx.run(() => ctx.actions.update(id, patch))} onOpen={ctx.open} />;
 }
 
 /** 一行表头（列名 + 类型图标） */

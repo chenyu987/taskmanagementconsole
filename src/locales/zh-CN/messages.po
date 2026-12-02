@@ -11,6 +11,7 @@ msgstr ""
 #: src/features/graph/DepsView.tsx
 #: src/features/graph/MindMapView.tsx
 #: src/features/tasks/TaskDetailView.tsx
+#: src/features/tasks/Timeline.tsx
 msgid "（无标题）"
 msgstr "（无标题）"
 
@@ -54,6 +55,14 @@ msgstr "{days} 天后"
 #: src/features/tasks/TasksView.tsx
 msgid "{est} 小时"
 msgstr "{est} 小时"
+
+#: src/features/tasks/Timeline.tsx
+msgid "{unscheduled} 项没排期"
+msgstr "{unscheduled} 项没排期"
+
+#: src/features/tasks/Timeline.tsx
+msgid "{unscheduled} 项没排期：点一下那一行的时间线就排在那天"
+msgstr "{unscheduled} 项没排期：点一下那一行的时间线就排在那天"
 
 #: src/features/activity/ActivityView.tsx
 msgid "{who} 修改了 {what}"
@@ -561,6 +570,14 @@ msgstr "同时服务于"
 msgid "名字不能为空，也不能超过 60 个字。"
 msgstr "名字不能为空，也不能超过 60 个字。"
 
+#: src/features/tasks/Timeline.tsx
+msgid "周"
+msgstr "周"
+
+#: src/features/tasks/Timeline.tsx
+msgid "回到今天"
+msgstr "回到今天"
+
 #: src/features/tasks/SpacePicker.tsx
 msgid "回车建好；现在只有你能看到，去「空间与成员」邀请别人"
 msgstr "回车建好；现在只有你能看到，去「空间与成员」邀请别人"
@@ -606,6 +623,10 @@ msgstr "大于"
 #: src/features/outline/OutlineView.tsx
 msgid "大纲"
 msgstr "大纲"
+
+#: src/features/tasks/Timeline.tsx
+msgid "天"
+msgstr "天"
 
 #: src/features/tasks/TasksView.tsx
 msgid "如：人生"
@@ -1173,6 +1194,12 @@ msgstr "日期"
 msgid "早于"
 msgstr "早于"
 
+#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/Timeline.tsx
+#: src/features/tasks/ViewEditor.tsx
+msgid "时间线"
+msgstr "时间线"
+
 #: src/features/activity/ActivityView.tsx
 msgid "时间范围"
 msgstr "时间范围"
@@ -1212,6 +1239,10 @@ msgstr "更多"
 #: src/features/tasks/TasksView.tsx
 msgid "更改类型"
 msgstr "更改类型"
+
+#: src/features/tasks/Timeline.tsx
+msgid "月"
+msgstr "月"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "未勾选"
@@ -1264,6 +1295,7 @@ msgstr "标为未完成"
 #: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/Timeline.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "标题"
 msgstr "标题"
@@ -1343,6 +1375,10 @@ msgstr "没有负责人"
 #: src/features/tasks/TasksView.tsx
 msgid "添加选项"
 msgstr "添加选项"
+
+#: src/features/tasks/Timeline.tsx
+msgid "点一下排在这一天"
+msgstr "点一下排在这一天"
 
 #: src/features/members/MembersView.tsx
 msgid "点击切换角色"
@@ -1543,6 +1579,10 @@ msgstr "编辑视图"
 msgid "编辑选项"
 msgstr "编辑选项"
 
+#: src/features/tasks/Timeline.tsx
+msgid "缩放"
+msgstr "缩放"
+
 #: src/features/outline/OutlineView.tsx
 msgid "缩进 / 反缩进"
 msgstr "缩进 / 反缩进"
@@ -1672,6 +1712,7 @@ msgid "这个值不符合属性的类型。"
 msgstr "这个值不符合属性的类型。"
 
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/Timeline.tsx
 msgid "这个视图里没有任务。"
 msgstr "这个视图里没有任务。"
 
