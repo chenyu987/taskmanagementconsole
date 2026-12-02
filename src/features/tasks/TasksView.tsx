@@ -78,8 +78,8 @@ export type TaskPatch = {
 /** 表格 / 看板的全部写操作。真数据页接 Convex，示例页接内存实现。失败时抛带 code 的错误。 */
 export type TasksActions = {
   update: (id: string, patch: TaskPatch) => Promise<void>;
-  /** 新建任务，返回新任务的 id（用来接着填自定义属性） */
-  create: (workspaceId: string, title: string, patch: TaskPatch) => Promise<string | null | void>;
+  /** 新建任务，返回新任务的 id（用来接着填自定义属性）；parentId 不传 = 建在空间根下面 */
+  create: (workspaceId: string, title: string, patch: TaskPatch, parentId?: string) => Promise<string | null | void>;
   addDependency: (fromId: string, toId: string) => Promise<void>;
   removeDependency: (linkId: string) => Promise<void>;
   /** 改「上一层」= 把任务（连同子孙）移到另一个节点下面，只能在同一个空间里 */
@@ -98,6 +98,9 @@ export type TasksActions = {
   removeProperty?: (id: string) => Promise<void>;
   restoreProperty?: (id: string) => Promise<void>;
 };
+
+/** 详情抽屉里的标题和属性（和表格同一套编辑器） */
+export type DetailPanel = { title: ReactNode; properties: ReactNode };
 
 /** 可选的领域（读者各空间里 type = area 的节点） */
 export type AreaOption = { _id: string; title: string; workspaceId: string };
@@ -381,8 +384,8 @@ export function TasksView({
   /** 首页的导航（今天、大纲、图……），放在最上面右边 */
   nav?: ReactNode;
   today?: string;
-  /** 任务详情抽屉（评论 + 变更历史），由真数据页或示例页提供 */
-  renderDetail?: (task: Task, close: () => void) => ReactNode;
+  /** 任务详情抽屉（属性 + 笔记 + 评论 + 变更历史），由真数据页或示例页提供；panel 是可以直接编辑的标题和全部属性 */
+  renderDetail?: (task: Task, close: () => void, panel: DetailPanel) => ReactNode;
   /** 自己存的命名视图（convex/savedViews.ts）；不传就只有预设视图 */
   savedViews?: SavedView[];
   onSaveViews?: (views: SavedView[]) => void;
@@ -782,6 +785,15 @@ export function TasksView({
     saveLevelNames: onSaveLevelNames,
   };
 
+  // 详情抽屉：全部属性（不管这个视图隐藏了哪些列；「删除属性」删掉的内置列不显示），按这个视图的列顺序
+  const detailColumns = useMemo(
+    () =>
+      orderColumns([...COLUMN_IDS, ...(properties ?? []).map((p) => propKey(p._id))] as ColumnId[], layout.order).filter(
+        (c) => c !== "title" && !(layouts?.[ALL_VIEWS]?.hidden ?? []).includes(c),
+      ),
+    [properties, layout.order, layouts],
+  );
+
   const rows = useMemo(
     () =>
       !tasks
@@ -904,7 +916,11 @@ export function TasksView({
       )}
       </div>
 
-      {openTask && renderDetail?.(openTask, () => setOpenId(null))}
+      {openTask &&
+        renderDetail?.(openTask, () => setOpenId(null), {
+          title: <DetailTitle ctx={ctx} task={openTask} />,
+          properties: <TaskProperties ctx={ctx} task={openTask} columns={detailColumns} />,
+        })}
       {saved && editing && (
         <ViewEditor
           view={saved}
@@ -2047,11 +2063,14 @@ function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: 
   );
 }
 
-function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
+const CELL = "flex min-h-9 items-center px-2 text-sm";
+
+/** 一个任务每一列的编辑器（表格的一行和详情抽屉的属性共用）：[格子的 class, 内容] */
+function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, ReactNode]> {
   const { t } = useLingui();
   const up = (patch: TaskPatch) => ctx.run(() => ctx.actions.update(task._id, patch));
-  const cell = "flex min-h-9 items-center px-2 text-sm";
-  const cells: Record<BuiltinColumn, [string, ReactNode]> = {
+  const cell = CELL;
+  return {
     title: [
       cell,
       <>
@@ -2182,6 +2201,11 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
       </>,
     ],
   };
+}
+
+function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
+  const cells = useTaskCells(ctx, task);
+  const cell = CELL;
   return (
     <div
       role="row"
@@ -2204,6 +2228,120 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** 详情抽屉的标题：直接改名 */
+function DetailTitle({ ctx, task }: { ctx: Ctx; task: Task }) {
+  const { t } = useLingui();
+  return (
+    <TextCell
+      value={task.title}
+      ariaLabel={t`标题`}
+      onSave={(title) => title && ctx.run(() => ctx.actions.update(task._id, { title }))}
+      className="w-full text-lg font-semibold leading-7 text-ink"
+    />
+  );
+}
+
+/**
+ * 详情抽屉里的全部属性（像 Notion 打开一页时上面那一列属性），每一项和表格里同一个编辑器，改了立刻保存。
+ * 自定义属性只显示这个任务所在空间的；「下一层」列出全部，点一下打开那一项，还能直接加子任务。
+ */
+function TaskProperties({ ctx, task, columns }: { ctx: Ctx; task: Task; columns: ColumnId[] }) {
+  const cells = useTaskCells(ctx, task);
+  return (
+    <dl className="space-y-0.5">
+      {columns.map((col) => {
+        let content: ReactNode;
+        let className: string;
+        if (isPropKey(col)) {
+          const def = ctx.defs.get(propIdOf(col));
+          if (!def || def.workspaceId !== task.workspaceId) return null;
+          content = <PropCell ctx={ctx} task={task} def={def} />;
+          className = cn(CELL, "min-w-0");
+        } else if (col === "children") {
+          content = <DetailChildren ctx={ctx} task={task} />;
+          className = "min-w-0 px-2 py-1.5 text-sm";
+        } else {
+          [className, content] = cells[col];
+          // 数字在详情里靠左，和其他属性对齐
+          className = cn(className.replace("justify-end", ""), "min-w-0");
+        }
+        const { icon: Icon } = columnIcon(ctx, col);
+        const label = ctx.view?.label(col) ?? (isPropKey(col) ? (ctx.defs.get(propIdOf(col))?.name ?? "") : COLUMN_META[col].label());
+        return (
+          <div key={col} className="group/row grid grid-cols-[9rem_minmax(0,1fr)] items-start rounded-sm transition-colors duration-150 hover:bg-fill">
+            <dt className="flex min-h-9 items-center gap-1.5 px-2 text-sm text-ink-3">
+              <Icon size={14} className="shrink-0" />
+              <span className="truncate">{label}</span>
+            </dt>
+            <dd className={className}>{content}</dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+/** 详情里的「下一层」：全部子节点（实底）+「同时服务于」指向的（虚线框）；在任务表里的点一下打开它；最后一行直接加子任务 */
+function DetailChildren({ ctx, task }: { ctx: Ctx; task: Task }) {
+  const { t } = useLingui();
+  const [draft, setDraft] = useState("");
+  const inTable = new Set(ctx.tasks.map((x) => x._id));
+  const all = [...task.children.map((c) => ({ ...c, serves: false })), ...(task.alsoChildren ?? []).map((c) => ({ ...c, serves: true }))];
+  const add = () => {
+    const title = draft.trim();
+    if (!title) return;
+    setDraft("");
+    ctx.run(() => ctx.actions.create(task.workspaceId, title, {}, task._id));
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {all.map((c) => {
+        const done = c.status === "done" || c.status === "cancelled";
+        const cls = cn(
+          "inline-flex max-w-full items-center rounded-sm px-1.5 py-0.5 text-xs",
+          c.serves ? "border border-dashed border-line" : "bg-fill",
+          done ? "text-ink-3" : "text-ink-2",
+        );
+        const label = c.serves ? t`${c.title}（同时服务于）` : c.title;
+        return ctx.open && inTable.has(c._id) ? (
+          <button
+            key={`${c.serves ? "s" : "c"}:${c._id}`}
+            type="button"
+            title={label}
+            onClick={() => ctx.open!(c._id)}
+            className={cn(cls, "transition-colors duration-150 hover:text-ink")}
+          >
+            <span className="truncate">{c.title}</span>
+          </button>
+        ) : (
+          <span key={`${c.serves ? "s" : "c"}:${c._id}`} title={label} className={cls}>
+            <span className="truncate">{c.title}</span>
+          </span>
+        );
+      })}
+      <input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            add();
+          }
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            setDraft("");
+            e.currentTarget.blur();
+          }
+        }}
+        onBlur={add}
+        aria-label={t`加子任务`}
+        placeholder={t`+ 加子任务`}
+        className="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-xs text-ink outline-none placeholder:text-ink-3"
+      />
     </div>
   );
 }

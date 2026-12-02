@@ -106,6 +106,10 @@ msgid "「{name}」下面有 {count} 项，怎么处理？"
 msgstr "\"{name}\" has {count} items under it. What should happen to them?"
 
 #: src/features/tasks/TasksView.tsx
+msgid "+ 加子任务"
+msgstr "+ Add subtask"
+
+#: src/features/tasks/TasksView.tsx
 msgid "AI 待办"
 msgstr "AI to-do"
 
@@ -414,6 +418,10 @@ msgstr "Add a task to the graph"
 msgid "加依赖"
 msgstr "Add dependency"
 
+#: src/features/tasks/TasksView.tsx
+msgid "加子任务"
+msgstr "Add subtask"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "包含"
 msgstr "contains"
@@ -625,6 +633,7 @@ msgstr "Expand"
 msgid "展开（{0} 项）"
 msgstr "Expand ({0} items)"
 
+#: src/features/tasks/TaskDetailView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "属性"
 msgstr "Properties"

@@ -114,11 +114,11 @@ export function TasksPage() {
       update: async (id, patch) => {
         await update({ nodeId: id as Id<"nodes">, ...patch });
       },
-      create: async (workspaceId, title, patch) => {
+      create: async (workspaceId, title, patch, parentId) => {
         const ws = workspaces.find((w) => w._id === workspaceId);
         if (!ws?.rootNodeId) return null;
         return await create({
-          parentId: ws.rootNodeId,
+          parentId: (parentId as Id<"nodes"> | undefined) ?? ws.rootNodeId,
           title,
           type: "task",
           status: patch.status ?? "pending",
@@ -172,9 +172,10 @@ export function TasksPage() {
       workspaces={workspaces}
       actions={actions}
       nav={<AppNav current="tasks" />}
-      renderDetail={(task, close) => (
+      renderDetail={(task, close, panel) => (
         <TaskDetail
           task={task}
+          panel={panel}
           people={people ?? []}
           wsName={Object.fromEntries(workspaces.map((w) => [w._id, w.name]))}
           onClose={close}

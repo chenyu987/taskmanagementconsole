@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Entry, type ActivityItem } from "@/features/activity/ActivityView";
 import { cn } from "@/lib/utils";
 import { AI_ASSIGNEE, type Person, type Task } from "./model";
-import { statusLabel } from "./TasksView";
+import { statusLabel, type DetailPanel } from "./TasksView";
 
 export type Comment = { _id: string; authorId: string; body: string; createdAt: number; mine: boolean };
 
@@ -25,6 +25,7 @@ export function TaskDetailView({
   wsName,
   actions,
   note,
+  panel,
   onClose,
 }: {
   task: Task;
@@ -35,6 +36,8 @@ export function TaskDetailView({
   actions: DetailActions;
   /** 长笔记编辑器（真数据是 NoteEditor，示例页是本地编辑器） */
   note?: ReactNode;
+  /** 可以直接编辑的标题和全部属性（任务表打开时有；不传就只显示标题和一行摘要） */
+  panel?: DetailPanel;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -75,13 +78,19 @@ export function TaskDetailView({
     >
       <header className="flex items-start gap-3 border-b border-line px-6 pb-4 pt-6">
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold leading-7 text-ink">{task.title || t`（无标题）`}</h2>
-          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-3">
-            {task.status && <span>{statusLabel(task.status)}</span>}
-            {assignee && <span>{assignee}</span>}
-            {space && <span>{space}</span>}
-            {task.project && <span>{task.project.title}</span>}
-          </p>
+          {panel ? (
+            <h2 className="flex">{panel.title}</h2>
+          ) : (
+            <>
+              <h2 className="text-lg font-semibold leading-7 text-ink">{task.title || t`（无标题）`}</h2>
+              <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-3">
+                {task.status && <span>{statusLabel(task.status)}</span>}
+                {assignee && <span>{assignee}</span>}
+                {space && <span>{space}</span>}
+                {task.project && <span>{task.project.title}</span>}
+              </p>
+            </>
+          )}
         </div>
         <button
           type="button"
@@ -94,6 +103,11 @@ export function TaskDetailView({
       </header>
 
       <div className="flex-1 overflow-y-auto px-6 py-5">
+        {panel && (
+          <section aria-label={t`属性`} className="-mx-2 mb-8">
+            {panel.properties}
+          </section>
+        )}
         {note && (
           <section className="mb-8">
             <h3 className="mb-2 text-xs font-medium text-ink-3">
