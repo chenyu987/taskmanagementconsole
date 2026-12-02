@@ -558,4 +558,17 @@ describe("图的坐标（graph.layouts / saveLayouts / clearLayouts）", () => {
     await expectError(cxuq.mutation(api.links.addServes, { fromId: ids.teamChild, toId: ids.personalChild }), "NOT_FOUND");
     await expectError(cxuq.mutation(api.links.remove, { linkId: cross }), "NOT_FOUND");
   });
+
+  test("graph.style：每人一份，cxuq 读不到 LYC 的样式；不认识的值被拒绝", async () => {
+    const { lyc, cxuq } = await setup();
+    expect(await lyc.query(api.graph.style, {})).toBeNull();
+    await lyc.mutation(api.graph.saveStyle, { style: { colorBy: "type", shape: "pill", edge: "step" } });
+    expect(await lyc.query(api.graph.style, {})).toEqual({ colorBy: "type", shape: "pill", edge: "step" });
+    expect(await cxuq.query(api.graph.style, {})).toBeNull();
+    await cxuq.mutation(api.graph.saveStyle, { style: { colorBy: "none", shape: "plain", edge: "curve" } });
+    expect(await lyc.query(api.graph.style, {})).toEqual({ colorBy: "type", shape: "pill", edge: "step" });
+    await expect(
+      lyc.mutation(api.graph.saveStyle, { style: { colorBy: "rainbow", shape: "pill", edge: "step" } as never }),
+    ).rejects.toThrow();
+  });
 });

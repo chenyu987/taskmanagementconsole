@@ -4,6 +4,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { DepsView, type DepsActions } from "./DepsView";
 import { getElk } from "./elk";
+import { useGraphStyle } from "./useGraphStyle";
 
 type NodeId = Id<"nodes">;
 const VIEW = "deps" as const;
@@ -22,6 +23,7 @@ function loadExtra(key: string): string[] {
 export function DepsPage({ onBack }: { onBack: () => void }) {
   const data = useQuery(api.nodes.outline);
   const links = useQuery(api.graph.links);
+  const [style, setStyle] = useGraphStyle();
   const layouts = useQuery(api.graph.layouts, { view: VIEW });
   const me = useQuery(api.viewer.me);
   const addDependency = useMutation(api.links.addDependency);
@@ -74,6 +76,8 @@ export function DepsPage({ onBack }: { onBack: () => void }) {
 
   return (
     <DepsView
+      style={style}
+      onStyle={setStyle}
       nodes={data?.nodes}
       links={links}
       layouts={layouts}

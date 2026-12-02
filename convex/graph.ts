@@ -112,3 +112,39 @@ export const links = authedQuery({
     return out;
   },
 });
+
+// ───────────────────────── 样式设置（每个人自己的） ─────────────────────────
+
+/**
+ * 图的样式（着色依据、节点形状、连线画法），每个人一份，三张图共用。存在 viewPrefs 的 view = "graphStyle"；
+ * 只有设置，没有任何节点内容，所以只按 userId 读写自己的。前端 src/features/graph/style.ts 的 normalizeStyle 再校验一遍。
+ */
+const STYLE_VIEW = "graphStyle";
+const graphStyle = v.object({
+  colorBy: v.union(v.literal("none"), v.literal("status"), v.literal("type"), v.literal("workspace")),
+  shape: v.union(v.literal("rounded"), v.literal("pill"), v.literal("plain")),
+  edge: v.union(v.literal("curve"), v.literal("step"), v.literal("straight")),
+});
+
+export const style = authedQuery({
+  args: {},
+  handler: async (ctx) => {
+    const row = await ctx.db
+      .query("viewPrefs")
+      .withIndex("by_user_view", (q) => q.eq("userId", ctx.viewer.userId).eq("view", STYLE_VIEW))
+      .unique();
+    return (row?.settings as unknown) ?? null;
+  },
+});
+
+export const saveStyle = authedMutation({
+  args: { style: graphStyle },
+  handler: async (ctx, { style }) => {
+    const row = await ctx.db
+      .query("viewPrefs")
+      .withIndex("by_user_view", (q) => q.eq("userId", ctx.viewer.userId).eq("view", STYLE_VIEW))
+      .unique();
+    if (row) await ctx.db.patch(row._id, { settings: style });
+    else await ctx.db.insert("viewPrefs", { userId: ctx.viewer.userId, view: STYLE_VIEW, settings: style });
+  },
+});

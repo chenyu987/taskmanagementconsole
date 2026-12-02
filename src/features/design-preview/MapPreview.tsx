@@ -1,17 +1,36 @@
 import { generateKeyBetween } from "fractional-indexing";
 import { useMemo, useState } from "react";
 import { getElk } from "@/features/graph/elk";
+import type { MapMode } from "@/features/graph/mindmap";
 import { MindMapView, type MapActions, type Position2 } from "@/features/graph/MindMapView";
+import { normalizeStyle, type GraphStyle } from "@/features/graph/style";
 import type { OutlineNode } from "@/features/outline/tree";
 import { seedNodes, withRollups } from "./OutlinePreview";
 
 /**
  * 设计确认 / 截图用：思维导图的样例数据（和大纲示例同一棵树），写操作在内存里完成。
- * 打开方式：本地 /?preview=map
+ * 打开方式：本地 /?preview=map（思维导图）、/?preview=tree（树状图）
  */
 let counter = 0;
 
-export default function MapPreview() {
+/** 示例页的样式设置存在 localStorage（真页面存在 graph.style） */
+export function usePreviewStyle(): [GraphStyle, (s: GraphStyle) => void] {
+  const [style, setStyle] = useState(() => normalizeStyle(JSON.parse(localStorage.getItem("lifeos.preview.graphStyle") ?? "null")));
+  return [
+    style,
+    (s) => {
+      localStorage.setItem("lifeos.preview.graphStyle", JSON.stringify(s));
+      setStyle(s);
+    },
+  ];
+}
+
+export function TreePreview() {
+  return <MapPreview mode="tree" />;
+}
+
+export default function MapPreview({ mode = "mindmap" }: { mode?: MapMode }) {
+  const [style, setStyle] = usePreviewStyle();
   const [nodes, setNodes] = useState<(OutlineNode & { deleted?: boolean })[]>(seedNodes);
   const [layouts, setLayouts] = useState<Position2[]>([]);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -76,6 +95,9 @@ export default function MapPreview() {
 
   return (
     <MindMapView
+      mode={mode}
+      style={style}
+      onStyle={setStyle}
       rootIds={["life"]}
       nodes={live}
       layouts={layouts}

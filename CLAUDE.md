@@ -65,10 +65,10 @@ convex/
   activity.ts          读变更记录：recent（昨天到今天 / 最近 7 天，#/activity）/ forNode（任务详情里的历史）
   comments.ts          评论：list / add / remove（跟随节点权限；只有作者能删）
   notes.ts             长笔记（prosemirror-sync 协同编辑，文档 id = 节点 id）：checkRead / checkWrite 走 lib/access，快照写 noteText + 变更记录
-  graph.ts             图的坐标（nodeLayouts）：layouts（按读者每个空间 + 图取）/ saveLayouts / clearLayouts（每个节点 assertNode）/ links（读者看得到两端的依赖和「同时服务于」连线）
+  graph.ts             图的坐标（nodeLayouts）：layouts（按读者每个空间 + 图取）/ saveLayouts / clearLayouts（每个节点 assertNode）/ links（读者看得到两端的依赖和「同时服务于」连线）/ style、saveStyle（自己的图样式，存在 viewPrefs 的 view = "graphStyle"）
   savedViews.ts        任务表的个人设置：命名视图 get / save，列宽 widths / saveWidths，每个视图的列设置 layouts / saveLayouts，内置列改的名字 names / saveNames（存在 viewPrefs 里 view = "tasks"，每人只读写自己的）
 tests/                 Vitest + convex-test；fixtures.ts 造 lyc / cxuq 两个身份
-src/                   前端（features/ 按功能分目录；lib/useHashRoute.ts 是极简 hash 路由，如 #/members、#/tasks；lib/i18n.ts 语言切换；features/tasks/ 是表格和看板，model.ts 放筛选 / 排序 / 分组纯函数；features/graph/ 是图，mindmap.ts 放展开 / 分边 / 拖放规则和 ELK 自动布局）
+src/                   前端（features/ 按功能分目录；lib/useHashRoute.ts 是极简 hash 路由，如 #/members、#/tasks；lib/i18n.ts 语言切换；features/tasks/ 是表格和看板，model.ts 放筛选 / 排序 / 分组纯函数；features/graph/ 是图，mindmap.ts 放展开 / 分边 / 拖放规则和 ELK 自动布局，style.ts 放图的样式设置）
   locales/{zh-CN,en}/messages.po   界面翻译文件（`npm run i18n:extract` 生成）
 docs/decisions/        ADR
 ```
@@ -121,7 +121,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
   - 前端：列 id 是 `p:<属性 id>`（`src/features/tasks/properties.ts`），视图的列顺序存在 `layouts` 的 `order`。改类型时值不动：单选 ↔ 多选 ↔ 状态之间值还读得懂，其他读不懂的显示为空，改回来又出现。
 ## 树和图（阶段 2，2026-12-02 开始）
 
-计划：思维导图、树视图、依赖图（React Flow `@xyflow/react` + ELK `elkjs`）；拖动、连线、编辑写回数据库；「同时服务于」连线可见；样式可定制并保存；进度向上汇总。分三步做，合成一个 PR：① 思维导图（已做），② 依赖图（已做），③ 树视图 + 样式设置。
+计划：思维导图、树视图、依赖图（React Flow `@xyflow/react` + ELK `elkjs`）；拖动、连线、编辑写回数据库；「同时服务于」连线可见；样式可定制并保存；进度向上汇总。分三步做，合成一个 PR：① 思维导图，② 依赖图，③ 树状图 + 样式设置（都已做）。
 
 - **思维导图**（`#/map`，只看某一枝 `#/map/<节点 id>`；首页「思维导图」）：和大纲同一份数据（`nodes.outline`），折叠就是节点的 `collapsed`，和大纲同步。像 XMind：根在中间，第一层前一半放右边、后一半放左边。每个节点显示状态、进度（`rollup`，数字 + 底边细条）。
   - 键盘：Tab 加子节点、Enter 加同级（先出现输入框，确认了才新建，打字不会因为等服务器而丢）、双击 / 空格 / F2 改名、Delete 删除（整枝进回收站，可撤销）、方向键在节点间移动、⌘. 折叠。
@@ -138,6 +138,10 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
   - **拒绝任何长度的循环依赖**（`links.addDependency` 在服务端沿 depends_on 广度优先查，`CYCLE`）。查的时候包括读者看不到的连线（否则 cxuq 能借私人任务绕出一个环）；代价是 cxuq 被拒绝时能知道「有一条他看不到的链」，但看不到是哪些任务。「同时服务于」可以成环，不检查。
   - 按空间筛选；拖动节点记住位置（`graph.saveLayouts`，view = "deps"），「自动排版」清掉。
   - `graph.links` 按读者每个空间分别取，另一端看不到或在回收站的连线不返回（`personalIsolation` 有 cxuq 的用例）。
+
+- **树状图**（`#/tree`，只看某一枝 `#/tree/<节点 id>`；首页「树状图」；示例页 `/?preview=tree`）：和思维导图同一个组件（`MindMapView` 的 `mode = "tree"`），根在最上面，子节点往下排（ELK 从上到下）。编辑、拖动、折叠、快捷键都一样；方向键：上 = 父节点、下 = 第一个子节点、左右 = 兄弟。手动坐标单独存一份（view = "tree"）。
+
+- **样式设置**（三张图工具栏的「样式」）：着色（不着色 / 状态 / 类型 / 空间）、形状（圆角 / 胶囊 / 只有文字）、连线（曲线 / 折线 / 直线）。每个人一份、三张图共用，改了立刻生效（`graph.style` / `graph.saveStyle`，存在 `viewPrefs` 的 view = "graphStyle"，只有设置、没有节点内容；`personalIsolation` 有 cxuq 读不到 LYC 样式的用例）。默认不着色；按状态用已有的状态色，按类型 / 空间用图专用的标记色 `mark-1…6`（见 DESIGN.md）。按负责人着色等以后节点数据里带上负责人再加。
 
 - **数据模型**：状态 `blocked`、节点 `priority`、`actualHours` 已加（大纲 PR）。「Logged（已写入日历）」留到阶段 6 跟日历功能一起加。
 

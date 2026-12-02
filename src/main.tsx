@@ -18,6 +18,7 @@ const PREVIEWS = {
   members: lazy(() => import("@/features/design-preview/MembersPreview")),
   outline: lazy(() => import("@/features/design-preview/OutlinePreview")),
   map: lazy(() => import("@/features/design-preview/MapPreview")),
+  tree: lazy(() => import("@/features/design-preview/MapPreview").then((m) => ({ default: m.TreePreview }))),
   deps: lazy(() => import("@/features/design-preview/DepsPreview")),
   tasks: lazy(() => import("@/features/design-preview/TasksPreview")),
   activity: lazy(() => import("@/features/design-preview/ActivityPreview")),

@@ -14,13 +14,15 @@ import {
 import "@xyflow/react/dist/base.css";
 import { Check, ChevronLeft, Crosshair, LayoutGrid, Maximize } from "lucide-react";
 import { generateKeyBetween } from "fractional-indexing";
-import { createContext, use, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, use, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { ancestorsOf, buildTree, DISPLAY_TYPES, VIRTUAL_ROOT, type OutlineNode } from "@/features/outline/tree";
 import { errorCode } from "@/lib/errorCode";
 import { cn } from "@/lib/utils";
 import type { GraphLink } from "./deps";
-import { autoLayout, canDropOn, itemSize, mapItems, mergeManual, subtreeIds, type Elk, type MapItem, type Point, type Size } from "./mindmap";
+import { autoLayout, canDropOn, itemSize, mapItems, mergeManual, subtreeIds, type Elk, type MapItem, type MapMode, type Point, type Size } from "./mindmap";
+import { StyleMenu } from "./StyleMenu";
+import { edgeType, nodeBoxClass, nodeColor, spaceOrder, type GraphStyle } from "./style";
 import "./graph.css";
 
 export type Position2 = { nodeId: string; x: number; y: number };
@@ -38,6 +40,11 @@ export type MapActions = {
 };
 
 type Props = {
+  /** 思维导图（根在中间、左右展开）或树状图（根在上面、往下展开） */
+  mode?: MapMode;
+  /** 自己的样式设置（graph.style），三张图共用 */
+  style: GraphStyle;
+  onStyle: (style: GraphStyle) => void;
   rootIds: string[];
   nodes: OutlineNode[] | undefined;
   /** 手动拖过的坐标（graph.layouts） */
@@ -56,6 +63,8 @@ type MindNodeType = Node<MindData, "mind">;
 
 /** 节点组件读的状态（放 context 里，节点的 data 不用每次都变） */
 type Ctx = {
+  style: GraphStyle;
+  spaces: string[];
   editingId: string | null;
   dropId: string | null;
   commit: (id: string, title: string | null) => void;
@@ -76,7 +85,7 @@ const isDisplay = (n: OutlineNode) => DISPLAY_TYPES.has(n.type);
 /** 草稿节点的 id（还没新建） */
 const DRAFT = "__draft__";
 
-function Inner({ rootIds, nodes, layouts, links, focusId, onFocus, actions, onBack, elk }: Props) {
+function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, links, focusId, onFocus, actions, onBack, elk }: Props) {
   const { t } = useLingui();
   const flow = useReactFlow();
   // 草稿：按 Tab / Enter 后先在图上出现一个输入框，确认了才真的新建（不用等服务器，打字不会丢）
@@ -92,7 +101,8 @@ function Inner({ rootIds, nodes, layouts, links, focusId, onFocus, actions, onBa
     return buildTree([...list, fake], rootIds);
   }, [nodes, rootIds, draft]);
   const rootId = focusId && tree.byId.has(focusId) ? focusId : rootIds.length === 1 ? rootIds[0] : VIRTUAL_ROOT;
-  const items = useMemo(() => mapItems(tree, rootId), [tree, rootId]);
+  const items = useMemo(() => mapItems(tree, rootId, mode), [tree, rootId, mode]);
+  const spaces = useMemo(() => spaceOrder(nodes ?? []), [nodes]);
   // 字体（标题字体按需分片下载）加载完后重新量宽度，否则标题会被截断
   const [fontsLoaded, setFontsLoaded] = useState(0);
   useEffect(() => {
@@ -176,13 +186,14 @@ function Inner({ rootIds, nodes, layouts, links, focusId, onFocus, actions, onBa
           id: `e:${it.id}`,
           source: it.parentId!,
           target: it.id,
-          sourceHandle: it.side === "left" ? "l-s" : "r-s",
-          targetHandle: it.side === "left" ? "r-t" : "l-t",
+          sourceHandle: it.side === "down" ? "b-s" : it.side === "left" ? "l-s" : "r-s",
+          targetHandle: it.side === "down" ? "t-t" : it.side === "left" ? "r-t" : "l-t",
+          type: edgeType(style),
           selectable: false,
           focusable: false,
         }))
-        .concat(servesEdges(links, items, positions, sizes)),
-    [items, links, positions, sizes],
+        .concat(servesEdges(links, items, positions, sizes, style)),
+    [items, links, positions, sizes, style],
   );
 
   // 第一次排好、换了放大的节点时，整张图放进窗口
@@ -219,6 +230,8 @@ function Inner({ rootIds, nodes, layouts, links, focusId, onFocus, actions, onBa
   };
 
   const ctx: Ctx = {
+    style,
+    spaces,
     editingId,
     dropId,
     startEdit: (id) => {
@@ -276,6 +289,14 @@ function Inner({ rootIds, nodes, layouts, links, focusId, onFocus, actions, onBa
     say(t`已删除「${title}」`, () => void run(actions.restore(it.id)));
   };
   const neighbor = (it: MapItem, dir: "left" | "right" | "up" | "down"): string | null => {
+    if (mode === "tree") {
+      // 树状图：上 = 父节点，下 = 第一个子节点，左右 = 兄弟
+      if (dir === "up") return it.parentId;
+      if (dir === "down") return it.collapsed ? null : (items.find((c) => c.parentId === it.id)?.id ?? null);
+      const sibs = items.filter((c) => c.parentId === it.parentId);
+      const i = sibs.findIndex((c) => c.id === it.id);
+      return sibs[dir === "left" ? i - 1 : i + 1]?.id ?? null;
+    }
     const kids = (side: string | null) => items.filter((c) => c.parentId === it.id && (side === null || c.side === side));
     if (dir === "left" || dir === "right") {
       if (it.depth === 0) return kids(dir)[0]?.id ?? null;
@@ -359,7 +380,7 @@ function Inner({ rootIds, nodes, layouts, links, focusId, onFocus, actions, onBa
             <ChevronLeft size={16} />
           </button>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">
-            <Trans>思维导图</Trans>
+            {mode === "tree" ? <Trans>树状图</Trans> : <Trans>思维导图</Trans>}
           </h1>
           {focusId && (
             <nav aria-label={t`位置`} className="flex min-w-0 items-center gap-1 text-sm text-ink-3">
@@ -389,6 +410,7 @@ function Inner({ rootIds, nodes, layouts, links, focusId, onFocus, actions, onBa
               <Crosshair size={14} />
               <Trans>只看这一枝</Trans>
             </button>
+            <StyleMenu style={style} onChange={onStyle} />
             <button type="button" className={btn} onClick={resetLayout} disabled={!items.some((it) => manual.has(it.id))} title={t`去掉手动拖过的位置，回到自动排版`}>
               <LayoutGrid size={14} />
               <Trans>自动排版</Trans>
@@ -404,7 +426,7 @@ function Inner({ rootIds, nodes, layouts, links, focusId, onFocus, actions, onBa
           ref={wrapRef}
           tabIndex={0}
           onKeyDown={onKeyDown}
-          aria-label={t`思维导图`}
+          aria-label={mode === "tree" ? t`树状图` : t`思维导图`}
           className="lifeos-graph relative min-h-0 flex-1 outline-none"
         >
           {nodes === undefined || !positions ? (
@@ -531,12 +553,15 @@ function MindNode({ id, data, selected }: NodeProps<MindNodeType>) {
   const editing = ctx.editingId === id;
   const r = n?.rollup;
   // 折叠按钮放在朝外的一边
-  const outward = item.side === "left" ? "left" : "right";
+  const outward = item.side === "down" ? "down" : item.side === "left" ? "left" : "right";
+  const color = n && !root ? nodeColor(n, ctx.style, ctx.spaces) : null;
+  const shape = ctx.style.shape;
   return (
     <div
+      style={color ? ({ "--node-color": color } as CSSProperties) : undefined}
       className={cn(
-        "group relative flex h-full w-full items-center gap-1.5 rounded-md px-3 transition-colors duration-150",
-        root ? "bg-ink text-canvas" : "bg-canvas ring-1 ring-line hover:ring-ink-3",
+        "group relative flex h-full w-full items-center gap-1.5 px-3 transition-colors duration-150",
+        root ? cn("bg-ink text-canvas", shape === "pill" ? "rounded-full" : "rounded-md") : nodeBoxClass(ctx.style, !!color),
         selected && !root && "ring-2 ring-accent hover:ring-accent",
         selected && root && "ring-2 ring-accent ring-offset-2 ring-offset-canvas",
         ctx.dropId === id && "bg-fill ring-2 ring-accent",
@@ -546,6 +571,8 @@ function MindNode({ id, data, selected }: NodeProps<MindNodeType>) {
       <Handle type="source" id="l-s" position={Position.Left} isConnectable={false} />
       <Handle type="target" id="r-t" position={Position.Right} isConnectable={false} />
       <Handle type="target" id="l-t" position={Position.Left} isConnectable={false} />
+      <Handle type="source" id="b-s" position={Position.Bottom} isConnectable={false} />
+      <Handle type="target" id="t-t" position={Position.Top} isConnectable={false} />
       {n?.status && !root && (
         <span
           aria-label={done ? t`已完成` : undefined}
@@ -594,7 +621,11 @@ function MindNode({ id, data, selected }: NodeProps<MindNodeType>) {
           }}
           className={cn(
             "nodrag absolute top-1/2 z-10 grid h-4 min-w-4 -translate-y-1/2 place-items-center rounded-full bg-canvas px-1 font-mono text-[10px] tabular-nums leading-none text-ink-3 ring-1 ring-line transition-opacity duration-150 hover:text-ink hover:ring-ink-3",
-            outward === "right" ? "-right-2 translate-x-full" : "-left-2 -translate-x-full",
+            outward === "down"
+              ? "-bottom-2 left-1/2 top-auto -translate-x-1/2 translate-y-full"
+              : outward === "right"
+                ? "-right-2 translate-x-full"
+                : "-left-2 -translate-x-full",
             item.collapsed ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
           )}
         >
@@ -638,6 +669,7 @@ function servesEdges(
   items: readonly MapItem[],
   positions: ReadonlyMap<string, Point> | null | undefined,
   sizes: ReadonlyMap<string, Size>,
+  style: GraphStyle,
 ): Edge[] {
   if (!links?.length || !positions) return [];
   const shown = new Set(items.map((it) => it.id));
@@ -660,6 +692,7 @@ function servesEdges(
       sourceHandle: rightward ? "r-s" : "l-s",
       targetHandle: rightward ? "l-t" : "r-t",
       className: "lifeos-serves",
+      type: edgeType(style),
       markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
       selectable: false,
       focusable: false,

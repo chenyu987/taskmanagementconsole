@@ -3,13 +3,26 @@ import { useMemo } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { getElk } from "./elk";
+import type { MapMode } from "./mindmap";
 import { MindMapView, type MapActions } from "./MindMapView";
+import { useGraphStyle } from "./useGraphStyle";
 
 type NodeId = Id<"nodes">;
-const VIEW = "mindmap" as const;
 
-/** 思维导图（真数据）。路由：#/map，只看某一枝：#/map/<节点 id> */
-export function MindMapPage({ focusId, onFocus, onBack }: { focusId: string | null; onFocus: (id: string | null) => void; onBack: () => void }) {
+/** 思维导图 / 树状图（真数据）。路由：#/map、#/tree，只看某一枝：#/map/<节点 id>、#/tree/<节点 id>。两张图的手动坐标各存一份 */
+export function MindMapPage({
+  mode,
+  focusId,
+  onFocus,
+  onBack,
+}: {
+  mode: MapMode;
+  focusId: string | null;
+  onFocus: (id: string | null) => void;
+  onBack: () => void;
+}) {
+  const VIEW = mode;
+  const [style, setStyle] = useGraphStyle();
   const data = useQuery(api.nodes.outline);
   const layouts = useQuery(api.graph.layouts, { view: VIEW });
   const links = useQuery(api.graph.links);
@@ -65,11 +78,14 @@ export function MindMapPage({ focusId, onFocus, onBack }: { focusId: string | nu
         await clearLayouts({ view: VIEW, nodeIds: nodeIds as NodeId[] });
       },
     }),
-    [create, update, move, remove, restore, saveLayouts, clearLayouts],
+    [create, update, move, remove, restore, saveLayouts, clearLayouts, VIEW],
   );
 
   return (
     <MindMapView
+      mode={mode}
+      style={style}
+      onStyle={setStyle}
       rootIds={data?.rootIds ?? []}
       links={links}
       nodes={data?.nodes}

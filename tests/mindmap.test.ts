@@ -102,3 +102,23 @@ describe("autoLayout + mergeManual", () => {
     expect(out.get("c1")).toEqual({ x: -100 - 56 - 80, y: 0 });
   });
 });
+
+describe("树状图（mode = tree）", () => {
+  const items = mapItems(tree, "root", "tree");
+  const sizes = new Map<string, Size>(items.map((i) => [i.id, { width: 80, height: 34 }]));
+
+  test("所有节点 side = down；子节点在父节点下面，兄弟从左到右按顺序", async () => {
+    expect(items.filter((i) => i.depth > 0).every((i) => i.side === "down")).toBe(true);
+    const pos = await autoLayout(new ELK(), items, sizes);
+    expect(pos.get("a")!.y).toBeGreaterThan(pos.get("root")!.y + 34);
+    expect(pos.get("a1")!.y).toBeGreaterThan(pos.get("a")!.y + 34);
+    expect(pos.get("a")!.x).toBeLessThan(pos.get("b")!.x);
+    expect(pos.get("b")!.x).toBeLessThan(pos.get("c")!.x);
+    expect(pos.get("a1")!.x).toBeLessThan(pos.get("a2")!.x);
+  });
+
+  test("还没算出来的新节点放在父节点正下方", () => {
+    const out = mergeManual(items, new Map([["root", { x: 0, y: 0 }]]), new Map(), sizes);
+    expect(out.get("a")).toEqual({ x: 0, y: 34 + 40 });
+  });
+});

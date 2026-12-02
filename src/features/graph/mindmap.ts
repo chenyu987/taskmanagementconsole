@@ -3,12 +3,14 @@
  * - 结构来自大纲同一份数据（nodes.outline → buildTree），折叠沿用节点的 collapsed（和大纲一致）。
  * - 自动布局用 ELK（layered，从左到右，保持兄弟顺序）。像 XMind：根在中间，第一层的前一半放右边、后一半放左边，
  *   左边那一半按从右到左排（镜像）。
- * - 手动拖过的节点坐标存在 nodeLayouts（view = "mindmap"），优先于自动布局。
+ * - 树状图（mode = "tree"）用同一套：根在最上面，子节点往下排（ELK 从上到下），所有节点 side = "down"。
+ * - 手动拖过的节点坐标存在 nodeLayouts（view = "mindmap" / "tree"），优先于自动布局。
  */
 import type { ElkNode } from "elkjs/lib/elk-api";
 import { VIRTUAL_ROOT, type OutlineNode, type Tree } from "../outline/tree";
 
-export type Side = "right" | "left";
+export type Side = "right" | "left" | "down";
+export type MapMode = "mindmap" | "tree";
 export type Size = { width: number; height: number };
 export type Point = { x: number; y: number };
 
@@ -25,7 +27,7 @@ export type MapItem = {
 };
 
 /** 从 rootId 往下展开（折叠的节点不展开子孙）；rootId 可以是 VIRTUAL_ROOT（多个顶层时） */
-export function mapItems(tree: Tree, rootId: string): MapItem[] {
+export function mapItems(tree: Tree, rootId: string, mode: MapMode = "mindmap"): MapItem[] {
   const out: MapItem[] = [];
   const rootNode = rootId === VIRTUAL_ROOT ? null : (tree.byId.get(rootId) ?? null);
   const first = tree.children.get(rootId) ?? [];
@@ -37,7 +39,7 @@ export function mapItems(tree: Tree, rootId: string): MapItem[] {
     out.push({ id: n._id, node: n, parentId, side, depth, childCount: kids.length, collapsed });
     if (!collapsed) for (const k of kids) walk(k, n._id, side, depth + 1);
   };
-  first.forEach((n, i) => walk(n, rootId, i < half ? "right" : "left", 1));
+  first.forEach((n, i) => walk(n, rootId, mode === "tree" ? "down" : i < half ? "right" : "left", 1));
   return out;
 }
 
@@ -105,8 +107,9 @@ export function itemSize(it: MapItem, display: (n: OutlineNode) => boolean): Siz
 /** ELK 的最小接口（测试里用 elk.bundled，页面里用 worker） */
 export type Elk = { layout: (graph: ElkNode) => Promise<ElkNode> };
 
-/** 父子之间的水平距离 */
+/** 父子之间的水平距离（思维导图）/ 垂直距离（树状图） */
 const GAP = 56;
+const TREE_GAP = 40;
 
 const LAYOUT_OPTIONS = {
   "elk.algorithm": "layered",
@@ -120,6 +123,13 @@ const LAYOUT_OPTIONS = {
   "elk.edgeRouting": "SPLINES",
 };
 
+const TREE_OPTIONS = {
+  ...LAYOUT_OPTIONS,
+  "elk.direction": "DOWN",
+  "elk.layered.spacing.nodeNodeBetweenLayers": String(TREE_GAP),
+  "elk.spacing.nodeNode": "16",
+};
+
 /**
  * 自动布局：返回每个节点左上角的坐标（根节点的中心在 (0, 0)）。
  * 左右两边各算一次（都从左到右），左边的结果再镜像过去。
@@ -129,12 +139,12 @@ export async function autoLayout(elk: Elk, items: readonly MapItem[], sizes: Rea
   const pos = new Map<string, Point>();
   const rs = sizes.get(root.id)!;
   pos.set(root.id, { x: -rs.width / 2, y: -rs.height / 2 });
-  for (const side of ["right", "left"] as const) {
+  for (const side of ["right", "left", "down"] as const) {
     const part = items.filter((it) => it.side === side);
     if (part.length === 0) continue;
     const graph: ElkNode = {
       id: "g",
-      layoutOptions: LAYOUT_OPTIONS,
+      layoutOptions: side === "down" ? TREE_OPTIONS : LAYOUT_OPTIONS,
       children: [root, ...part].map((it) => ({ id: it.id, ...sizes.get(it.id)! })),
       edges: part.map((it) => ({ id: `e:${it.id}`, sources: [it.parentId!], targets: [it.id] })),
     };
@@ -149,7 +159,7 @@ export async function autoLayout(elk: Elk, items: readonly MapItem[], sizes: Rea
       const s = sizes.get(it.id)!;
       const x = (c.x ?? 0) - cx;
       const y = (c.y ?? 0) - cy;
-      pos.set(it.id, { x: side === "right" ? x : -x - s.width, y });
+      pos.set(it.id, { x: side === "left" ? -x - s.width : x, y });
     }
   }
   return pos;
@@ -175,8 +185,12 @@ export function mergeManual(
       const ps = it.parentId ? sizes.get(it.parentId) : undefined;
       const s = sizes.get(it.id);
       if (!p || !ps || !s) continue;
-      const x = it.side === "left" ? p.x - GAP - s.width : p.x + ps.width + GAP;
-      out.set(it.id, { x, y: p.y + (ps.height - s.height) / 2 });
+      if (it.side === "down") {
+        out.set(it.id, { x: p.x + (ps.width - s.width) / 2, y: p.y + ps.height + TREE_GAP });
+      } else {
+        const x = it.side === "left" ? p.x - GAP - s.width : p.x + ps.width + GAP;
+        out.set(it.id, { x, y: p.y + (ps.height - s.height) / 2 });
+      }
       shift.set(it.id, { x: 0, y: 0 });
       continue;
     }

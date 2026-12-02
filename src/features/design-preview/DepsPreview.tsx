@@ -3,6 +3,7 @@ import type { GraphLink, LinkKind } from "@/features/graph/deps";
 import { DepsView, type DepsActions } from "@/features/graph/DepsView";
 import { getElk } from "@/features/graph/elk";
 import type { Position2 } from "@/features/graph/MindMapView";
+import { usePreviewStyle } from "./MapPreview";
 import { seedNodes, withRollups } from "./OutlinePreview";
 
 /**
@@ -28,6 +29,7 @@ let counter = 0;
 
 export default function DepsPreview() {
   const nodes = useMemo(() => withRollups(seedNodes()), []);
+  const [style, setStyle] = usePreviewStyle();
   const [links, setLinksState] = useState<GraphLink[]>(SEED_LINKS);
   // 撤销等回调里拿到的是旧的 links，用 ref 读最新的（真实后端查数据库，没有这个问题）
   const linksRef = useRef(links);
@@ -75,6 +77,8 @@ export default function DepsPreview() {
 
   return (
     <DepsView
+      style={style}
+      onStyle={setStyle}
       nodes={nodes}
       links={links}
       layouts={layouts}

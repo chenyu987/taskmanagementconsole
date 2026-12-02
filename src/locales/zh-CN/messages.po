@@ -150,6 +150,10 @@ msgstr "不属于任何项目"
 msgid "不是"
 msgstr "不是"
 
+#: src/features/graph/StyleMenu.tsx
+msgid "不着色"
+msgstr "不着色"
+
 #: src/features/outline/OutlineView.tsx
 msgid "不能移到另一个空间里，那样会让原来看不到它的人看到。"
 msgstr "不能移到另一个空间里，那样会让原来看不到它的人看到。"
@@ -458,9 +462,17 @@ msgstr "取消分组"
 msgid "变更记录"
 msgstr "变更记录"
 
+#: src/features/graph/StyleMenu.tsx
+msgid "只影响你自己看到的样子，三张图共用。"
+msgstr "只影响你自己看到的样子，三张图共用。"
+
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能管理成员。"
 msgstr "只有所有者能管理成员。"
+
+#: src/features/graph/StyleMenu.tsx
+msgid "只有文字"
+msgstr "只有文字"
 
 #: src/features/graph/MindMapView.tsx
 msgid "只看这一枝"
@@ -477,6 +489,14 @@ msgstr "同时服务于"
 #: src/features/tasks/TasksView.tsx
 msgid "名字不能为空，也不能超过 60 个字。"
 msgstr "名字不能为空，也不能超过 60 个字。"
+
+#: src/features/graph/StyleMenu.tsx
+msgid "图的样式"
+msgstr "图的样式"
+
+#: src/features/graph/StyleMenu.tsx
+msgid "圆角"
+msgstr "圆角"
 
 #: src/features/tasks/TasksView.tsx
 msgid "在右侧插入"
@@ -733,6 +753,10 @@ msgstr "平均值"
 msgid "开始"
 msgstr "开始"
 
+#: src/features/graph/StyleMenu.tsx
+msgid "形状"
+msgstr "形状"
+
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "待开始"
@@ -802,6 +826,10 @@ msgstr "折叠"
 #: src/features/outline/OutlineView.tsx
 msgid "折叠 / 展开"
 msgstr "折叠 / 展开"
+
+#: src/features/graph/StyleMenu.tsx
+msgid "折线"
+msgstr "折线"
 
 #: src/features/tasks/TasksView.tsx
 msgid "拖动调整列宽，双击恢复默认"
@@ -1003,6 +1031,10 @@ msgstr "显示的属性"
 msgid "晚于"
 msgstr "晚于"
 
+#: src/features/graph/StyleMenu.tsx
+msgid "曲线"
+msgstr "曲线"
+
 #: src/features/outline/OutlineView.tsx
 msgid "更多"
 msgstr "更多"
@@ -1070,6 +1102,15 @@ msgstr "标题"
 msgid "标题太长了。"
 msgstr "标题太长了。"
 
+#: src/features/graph/MindMapView.tsx
+#: src/features/home/Home.tsx
+msgid "树状图"
+msgstr "树状图"
+
+#: src/features/graph/StyleMenu.tsx
+msgid "样式"
+msgstr "样式"
+
 #: src/App.tsx
 #: src/features/activity/ActivityView.tsx
 #: src/features/graph/DepsView.tsx
@@ -1130,6 +1171,7 @@ msgid "点击切换角色"
 msgstr "点击切换角色"
 
 #: src/features/activity/ActivityView.tsx
+#: src/features/graph/StyleMenu.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -1160,9 +1202,17 @@ msgstr "登录失败，请重试"
 msgid "目标"
 msgstr "目标"
 
+#: src/features/graph/StyleMenu.tsx
+msgid "直线"
+msgstr "直线"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "看板"
 msgstr "看板"
+
+#: src/features/graph/StyleMenu.tsx
+msgid "着色"
+msgstr "着色"
 
 #: src/features/tasks/TasksView.tsx
 msgid "视图"
@@ -1216,6 +1266,11 @@ msgstr "空行按 ⌫"
 msgid "空间"
 msgstr "空间"
 
+#: src/features/graph/StyleMenu.tsx
+msgctxt "colorBy"
+msgid "空间"
+msgstr "空间"
+
 #: src/features/home/Home.tsx
 #: src/features/members/MembersView.tsx
 msgid "空间与成员"
@@ -1257,6 +1312,7 @@ msgid "筛选（新建视图）"
 msgstr "筛选（新建视图）"
 
 #: src/features/activity/ActivityView.tsx
+#: src/features/graph/StyleMenu.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "类型"
 msgstr "类型"
@@ -1273,6 +1329,10 @@ msgstr "编辑选项"
 #: src/features/outline/OutlineView.tsx
 msgid "缩进 / 反缩进"
 msgstr "缩进 / 反缩进"
+
+#: src/features/graph/StyleMenu.tsx
+msgid "胶囊"
+msgstr "胶囊"
 
 #: src/features/graph/DepsView.tsx
 #: src/features/graph/MindMapView.tsx
@@ -1431,6 +1491,10 @@ msgstr "连同下面一起删除"
 #: src/features/outline/OutlineView.tsx
 msgid "连同下面的内容一起删除"
 msgstr "连同下面的内容一起删除"
+
+#: src/features/graph/StyleMenu.tsx
+msgid "连线"
+msgstr "连线"
 
 #: src/features/home/Home.tsx
 msgid "退出"

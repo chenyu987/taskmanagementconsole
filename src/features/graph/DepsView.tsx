@@ -16,7 +16,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/base.css";
 import { Check, ChevronLeft, LayoutGrid, Maximize, Plus, Search, Trash2 } from "lucide-react";
-import { createContext, use, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, use, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import type { OutlineNode } from "@/features/outline/tree";
 import { errorCode } from "@/lib/errorCode";
@@ -25,6 +25,8 @@ import { connectArgs, depLayout, depSize, openPrereqs, pickNodes, toEdges, type 
 import type { Elk, Point, Size } from "./mindmap";
 import type { Position2 } from "./MindMapView";
 import "./graph.css";
+import { StyleMenu } from "./StyleMenu";
+import { edgeType, nodeBoxClass, nodeColor, type GraphStyle } from "./style";
 
 export type DepsActions = {
   addLink: (kind: LinkKind, fromId: string, toId: string) => Promise<void>;
@@ -34,6 +36,9 @@ export type DepsActions = {
 };
 
 type Props = {
+  /** 自己的样式设置（graph.style），三张图共用 */
+  style: GraphStyle;
+  onStyle: (style: GraphStyle) => void;
   nodes: OutlineNode[] | undefined;
   links: GraphLink[] | undefined;
   layouts: Position2[] | undefined;
@@ -50,6 +55,7 @@ type DepData = { node: OutlineNode; waiting: number };
 type DepNodeType = Node<DepData, "dep">;
 
 const ShowSpace = createContext<Record<string, string> | null>(null);
+const StyleCtx = createContext<{ style: GraphStyle; spaces: string[] } | null>(null);
 
 export function DepsView(props: Props) {
   return (
@@ -65,7 +71,7 @@ function linkErrorText(code: string | undefined) {
   return outlineErrorText(code);
 }
 
-function Inner({ nodes, links, layouts, workspaces, actions, onBack, elk, extra, onExtra }: Props) {
+function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onBack, elk, extra, onExtra }: Props) {
   const { t } = useLingui();
   const flow = useReactFlow();
   const [space, setSpace] = useState<string | null>(null);
@@ -166,12 +172,13 @@ function Inner({ nodes, links, layouts, workspaces, actions, onBack, elk, extra,
         source: e.source,
         target: e.target,
         className: e.kind === "serves" ? "lifeos-serves" : undefined,
+        type: edgeType(style),
         markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
         selected: e.id === selectedEdge,
         focusable: true,
         interactionWidth: 16,
       })),
-    [edges, selectedEdge],
+    [edges, selectedEdge, style],
   );
 
   // 第一次排好时整张图放进窗口（刚打开的一小会儿里布局还会变）
@@ -231,6 +238,7 @@ function Inner({ nodes, links, layouts, workspaces, actions, onBack, elk, extra,
   const loading = nodes === undefined || links === undefined || !positions;
 
   return (
+    <StyleCtx value={{ style, spaces: workspaces.map((w) => w._id) }}>
     <ShowSpace value={multi ? wsName : null}>
       <main className="flex h-dvh flex-col">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pb-3 pt-6">
@@ -277,6 +285,7 @@ function Inner({ nodes, links, layouts, workspaces, actions, onBack, elk, extra,
                 ))}
               </div>
             )}
+            <StyleMenu style={style} onChange={onStyle} />
             <button type="button" className={btn} onClick={resetLayout} disabled={!shown.some((n) => manual.has(n._id))} title={t`去掉手动拖过的位置，回到自动排版`}>
               <LayoutGrid size={14} />
               <Trans>自动排版</Trans>
@@ -347,6 +356,7 @@ function Inner({ nodes, links, layouts, workspaces, actions, onBack, elk, extra,
         </div>
       </main>
     </ShowSpace>
+    </StyleCtx>
   );
 }
 
@@ -355,13 +365,17 @@ const NODE_TYPES = { dep: DepNode };
 function DepNode({ data, selected }: NodeProps<DepNodeType>) {
   const { t } = useLingui();
   const spaces = use(ShowSpace);
+  const look = use(StyleCtx)!;
   const { node: n, waiting } = data;
   const done = n.status === "done";
   const cancelled = n.status === "cancelled";
+  const color = nodeColor(n, look.style, look.spaces);
   return (
     <div
+      style={color ? ({ "--node-color": color } as CSSProperties) : undefined}
       className={cn(
-        "group relative flex h-full w-full flex-col justify-center rounded-md bg-canvas px-3 ring-1 ring-line transition-colors duration-150 hover:ring-ink-3",
+        "group relative flex h-full w-full flex-col justify-center px-3 transition-colors duration-150",
+        nodeBoxClass(look.style, !!color),
         selected && "ring-2 ring-accent hover:ring-accent",
       )}
     >

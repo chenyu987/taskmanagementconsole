@@ -46,11 +46,17 @@ export default function App() {
           <Suspense fallback={null}>
             <DepsPage onBack={() => navigate("/")} />
           </Suspense>
-        ) : route === "/map" || route.startsWith("/map/") ? (
+        ) : route === "/map" || route.startsWith("/map/") || route === "/tree" || route.startsWith("/tree/") ? (
           <Suspense fallback={null}>
             <MindMapPage
-              focusId={route.slice("/map/".length) || null}
-              onFocus={(id) => navigate(id ? `/map/${id}` : "/map")}
+              // 两张图各自一个实例（布局、选中状态不串）
+              key={route.startsWith("/tree") ? "tree" : "map"}
+              mode={route.startsWith("/tree") ? "tree" : "mindmap"}
+              focusId={route.split("/")[2] || null}
+              onFocus={(id) => {
+                const base = route.startsWith("/tree") ? "/tree" : "/map";
+                navigate(id ? `${base}/${id}` : base);
+              }}
               onBack={() => navigate("/")}
             />
           </Suspense>

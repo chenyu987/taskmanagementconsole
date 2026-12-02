@@ -73,6 +73,9 @@ export default function TodayPreview() {
           <a href="?preview=map" className={NAV_LINK}>
             <Trans>思维导图</Trans>
           </a>
+          <a href="?preview=tree" className={NAV_LINK}>
+            <Trans>树状图</Trans>
+          </a>
           <a href="?preview=deps" className={NAV_LINK}>
             <Trans>依赖图</Trans>
           </a>

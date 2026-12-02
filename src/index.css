@@ -34,6 +34,17 @@
   --shadow-pop: 0 8px 24px -8px oklch(0 0 0 / 0.18), 0 0 0 1px oklch(0 0 0 / 0.06);
 }
 
+/* 标记色：只给图的「按类型 / 按空间着色」用（用户自己打开，默认不着色），低饱和，见 DESIGN.md。
+   class 里不直接用（由 src/features/graph/style.ts 拼成 var()），所以要 static，否则 Tailwind 不输出这些变量 */
+@theme static {
+  --color-mark-1: oklch(0.62 0.1 300);
+  --color-mark-2: oklch(0.64 0.1 200);
+  --color-mark-3: oklch(0.64 0.1 150);
+  --color-mark-4: oklch(0.66 0.11 70);
+  --color-mark-5: oklch(0.6 0.1 250);
+  --color-mark-6: oklch(0.62 0.1 20);
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --color-canvas: oklch(0.17 0 0);
@@ -43,6 +54,12 @@
     --color-line: oklch(0.27 0 0);
     --color-fill: oklch(0.22 0 0);
     --color-raised: oklch(0.21 0 0);
+    --color-mark-1: oklch(0.7 0.1 300);
+    --color-mark-2: oklch(0.72 0.09 200);
+    --color-mark-3: oklch(0.72 0.09 150);
+    --color-mark-4: oklch(0.75 0.1 70);
+    --color-mark-5: oklch(0.7 0.1 250);
+    --color-mark-6: oklch(0.7 0.1 20);
     --shadow-pop: 0 8px 24px -8px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.08);
   }
 }
