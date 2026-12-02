@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowDown, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDot, Copy, Eye, EyeOff, FileText, Hash, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, Rows3, Sigma, SlidersHorizontal, Text, Trash2, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDot, Copy, Eye, EyeOff, FileText, Hash, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Sigma, SlidersHorizontal, Text, Trash2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -164,6 +164,71 @@ function loadActive(): string {
   return "all";
 }
 
+/** 视图标签：选中的下面一道深色线（像 Notion），其他是浅色文字 */
+function tabClass(active: boolean) {
+  return cn(
+    "border-b-2 px-2.5 pb-2 pt-1 text-sm transition-colors duration-150",
+    active ? "border-ink text-ink" : "border-transparent text-ink-3 hover:text-ink",
+  );
+}
+
+/** 工具栏右边的小图标按钮 */
+const ICON_BTN =
+  "inline-flex size-7 items-center justify-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink";
+
+/** 空间筛选：收成一个下拉，省地方 */
+function SpacePicker({
+  workspaces,
+  value,
+  onChange,
+}: {
+  workspaces: Workspace[];
+  value: string | null;
+  onChange: (id: string | null) => void;
+}) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const current = workspaces.find((w) => w._id === value);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t`空间`}
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "inline-flex h-7 items-center gap-1 rounded-sm px-2 text-sm transition-colors duration-150 hover:bg-fill",
+          value ? "text-ink" : "text-ink-3 hover:text-ink",
+        )}
+      >
+        {current ? current.name : <Trans>全部空间</Trans>}
+        <ChevronDown size={12} className="text-ink-3" />
+      </button>
+      {open && (
+        <Popover onClose={() => setOpen(false)} align="right">
+          {[null, ...workspaces.map((w) => w._id)].map((id) => (
+            <button
+              key={id ?? "all"}
+              type="button"
+              role="menuitemradio"
+              aria-checked={value === id}
+              className={MENU_ITEM}
+              onClick={() => {
+                setOpen(false);
+                onChange(id);
+              }}
+            >
+              {id ? workspaces.find((w) => w._id === id)?.name : <Trans>全部空间</Trans>}
+              {value === id && <Check size={12} />}
+            </button>
+          ))}
+        </Popover>
+      )}
+    </div>
+  );
+}
+
 /** 预设视图的筛选换成命名视图的条件（从预设视图点「筛选」时新建的视图用；「依赖」视图里「有依赖」这一条没法表达，只保留未完成） */
 function presetRules(id: PresetId): FilterRule[] {
   const open: FilterRule[] = [
@@ -185,6 +250,7 @@ function presetRules(id: PresetId): FilterRule[] {
 
 /** 工具栏上的「N 列已隐藏」：点开可以把隐藏的列一列列显示回来 */
 function HiddenColumns({ hidden, onShow }: { hidden: ColumnId[]; onShow: (cols: ColumnId[]) => void }) {
+  const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const count = hidden.length;
   return (
@@ -194,13 +260,15 @@ function HiddenColumns({ hidden, onShow }: { hidden: ColumnId[]; onShow: (cols: 
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+        aria-label={t`${count} 列已隐藏`}
+        title={t`${count} 列已隐藏`}
+        className={cn(ICON_BTN, "w-auto gap-1 px-1.5")}
       >
         <EyeOff size={14} />
-        <Trans>{count} 列已隐藏</Trans>
+        <span className="font-mono text-xs">{count}</span>
       </button>
       {open && (
-        <Popover onClose={() => setOpen(false)}>
+        <Popover onClose={() => setOpen(false)} align="right">
           {hidden.map((col) => (
             <button key={col} type="button" role="menuitem" className={MENU_ITEM} onClick={() => onShow([col])}>
               {COLUMN_META[col].label()}
@@ -460,105 +528,82 @@ export function TasksView({
 
   return (
     <main className="min-h-dvh px-6 py-10 md:px-10">
-      <header className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label={t`返回`}
-          className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">
-          <Trans context="page">任务</Trans>
-        </h1>
-        <nav className="flex flex-wrap gap-1" aria-label={t`视图`}>
-          {PRESETS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              aria-pressed={!saved && p.id === presetId}
-              onClick={() => setActive(p.id)}
-              className={cn(
-                "rounded-sm px-2.5 py-1 text-sm transition-colors duration-150",
-                !saved && p.id === presetId ? "bg-fill text-ink" : "text-ink-3 hover:text-ink",
-              )}
-            >
-              {presetLabel(p.id)}
-            </button>
-          ))}
-          {views.map((v) => (
-            <ViewTab
-              key={v.id}
-              view={v}
-              active={saved?.id === v.id}
-              onSelect={() => setActive(`saved:${v.id}`)}
-              actions={
-                onSaveViews && {
-                  rename: (name) => saveView({ ...v, name }),
-                  edit: () => {
-                    setActive(`saved:${v.id}`);
-                    setEditing(true);
-                  },
-                  duplicate: () => duplicateView(v),
-                  remove: () => deleteView(v.id),
-                }
-              }
-            />
-          ))}
-          {onSaveViews && (
-            <button
-              type="button"
-              onClick={addView}
-              aria-label={t`新建视图`}
-              title={t`新建视图`}
-              className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
-            >
-              <Plus size={14} />
-            </button>
-          )}
-          {kind === "table" && onSaveLayouts && (layout.hidden?.length ?? 0) > 0 && (
-            <HiddenColumns hidden={layout.hidden!} onShow={(cols) => setLayout({ hidden: (layout.hidden ?? []).filter((c) => !cols.includes(c)) })} />
-          )}
-          {!saved && onSaveLayouts && (layout.sort || layout.group) && (
-            <button
-              type="button"
-              onClick={() => setLayout({ sort: undefined, group: undefined })}
-              className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
-            >
-              <X size={14} />
-              <Trans>恢复默认排序和分组</Trans>
-            </button>
-          )}
-          {saved && onSaveViews && (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
-            >
-              <SlidersHorizontal size={14} />
-              <Trans>编辑视图</Trans>
-            </button>
-          )}
-        </nav>
-        {workspaces.length > 1 && (
-          <div className="ml-auto flex gap-1 text-sm" role="group" aria-label={t`空间`}>
-            {[null, ...workspaces.map((w) => w._id)].map((id) => (
+      <header className="mb-6">
+        <div className="mb-5 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label={t`返回`}
+            className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">
+            <Trans context="page">任务</Trans>
+          </h1>
+        </div>
+        {/* 像 Notion：一条横线上左边是视图标签（选中的下面有一道线），右边是这个视图的操作和空间筛选 */}
+        <div className="flex flex-wrap items-end gap-x-4 border-b border-line">
+          <nav className="-mb-px flex flex-wrap items-end" aria-label={t`视图`}>
+            {PRESETS.map((p) => (
               <button
-                key={id ?? "all"}
+                key={p.id}
                 type="button"
-                aria-pressed={space === id}
-                onClick={() => setSpace(id)}
-                className={cn(
-                  "rounded-sm px-2 py-1 transition-colors duration-150",
-                  space === id ? "text-ink" : "text-ink-3 hover:text-ink",
-                )}
+                aria-pressed={!saved && p.id === presetId}
+                onClick={() => setActive(p.id)}
+                className={tabClass(!saved && p.id === presetId)}
               >
-                {id ? wsName[id] : <Trans>全部空间</Trans>}
+                {presetLabel(p.id)}
               </button>
             ))}
+            {views.map((v) => (
+              <ViewTab
+                key={v.id}
+                view={v}
+                active={saved?.id === v.id}
+                onSelect={() => setActive(`saved:${v.id}`)}
+                actions={
+                  onSaveViews && {
+                    rename: (name) => saveView({ ...v, name }),
+                    edit: () => {
+                      setActive(`saved:${v.id}`);
+                      setEditing(true);
+                    },
+                    duplicate: () => duplicateView(v),
+                    remove: () => deleteView(v.id),
+                  }
+                }
+              />
+            ))}
+            {onSaveViews && (
+              <button type="button" onClick={addView} aria-label={t`新建视图`} title={t`新建视图`} className={cn(ICON_BTN, "mb-1.5 ml-1")}>
+                <Plus size={14} />
+              </button>
+            )}
+          </nav>
+          <div className="ml-auto flex items-center gap-1 pb-1.5">
+            {!saved && onSaveLayouts && (layout.sort || layout.group) && (
+              <button
+                type="button"
+                onClick={() => setLayout({ sort: undefined, group: undefined })}
+                aria-label={t`恢复默认排序和分组`}
+                title={t`恢复默认排序和分组`}
+                className={ICON_BTN}
+              >
+                <RotateCcw size={14} />
+              </button>
+            )}
+            {kind === "table" && onSaveLayouts && (layout.hidden?.length ?? 0) > 0 && (
+              <HiddenColumns hidden={layout.hidden!} onShow={(cols) => setLayout({ hidden: (layout.hidden ?? []).filter((c) => !cols.includes(c)) })} />
+            )}
+            {saved && onSaveViews && (
+              <button type="button" onClick={() => setEditing(true)} aria-label={t`编辑视图`} title={t`编辑视图`} className={ICON_BTN}>
+                <SlidersHorizontal size={14} />
+              </button>
+            )}
+            {workspaces.length > 1 && <SpacePicker workspaces={workspaces} value={space} onChange={setSpace} />}
           </div>
-        )}
+        </div>
       </header>
 
       <div ref={contentRef}>
@@ -1592,10 +1637,7 @@ function ViewTab({
           onSelect();
           open();
         }}
-        className={cn(
-          "inline-flex max-w-40 items-center gap-1 rounded-sm px-2.5 py-1 text-sm transition-colors duration-150",
-          active ? "bg-fill text-ink" : "text-ink-3 hover:text-ink",
-        )}
+        className={cn(tabClass(active), "inline-flex max-w-44 items-center gap-1")}
       >
         <span className="truncate">{view.name || t`未命名视图`}</span>
         {active && actions && <ChevronDown size={12} className="shrink-0 text-ink-3" />}
