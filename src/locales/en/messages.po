@@ -499,6 +499,10 @@ msgid "展开"
 msgstr "Expand"
 
 #: src/features/tasks/TasksView.tsx
+msgid "属性"
+msgstr "Properties"
+
+#: src/features/tasks/TasksView.tsx
 msgid "属性名字"
 msgstr "Property name"
 
@@ -815,6 +819,10 @@ msgid "新建任务"
 msgstr "New task"
 
 #: src/features/tasks/TasksView.tsx
+msgid "新建属性"
+msgstr "New property"
+
+#: src/features/tasks/TasksView.tsx
 msgid "新建视图"
 msgstr "New view"
 
@@ -879,6 +887,10 @@ msgstr "Yesterday to today"
 #: src/features/tasks/ViewEditor.tsx
 msgid "是"
 msgstr "is"
+
+#: src/features/tasks/TasksView.tsx
+msgid "显示的属性"
+msgstr "Shown in this view"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "晚于"
@@ -1329,6 +1341,10 @@ msgstr "Sort descending"
 #: src/features/tasks/TasksView.tsx
 msgid "隐藏"
 msgstr "Hide"
+
+#: src/features/tasks/TasksView.tsx
+msgid "隐藏的属性"
+msgstr "Hidden"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx

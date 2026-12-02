@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Eye, EyeOff, FileText, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { outlineErrorText } from "@/features/outline/OutlineView";
@@ -670,6 +670,9 @@ export function TasksView({
       setLayout({ calc }, t`已修改「${columnLabel(col)}」的计算`);
     },
     freeze: (col) => setLayout({ frozen: col ?? undefined }, col ? t`已冻结到「${columnLabel(col)}」` : t`已取消冻结`),
+    columns: orderColumns(allColumns, layout.order).filter((c) => c !== "title"),
+    hidden: hiddenHere,
+    show: showColumns,
     hide: (col) =>
       setLayout({ hidden: [...(layout.hidden ?? []), col], frozen: layout.frozen === col ? undefined : layout.frozen }, t`已隐藏「${columnLabel(col)}」`),
     move: (from, to, side) => {
@@ -998,13 +1001,16 @@ type Grid = {
   sticky: (id: ColumnId) => { className: string; style: CSSProperties } | undefined;
 };
 
+const END_WIDTH = 64;
+
 /** 按当前视图的隐藏列和冻结列算出表格网格 */
 function makeGrid(cols: Columns, layout: ViewLayout, maxFrozen: number, ordered: ColumnId[]): Grid {
   const hidden = new Set(layout.hidden ?? []);
   // 标题列总在最左边（像 Notion 的 Name）
   const visible = ["title" as ColumnId, ...ordered.filter((id) => id !== "title" && !hidden.has(id))];
   const width = cols.width;
-  const template = visible.map((id) => `${width(id)}px`).join(" ");
+  // 最后多一格放「+ 新建属性」和「⋯」（像 Notion 表头的最右边）
+  const template = [...visible.map((id) => `${width(id)}px`), `${END_WIDTH}px`].join(" ");
   let frozenAt = layout.frozen ? visible.indexOf(layout.frozen) : -1;
   // 冻结的部分太宽（窗口窄）就先不冻结，否则右边的列滚不出来（Notion 也是这样）
   const frozenWidth = visible.slice(0, frozenAt + 1).reduce((sum, id) => sum + width(id), 0);
@@ -1287,6 +1293,10 @@ type ViewActions = {
   frozen?: ColumnId;
   freeze: (col: ColumnId | null) => void;
   hide: (col: ColumnId) => void;
+  /** 全部列（按当前顺序，不含标题）、这个视图里隐藏的列、把隐藏的列显示回来（表头最右边的「⋯」） */
+  columns: ColumnId[];
+  hidden: ColumnId[];
+  show: (cols: ColumnId[]) => void;
   /** 列名（内置列可以改成自己的名字，自定义属性就是属性名） */
   label: (col: ColumnId) => string;
   rename: (col: ColumnId, name: string) => void;
@@ -1808,7 +1818,131 @@ function HeaderRow({ ctx }: { ctx: Ctx }) {
       {ctx.grid.visible.map((id) => (
         <Head key={id} ctx={ctx} col={id} />
       ))}
+      {ctx.view && <HeadEnd ctx={ctx} view={ctx.view} />}
     </div>
+  );
+}
+
+/** 表头最右边（像 Notion）：「+」新建属性（加在最后一列），「⋯」看全部属性、隐藏 / 显示 */
+function HeadEnd({ ctx, view }: { ctx: Ctx; view: ViewActions }) {
+  const { t } = useLingui();
+  const [menu, setMenu] = useState<"add" | "props" | null>(null);
+  const btn = (on: boolean) =>
+    cn("grid size-6 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink-2", on && "bg-fill text-ink-2");
+  const last = view.columns.filter((c) => !view.hidden.includes(c)).at(-1) ?? "title";
+  return (
+    <span role="columnheader" className={cn("relative flex items-center gap-0.5 px-1", menu && "z-30")}>
+      {view.insertSpaces.length > 0 && (
+        <span className="relative">
+          <button type="button" aria-haspopup="menu" aria-expanded={menu === "add"} aria-label={t`新建属性`} title={t`新建属性`} onClick={() => setMenu((m) => (m === "add" ? null : "add"))} className={btn(menu === "add")}>
+            <Plus size={14} />
+          </button>
+          {menu === "add" && <AddPropertyMenu view={view} anchor={last} onClose={() => setMenu(null)} />}
+        </span>
+      )}
+      <span className="relative">
+        <button type="button" aria-haspopup="menu" aria-expanded={menu === "props"} aria-label={t`属性`} title={t`属性`} onClick={() => setMenu((m) => (m === "props" ? null : "props"))} className={btn(menu === "props")}>
+          <Ellipsis size={14} />
+        </button>
+        {menu === "props" && <PropertiesMenu ctx={ctx} view={view} onClose={() => setMenu(null)} />}
+      </span>
+    </span>
+  );
+}
+
+/** 「+」：选空间（多个空间、上方没筛选时）→ 选类型 → 建在最后一列后面 */
+function AddPropertyMenu({ view, anchor, onClose }: { view: ViewActions; anchor: ColumnId; onClose: () => void }) {
+  const spaces = view.insertSpaces;
+  const [ws, setWs] = useState<string | undefined>(spaces.length === 1 ? spaces[0]._id : undefined);
+  const icon = "size-3.5 shrink-0 text-ink-3";
+  if (!ws) {
+    return (
+      <Popover onClose={onClose} align="right" tall>
+        <p className="px-2 pb-1 pt-0.5 text-xs text-ink-3">
+          <Trans>属性建在哪个空间（只有这个空间的成员看得到）</Trans>
+        </p>
+        {spaces.map((w) => (
+          <button key={w._id} type="button" role="menuitem" className={MENU_ITEM} onClick={() => setWs(w._id)}>
+            <span className="truncate">{w.name}</span>
+            <ChevronRight size={12} className="shrink-0 text-ink-3" />
+          </button>
+        ))}
+      </Popover>
+    );
+  }
+  return (
+    <Popover onClose={onClose} align="right" tall>
+      {spaces.length > 1 ? (
+        <>
+          <button type="button" className={cn(MENU_ITEM, "justify-start")} onClick={() => setWs(undefined)}>
+            <ChevronLeft className={icon} />
+            <Trans>选择类型</Trans>
+          </button>
+          <div className="my-1 h-px bg-line" />
+        </>
+      ) : (
+        <p className="px-2 pb-1 pt-0.5 text-xs text-ink-3">
+          <Trans>选择类型</Trans>
+        </p>
+      )}
+      {PROPERTY_TYPES.map((type) => {
+        const Icon = TYPE_ICON[type];
+        return (
+          <button
+            key={type}
+            type="button"
+            role="menuitem"
+            className={cn(MENU_ITEM, "justify-start")}
+            onClick={() => {
+              onClose();
+              view.insert(anchor, "right", ws, type);
+            }}
+          >
+            <Icon className={icon} />
+            {typeLabel(type)}
+          </button>
+        );
+      })}
+    </Popover>
+  );
+}
+
+/** 「⋯」：这个视图的全部属性，点眼睛隐藏 / 显示（像 Notion 视图设置里的「属性」） */
+function PropertiesMenu({ ctx, view, onClose }: { ctx: Ctx; view: ViewActions; onClose: () => void }) {
+  const hidden = new Set(view.hidden);
+  const shown = view.columns.filter((c) => !hidden.has(c));
+  const off = view.columns.filter((c) => hidden.has(c));
+  const row = (col: ColumnId, isShown: boolean) => {
+    const { icon: Icon } = columnIcon(ctx, col);
+    return (
+      <button key={col} type="button" role="menuitemcheckbox" aria-checked={isShown} className={MENU_ITEM} onClick={() => (isShown ? view.hide(col) : view.show([col]))}>
+        <span className="flex min-w-0 items-center gap-2">
+          <Icon size={12} className="shrink-0 text-ink-3" />
+          <span className={cn("truncate", !isShown && "text-ink-3")}>{view.label(col)}</span>
+        </span>
+        {isShown ? <Eye size={12} className="shrink-0 text-ink-2" /> : <EyeOff size={12} className="shrink-0 text-ink-3" />}
+      </button>
+    );
+  };
+  return (
+    <Popover onClose={onClose} align="right" tall>
+      <p className="px-2 pb-1 pt-0.5 text-xs text-ink-3">
+        <Trans>显示的属性</Trans>
+      </p>
+      {shown.map((c) => row(c, true))}
+      {off.length > 0 && (
+        <>
+          <div className="my-1 h-px bg-line" />
+          <div className="flex items-center justify-between px-2 pb-1 pt-0.5 text-xs text-ink-3">
+            <Trans>隐藏的属性</Trans>
+            <button type="button" className="rounded-sm px-1 text-ink-2 hover:bg-fill hover:text-ink" onClick={() => view.show(off)}>
+              <Trans>全部显示</Trans>
+            </button>
+          </div>
+          {off.map((c) => row(c, false))}
+        </>
+      )}
+    </Popover>
   );
 }
 
