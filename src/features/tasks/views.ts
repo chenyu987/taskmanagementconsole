@@ -1,4 +1,5 @@
 import { compareTasks, sortTasks, type GroupBy, type SortKey, type Task, type ViewKind } from "./model";
+import { inSpaces } from "../../lib/currentSpace";
 import { GROUPABLE, isPropKey, propIdOf, propText, readProp, type PropDefs, type PropertyDef, type PropKey } from "./properties";
 
 /**
@@ -190,8 +191,8 @@ export function matchFilter(t: Task, g: FilterGroup, today: string, defs?: PropD
 }
 
 /** 筛选 + 排序（分组由表格 / 看板按 view.group 做）；space 是上方按空间筛选 */
-export function applySavedView(tasks: readonly Task[], view: SavedView, space: string | null, today: string, defs?: PropDefs): Task[] {
-  const rows = tasks.filter((t) => (space ? t.workspaceId === space : true) && matchFilter(t, view.filter, today, defs));
+export function applySavedView(tasks: readonly Task[], view: SavedView, spaces: readonly string[] | null, today: string, defs?: PropDefs): Task[] {
+  const rows = tasks.filter((t) => inSpaces(spaces, t.workspaceId) && matchFilter(t, view.filter, today, defs));
   if (view.sort.length === 0) return sortTasks(rows, ["status", "manual"]);
   return sortByRules(rows, view.sort, defs);
 }

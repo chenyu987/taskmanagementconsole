@@ -58,7 +58,7 @@ import {
   type StatusGroup,
 } from "./properties";
 import { loadUndoHistory, saveUndoHistory, UNDO_MAX } from "@/lib/undoHistory";
-import { useCurrentSpace } from "@/lib/currentSpace";
+import { inSpaces, useCurrentSpaces } from "@/lib/currentSpace";
 import { MENU_ITEM, Popover } from "./Popover";
 import { SpacePicker } from "./SpacePicker";
 import { applySavedView, isGroup, newView, normalizeViews, opsFor, sortByRules, type FilterField, type FilterRule, type SavedView, type SortRule } from "./views";
@@ -161,6 +161,8 @@ function presetLabel(id: PresetId) {
   switch (id) {
     case "all":
       return tGlobal`全部任务`;
+    case "today":
+      return tGlobal`今天要做`;
     case "board":
       return tGlobal`按人看板`;
     case "ai":
@@ -251,6 +253,9 @@ function presetRules(id: PresetId): FilterRule[] {
   switch (id) {
     case "all":
       return [];
+    case "today":
+      // 「今天要做」的规则（逾期 / 今天到期 / 已开始 / 进行中 / 今天完成）写不成筛选条件，存成命名视图时从未完成的开始
+      return open;
     case "ai":
       return [{ field: "assignee", op: "is", value: AI_ASSIGNEE }, ...open];
     case "done":
@@ -349,6 +354,7 @@ export function TasksView({
   workspaces,
   actions,
   onBack,
+  nav,
   today = todayString(),
   renderDetail,
   savedViews,
@@ -370,7 +376,10 @@ export function TasksView({
   people: Person[];
   workspaces: Workspace[];
   actions: TasksActions;
-  onBack: () => void;
+  /** 不传：没有返回按钮（任务表是首页时） */
+  onBack?: () => void;
+  /** 首页的导航（今天、大纲、图……），放在最上面右边 */
+  nav?: ReactNode;
   today?: string;
   /** 任务详情抽屉（评论 + 变更历史），由真数据页或示例页提供 */
   renderDetail?: (task: Task, close: () => void) => ReactNode;
@@ -404,7 +413,9 @@ export function TasksView({
   const [openId, setOpenId] = useState<string | null>(null);
   const openTask = openId ? tasks?.find((x) => x._id === openId) : undefined;
   // 当前空间：和图、大纲共用（src/lib/currentSpace.ts）
-  const [space, setSpace] = useCurrentSpace(workspaces);
+  const [spaces, setSpaces] = useCurrentSpaces(workspaces);
+  // 只勾了一个空间：新建任务、新建属性都在这个空间里
+  const space = spaces.length === 1 ? spaces[0] : null;
   const [error, setError] = useState<string | null>(null);
   const saved = active.startsWith("saved:") ? savedViews?.find((v) => `saved:${v.id}` === active) : undefined;
   // 记住的命名视图被删了（或还没加载），就回到预设视图
@@ -432,8 +443,8 @@ export function TasksView({
   const defs: PropDefs = useMemo(() => new Map((properties ?? []).map((p) => [p._id, p])), [properties]);
   const cols = useColumnWidths(columnWidths, onSaveColumnWidths, defs);
   const allColumns = useMemo(
-    () => [...COLUMN_IDS, ...(properties ?? []).filter((p) => !space || p.workspaceId === space).map((p) => propKey(p._id))] as ColumnId[],
-    [properties, space],
+    () => [...COLUMN_IDS, ...(properties ?? []).filter((p) => inSpaces(spaces, p.workspaceId)).map((p) => propKey(p._id))] as ColumnId[],
+    [properties, spaces],
   );
   const names = columnNames ?? {};
   const columnLabel = (col: ColumnId) => (isPropKey(col) ? (defs.get(propIdOf(col))?.name ?? "") : (names[col] ?? COLUMN_META[col].label()));
@@ -661,7 +672,7 @@ export function TasksView({
       const name = defs.get(id)?.name ?? "";
       updateProp(id, patch, patch.type ? t`已更改「${name}」的类型` : t`已修改「${name}」的选项`);
     }),
-    insertSpaces: actions.createProperty ? workspaces.filter((w) => !space || w._id === space) : [],
+    insertSpaces: actions.createProperty ? workspaces.filter((w) => inSpaces(spaces, w._id)) : [],
     insert: (anchor, side, workspaceId, type) => {
       const { createProperty } = actions;
       if (!createProperty) return;
@@ -745,6 +756,8 @@ export function TasksView({
 
   const wsName = useMemo(() => Object.fromEntries(workspaces.map((w) => [w._id, w.name])), [workspaces]);
   const personById = useMemo(() => new Map(people.map((p) => [p.userId, p])), [people]);
+  const me = people.find((p) => p.isMe)?.userId;
+  const presetEnv = useMemo(() => ({ today, me }), [today, me]);
   const ctx: Ctx = {
     people,
     personById,
@@ -774,25 +787,28 @@ export function TasksView({
       !tasks
         ? []
         : saved
-          ? applySavedView(tasks, saved, space, today, defs)
+          ? applySavedView(tasks, saved, spaces, today, defs)
           : layout.sort
-            ? sortByRules(applyPreset(tasks, preset, space), layout.sort, defs)
-            : applyPreset(tasks, preset, space),
-    [tasks, saved, preset, space, today, layout.sort, defs],
+            ? sortByRules(applyPreset(tasks, preset, spaces, presetEnv), layout.sort, defs)
+            : applyPreset(tasks, preset, spaces, presetEnv),
+    [tasks, saved, preset, spaces, today, layout.sort, defs, presetEnv],
   );
 
   return (
     <main className="flex min-h-dvh flex-col px-6 py-10 md:px-10">
       <header className="mb-6">
+        {nav && <div className="mb-6">{nav}</div>}
         <div className="mb-5 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={t`返回`}
-            className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
-          >
-            <ChevronLeft size={16} />
-          </button>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label={t`返回`}
+              className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+            >
+              <ChevronLeft size={16} />
+            </button>
+          )}
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">
             <Trans context="page">任务</Trans>
           </h1>
@@ -860,7 +876,7 @@ export function TasksView({
               </button>
             )}
             {(workspaces.length > 1 || onCreateSpace) && (
-              <SpacePicker workspaces={workspaces} value={space} onChange={setSpace} onCreate={onCreateSpace} />
+              <SpacePicker workspaces={workspaces} value={spaces} onChange={setSpaces} onCreate={onCreateSpace} />
             )}
           </div>
         </div>

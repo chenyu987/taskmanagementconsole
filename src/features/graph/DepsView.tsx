@@ -26,6 +26,8 @@ import type { Elk, Point, Size } from "./mindmap";
 import type { Position2 } from "./MindMapView";
 import "./graph.css";
 import { StyleMenu } from "./StyleMenu";
+import { SpacePicker } from "@/features/tasks/SpacePicker";
+import { useCurrentSpaces } from "@/lib/currentSpace";
 import { edgeType, nodeBoxClass, nodeColor, type GraphStyle } from "./style";
 
 export type DepsActions = {
@@ -74,7 +76,8 @@ function linkErrorText(code: string | undefined) {
 function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onBack, elk, extra, onExtra }: Props) {
   const { t } = useLingui();
   const flow = useReactFlow();
-  const [space, setSpace] = useState<string | null>(null);
+  const [spaces, setSpaces] = useCurrentSpaces(workspaces);
+  const space = spaces.length === 1 ? spaces[0] : null;
   const [showServes, setShowServes] = useState(true);
   const [mode, setMode] = useState<LinkKind>("depends_on");
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
@@ -91,7 +94,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
   const wsName = useMemo(() => Object.fromEntries(workspaces.map((w) => [w._id, w.name])), [workspaces]);
   const multi = workspaces.length > 1 && !space;
   const allEdges = useMemo(() => toEdges(links ?? [], showServes), [links, showServes]);
-  const shown = useMemo(() => pickNodes(byId, allEdges, extra, space), [byId, allEdges, extra, space]);
+  const shown = useMemo(() => pickNodes(byId, allEdges, extra, spaces), [byId, allEdges, extra, spaces]);
   const shownIds = useMemo(() => new Set(shown.map((n) => n._id)), [shown]);
   const edges = useMemo(() => allEdges.filter((e) => shownIds.has(e.source) && shownIds.has(e.target)), [allEdges, shownIds]);
   const waiting = useMemo(() => new Map(shown.map((n) => [n._id, openPrereqs(n._id, links ?? [], byId)])), [shown, links, byId]);
@@ -277,13 +280,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
               <Trans>显示「同时服务于」</Trans>
             </label>
             {workspaces.length > 1 && (
-              <div className="flex gap-1 text-sm" role="group" aria-label={t`空间`}>
-                {[null, ...workspaces.map((w) => w._id)].map((id) => (
-                  <button key={id ?? "all"} type="button" aria-pressed={space === id} className={tab(space === id)} onClick={() => setSpace(id)}>
-                    {id ? wsName[id] : <Trans>全部空间</Trans>}
-                  </button>
-                ))}
-              </div>
+              <SpacePicker workspaces={workspaces} value={spaces} onChange={setSpaces} />
             )}
             <StyleMenu style={style} onChange={onStyle} />
             <button type="button" className={btn} onClick={resetLayout} disabled={!shown.some((n) => manual.has(n._id))} title={t`去掉手动拖过的位置，回到自动排版`}>

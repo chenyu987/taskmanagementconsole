@@ -1,4 +1,5 @@
 import type { Status } from "@/features/outline/tree";
+import { inSpaces } from "../../lib/currentSpace";
 import { compareProp, isPropKey, propGroupKey, propGroupOrder, propIdOf, type PropDefs, type PropKey } from "./properties";
 
 /**
@@ -69,12 +70,15 @@ export type GroupBy = "assignee" | "status" | "workspace" | "priority" | "projec
 export type SortKey = "status" | "priority" | "dueDate" | "startDate" | "title" | "recent" | "manual" | "estimate" | "actual" | PropKey;
 
 export type ViewKind = "table" | "board";
-export type PresetId = "all" | "board" | "ai" | "done" | "deps";
+
+/** 预设视图筛选时要知道的：今天（浏览器本地日期 YYYY-MM-DD）和我是谁 */
+export type PresetEnv = { today: string; me?: string };
+export type PresetId = "all" | "today" | "board" | "ai" | "done" | "deps";
 
 export type Preset = {
   id: PresetId;
   kind: ViewKind;
-  filter: (t: Task) => boolean;
+  filter: (t: Task, env: PresetEnv) => boolean;
   sort: SortKey[];
   group: GroupBy;
   /** 看板的子分组（每一列里再按它分段） */
@@ -87,6 +91,8 @@ const open = (t: Task) => t.status !== "done" && t.status !== "cancelled";
 export const PRESETS: Preset[] = [
   // 和 Notion「Default view」一样：按负责人分组，只按状态排（In Progress → Blocked → Pending → Done → Backlog），同状态保持手动顺序
   { id: "all", kind: "table", filter: () => true, sort: ["status", "manual"], group: "assignee" },
+  // 今天要做（和今日视图 convex/today.ts 同样的规则，LYC 2026-12-03：任务表做首页，看今天要做什么是其中一个视图）
+  { id: "today", kind: "table", filter: (t, env) => isTodayTask(t, env), sort: ["dueDate", "status", "priority"], group: "none" },
   { id: "board", kind: "board", filter: open, sort: ["priority", "dueDate"], group: "assignee", subGroup: "status" },
   { id: "ai", kind: "table", filter: (t) => t.assigneeId === AI_ASSIGNEE && open(t), sort: ["priority", "dueDate"], group: "none" },
   {
@@ -104,6 +110,19 @@ export const PRESETS: Preset[] = [
     group: "project",
   },
 ];
+
+/**
+ * 今天要做：指派给我或没有指派人的任务里，逾期的、今天到期的、开始日已到且没过截止日的、正在进行的，
+ * 外加今天完成的（打勾留在列表里）。
+ */
+export function isTodayTask(t: Task, { today, me }: PresetEnv): boolean {
+  if (t.assigneeId && t.assigneeId !== me) return false;
+  if (t.status === "cancelled") return false;
+  if (t.status === "done") return t.completedAt !== undefined && dateString(t.completedAt) === today;
+  if (t.status === "in_progress") return true;
+  if (t.dueDate && t.dueDate <= today) return true;
+  return !!t.startDate && t.startDate <= today && (!t.dueDate || t.dueDate >= today);
+}
 
 /** 按一列比较两个任务（升序；"recent" 本身是最近的在前） */
 export function compareTasks(a: Task, b: Task, key: SortKey, defs?: PropDefs): number {
@@ -206,8 +225,9 @@ export function groupTasks(tasks: readonly Task[], by: GroupBy, order?: readonly
   return keys.map((key) => ({ key, tasks: map.get(key)! }));
 }
 
-export function applyPreset(tasks: readonly Task[], preset: Preset, workspaceFilter: string | null): Task[] {
-  const rows = tasks.filter((t) => (workspaceFilter ? t.workspaceId === workspaceFilter : true) && preset.filter(t));
+/** spaces：勾选的空间（空 / null = 全部） */
+export function applyPreset(tasks: readonly Task[], preset: Preset, spaces: readonly string[] | null, env: PresetEnv = { today: todayString() }): Task[] {
+  const rows = tasks.filter((t) => inSpaces(spaces, t.workspaceId) && preset.filter(t, env));
   return sortTasks(rows, preset.sort);
 }
 

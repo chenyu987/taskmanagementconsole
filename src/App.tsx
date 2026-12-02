@@ -1,6 +1,7 @@
 import { Trans } from "@lingui/react/macro";
-import { lazy, Suspense } from "react";
-import { AuthLoading, Authenticated, Unauthenticated } from "convex/react";
+import { lazy, Suspense, useEffect } from "react";
+import { AuthLoading, Authenticated, Unauthenticated, useMutation } from "convex/react";
+import { api } from "../convex/_generated/api";
 import { ActivityPage } from "@/features/activity/ActivityPage";
 import { SignIn } from "@/features/auth/SignIn";
 import { Home } from "@/features/home/Home";
@@ -36,12 +37,13 @@ export default function App() {
       </Unauthenticated>
       <Authenticated>
         <LocaleSync />
+        <ClaimInvites />
         {route === "/members" ? (
           <MembersPage onBack={() => navigate("/")} />
         ) : route === "/activity" ? (
           <ActivityPage onBack={() => navigate("/")} />
-        ) : route === "/tasks" ? (
-          <TasksPage onBack={() => navigate("/")} />
+        ) : route === "/today" ? (
+          <Home />
         ) : route === "/deps" ? (
           <Suspense fallback={null}>
             <DepsPage onBack={() => navigate("/")} />
@@ -67,9 +69,19 @@ export default function App() {
             onBack={() => navigate("/")}
           />
         ) : (
-          <Home />
+          // 首页 = 任务表（LYC 2026-12-03：像他的 Notion Tasks，几个空间的任务放一张表；看今天要做什么是其中一个视图 / #/today）
+          <TasksPage />
         )}
       </Authenticated>
     </>
   );
+}
+
+/** 登录后按邮箱认领邀请（以前放在今日页，首页换成任务表后放到这里，进哪一页都会认领） */
+function ClaimInvites() {
+  const claim = useMutation(api.memberships.claimInvites);
+  useEffect(() => {
+    void claim();
+  }, [claim]);
+  return null;
 }

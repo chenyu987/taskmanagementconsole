@@ -4,7 +4,6 @@ import { NoteDrawer } from "@/features/notes/NoteDrawer";
 import { TasksView, type TasksActions } from "@/features/tasks/TasksView";
 import { TodayView } from "@/features/today/TodayView";
 import type { Snapshot } from "@/lib/offlineSnapshot";
-import { navigate } from "@/lib/useHashRoute";
 
 const OfflineNote = lazy(() => import("@/features/notes/OfflineNote").then((m) => ({ default: m.OfflineNote })));
 
@@ -43,13 +42,19 @@ export function OfflineApp({ snapshot, route }: { snapshot: Snapshot | null; rou
       <div role="status" className="sticky top-0 z-20 bg-fill px-6 py-2 text-center text-xs text-ink-2">
         <Trans>离线中 · 显示的是 {time} 的数据；笔记可以接着写，其他内容联网后才能改</Trans>
       </div>
-      {route === "/tasks" ? (
+      {route !== "/today" ? (
         <TasksView
           tasks={snapshot.tasks ?? []}
           people={snapshot.people}
           workspaces={snapshot.workspaces}
           actions={READ_ONLY}
-          onBack={() => navigate("/")}
+          nav={
+            <div className="flex justify-end">
+              <a href="#/today" className={link}>
+                <Trans>今天</Trans>
+              </a>
+            </div>
+          }
           renderDetail={(task, close) => (
             <NoteDrawer title={task.title} onClose={close}>
               <Suspense fallback={null}>
@@ -67,7 +72,7 @@ export function OfflineApp({ snapshot, route }: { snapshot: Snapshot | null; rou
           today={snapshot.today?.date ?? ""}
           onToggleDone={() => undefined}
           nav={
-            <a href="#/tasks" className={link}>
+            <a href="#/" className={link}>
               <Trans context="page">任务</Trans>
             </a>
           }

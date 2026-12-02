@@ -6,16 +6,20 @@ import { MENU_ITEM, Popover } from "./Popover";
 
 type Workspace = { _id: string; name: string };
 
-/** 空间筛选：收成一个下拉，省地方（图、大纲也用它） */
+/**
+ * 空间筛选：收成一个下拉，省地方（今日、任务表、图、大纲都用它）。可以勾选多个空间；
+ * 一个都没勾 = 全部空间（点「全部空间」清掉勾选）。空间多了也只占一个按钮的位置（LYC 2026-12-03）。
+ */
 export function SpacePicker({
   workspaces,
   value,
   onChange,
   onCreate,
 }: {
-  workspaces: Workspace[];
-  value: string | null;
-  onChange: (id: string | null) => void;
+  workspaces: readonly Workspace[];
+  /** 勾选的空间 id；空 = 全部空间 */
+  value: readonly string[];
+  onChange: (ids: string[]) => void;
   /** 新建空间：成功返回新空间 id（选中它），失败返回错误文字 */
   onCreate?: (name: string) => Promise<{ id: string } | { error: string }>;
 }) {
@@ -38,9 +42,18 @@ export function SpacePicker({
     setPending(false);
     if ("error" in r) return setError(r.error);
     close();
-    onChange(r.id);
+    onChange([r.id]);
   };
-  const current = workspaces.find((w) => w._id === value);
+  const picked = workspaces.filter((w) => value.includes(w._id));
+  const label =
+    picked.length === 0 ? (
+      <Trans>全部空间</Trans>
+    ) : picked.length <= 2 ? (
+      picked.map((w) => w.name).join("、")
+    ) : (
+      <Trans>{picked.length} 个空间</Trans>
+    );
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
   return (
     <div className="relative">
       <button
@@ -51,30 +64,48 @@ export function SpacePicker({
         onClick={() => setOpen((o) => !o)}
         className={cn(
           "inline-flex h-7 items-center gap-1 rounded-sm px-2 text-sm transition-colors duration-150 hover:bg-fill",
-          value ? "text-ink" : "text-ink-3 hover:text-ink",
+          value.length ? "text-ink" : "text-ink-3 hover:text-ink",
         )}
       >
-        {current ? current.name : <Trans>全部空间</Trans>}
+        <span className="max-w-56 truncate">{label}</span>
         <ChevronDown size={12} className="text-ink-3" />
       </button>
       {open && (
         <Popover onClose={close} align="right">
-          {[null, ...workspaces.map((w) => w._id)].map((id) => (
-            <button
-              key={id ?? "all"}
-              type="button"
-              role="menuitemradio"
-              aria-checked={value === id}
-              className={MENU_ITEM}
-              onClick={() => {
-                setOpen(false);
-                onChange(id);
-              }}
-            >
-              {id ? workspaces.find((w) => w._id === id)?.name : <Trans>全部空间</Trans>}
-              {value === id && <Check size={12} />}
-            </button>
-          ))}
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={value.length === 0}
+            className={MENU_ITEM}
+            onClick={() => onChange([])}
+          >
+            <Trans>全部空间</Trans>
+            {value.length === 0 && <Check size={12} />}
+          </button>
+          {workspaces.map((w) => {
+            const on = value.includes(w._id);
+            return (
+              <button
+                key={w._id}
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={on}
+                className={cn(MENU_ITEM, "justify-start gap-2")}
+                onClick={() => toggle(w._id)}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "grid size-3.5 shrink-0 place-items-center rounded-[3px] ring-1",
+                    on ? "bg-ink text-canvas ring-ink" : "ring-ink-3",
+                  )}
+                >
+                  {on && <Check size={10} strokeWidth={3} />}
+                </span>
+                <span className="truncate">{w.name}</span>
+              </button>
+            );
+          })}
           {onCreate &&
             (draft === null ? (
               <button

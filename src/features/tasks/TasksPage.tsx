@@ -9,10 +9,11 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { TaskDetail } from "./TaskDetail";
 import { TasksView, type TasksActions } from "./TasksView";
 import { normalizeLayouts, type Layouts } from "./layout";
+import { AppNav } from "@/features/home/AppNav";
 import { normalizeViews } from "./views";
 
-/** 多维表格（真数据）。路由：#/tasks */
-export function TasksPage({ onBack }: { onBack: () => void }) {
+/** 多维表格（真数据），也是首页。路由：#/（旧链接 #/tasks 也到这里） */
+export function TasksPage() {
   const { t } = useLingui();
   const tasks = useQuery(api.tasks.list);
   const people = useQuery(api.tasks.people);
@@ -170,7 +171,7 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       people={people ?? []}
       workspaces={workspaces}
       actions={actions}
-      onBack={onBack}
+      nav={<AppNav current="tasks" />}
       renderDetail={(task, close) => (
         <TaskDetail
           task={task}

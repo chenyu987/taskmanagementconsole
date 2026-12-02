@@ -38,7 +38,8 @@ export function pickNodes(
   byId: ReadonlyMap<string, OutlineNode>,
   edges: readonly DepEdge[],
   extra: readonly string[],
-  space: string | null,
+  /** 勾选的空间（空 = 全部） */
+  spaces: readonly string[],
 ): OutlineNode[] {
   const ids = new Set<string>();
   for (const e of edges) {
@@ -49,7 +50,7 @@ export function pickNodes(
   const out: OutlineNode[] = [];
   for (const id of ids) {
     const n = byId.get(id);
-    if (n && (!space || n.workspaceId === space)) out.push(n);
+    if (n && (spaces.length === 0 || spaces.includes(n.workspaceId))) out.push(n);
   }
   return out;
 }

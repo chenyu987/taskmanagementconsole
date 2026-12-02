@@ -7,7 +7,7 @@ import type { MapMode } from "./mindmap";
 import { MindMapView, type MapActions } from "./MindMapView";
 import { useGraphStyle } from "./useGraphStyle";
 import { SpacePicker } from "@/features/tasks/SpacePicker";
-import { useCurrentSpace } from "@/lib/currentSpace";
+import { spaceRoots, useCurrentSpaces } from "@/lib/currentSpace";
 
 type NodeId = Id<"nodes">;
 
@@ -24,12 +24,15 @@ export function MindMapPage({
   onBack: () => void;
 }) {
   const VIEW = mode;
-  // 当前空间（和任务表、大纲共用）：选了某个空间就从这个空间的根开始画，只看这个空间
   const me = useQuery(api.viewer.me);
-  const [space, setSpace] = useCurrentSpace(me?.workspaces);
-  const spaceRoot = me?.workspaces.find((w) => w._id === space)?.rootNodeId ?? null;
+  const [spaces, setSpaces] = useCurrentSpaces(me?.workspaces);
   const [style, setStyle] = useGraphStyle();
   const data = useQuery(api.nodes.outline);
+  // 勾选的空间（和今日、任务表、大纲共用）：只勾一个就从这个空间的根开始画；勾了几个就把这几棵并排画
+  const roots = useMemo(() => spaceRoots(spaces, me?.workspaces, data?.nodes), [spaces, me, data]);
+  const spaceRoot = roots?.length === 1 ? roots[0] : null;
+  const allRoots = data?.rootIds;
+  const rootIds = useMemo(() => (roots && roots.length > 1 ? roots : (allRoots ?? [])), [roots, allRoots]);
   const layouts = useQuery(api.graph.layouts, { view: VIEW });
   const links = useQuery(api.graph.links);
   // 层级的名字（和任务表「层级」列同一份，每人一份）：树状图在每一层左边标出来
@@ -94,7 +97,7 @@ export function MindMapPage({
       mode={mode}
       style={style}
       onStyle={setStyle}
-      rootIds={data?.rootIds ?? []}
+      rootIds={rootIds}
       links={links}
       levelNames={levelNames}
       nodes={data?.nodes}
@@ -106,9 +109,9 @@ export function MindMapPage({
         me && me.workspaces.length > 1 ? (
           <SpacePicker
             workspaces={me.workspaces}
-            value={space}
-            onChange={(id) => {
-              setSpace(id);
+            value={spaces}
+            onChange={(ids) => {
+              setSpaces(ids);
               onFocus(null);
             }}
           />

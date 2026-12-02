@@ -4,7 +4,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { NoteDrawer } from "@/features/notes/NoteDrawer";
 import { SpacePicker } from "@/features/tasks/SpacePicker";
-import { useCurrentSpace } from "@/lib/currentSpace";
+import { spaceRoots, useCurrentSpaces } from "@/lib/currentSpace";
 import { OutlineView, type OutlineActions } from "./OutlineView";
 
 // 编辑器打开笔记时才加载（和任务详情一样）
@@ -49,11 +49,11 @@ export function OutlinePage({
   const remove = useMutation(api.nodes.remove);
   const restore = useMutation(api.nodes.restore);
 
-  // 选了某个空间（和任务表、图共用）就只看这个空间的树
-  const [space, setSpace] = useCurrentSpace(me?.workspaces);
-  const spaceRoot = me?.workspaces.find((w) => w._id === space)?.rootNodeId ?? null;
+  // 勾选了空间（和今日、任务表、图共用）就只看这几个空间的树
+  const [spaces, setSpaces] = useCurrentSpaces(me?.workspaces);
+  const roots = useMemo(() => spaceRoots(spaces, me?.workspaces, data?.nodes), [spaces, me, data]);
   const allRoots = data?.rootIds;
-  const rootIds = useMemo(() => (spaceRoot ? [spaceRoot] : (allRoots ?? [])), [spaceRoot, allRoots]);
+  const rootIds = useMemo(() => roots ?? allRoots ?? [], [roots, allRoots]);
 
   const workspaces = useMemo(
     () => Object.fromEntries((me?.workspaces ?? []).map((w) => [w._id, w.name])),
@@ -93,9 +93,9 @@ export function OutlinePage({
         me && me.workspaces.length > 1 ? (
           <SpacePicker
             workspaces={me.workspaces}
-            value={space}
-            onChange={(id) => {
-              setSpace(id);
+            value={spaces}
+            onChange={(ids) => {
+              setSpaces(ids);
               onZoom(null);
             }}
           />

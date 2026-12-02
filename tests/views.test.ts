@@ -29,7 +29,7 @@ const tasks = [
   base({ _id: "c", status: "done", workspaceId: "p", title: "跑步" }),
   base({ _id: "d", status: "backlog", assigneeId: "lyc", project: { _id: "season", title: "雪季" } }),
 ];
-const ids = (v: SavedView, space: string | null = null) => applySavedView(tasks, v, space, TODAY).map((t) => t._id);
+const ids = (v: SavedView, space: string | null = null) => applySavedView(tasks, v, space ? [space] : null, TODAY).map((t) => t._id);
 
 describe("命名视图（筛选 / 排序）", () => {
   test("AND / OR，嵌套一层条件组", () => {

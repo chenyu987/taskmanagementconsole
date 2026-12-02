@@ -14,6 +14,11 @@ msgstr ""
 msgid "（无标题）"
 msgstr "（无标题）"
 
+#. placeholder {0}: picked.length
+#: src/features/tasks/SpacePicker.tsx
+msgid "{0} 个空间"
+msgstr "{0} 个空间"
+
 #: src/features/tasks/TasksView.tsx
 msgid "{base} 副本"
 msgstr "{base} 副本"
@@ -185,6 +190,8 @@ msgid "人员"
 msgstr "人员"
 
 #: src/features/activity/ActivityView.tsx
+#: src/features/home/AppNav.tsx
+#: src/features/offline/OfflineApp.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
 #: src/features/today/TodayView.tsx
@@ -195,6 +202,7 @@ msgstr "今天"
 msgid "今天没有到期或进行中的任务。"
 msgstr "今天没有到期或进行中的任务。"
 
+#: src/features/tasks/TasksView.tsx
 #: src/features/today/TodayView.tsx
 msgid "今天要做"
 msgstr "今天要做"
@@ -216,7 +224,7 @@ msgstr "任一满足"
 msgid "任务"
 msgstr "任务"
 
-#: src/features/home/Home.tsx
+#: src/features/home/AppNav.tsx
 #: src/features/offline/OfflineApp.tsx
 #: src/features/tasks/TasksView.tsx
 msgctxt "page"
@@ -248,7 +256,7 @@ msgid "依赖"
 msgstr "依赖"
 
 #: src/features/graph/DepsView.tsx
-#: src/features/home/Home.tsx
+#: src/features/home/AppNav.tsx
 msgid "依赖图"
 msgstr "依赖图"
 
@@ -265,7 +273,6 @@ msgid "值"
 msgstr "值"
 
 #: src/features/graph/MindMapView.tsx
-#: src/features/today/TodayView.tsx
 msgid "全部"
 msgstr "全部"
 
@@ -281,8 +288,6 @@ msgstr "全部显示"
 msgid "全部满足"
 msgstr "全部满足"
 
-#: src/features/activity/ActivityView.tsx
-#: src/features/graph/DepsView.tsx
 #: src/features/tasks/SpacePicker.tsx
 msgid "全部空间"
 msgstr "全部空间"
@@ -462,7 +467,7 @@ msgid "取消分组"
 msgstr "取消分组"
 
 #: src/features/activity/ActivityView.tsx
-#: src/features/home/Home.tsx
+#: src/features/home/AppNav.tsx
 #: src/features/tasks/TaskDetailView.tsx
 msgid "变更记录"
 msgstr "变更记录"
@@ -540,7 +545,7 @@ msgstr "多选"
 msgid "大于"
 msgstr "大于"
 
-#: src/features/home/Home.tsx
+#: src/features/home/AppNav.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "大纲"
 msgstr "大纲"
@@ -808,7 +813,7 @@ msgid "快捷键"
 msgstr "快捷键"
 
 #: src/features/graph/MindMapView.tsx
-#: src/features/home/Home.tsx
+#: src/features/home/AppNav.tsx
 msgid "思维导图"
 msgstr "思维导图"
 
@@ -891,10 +896,6 @@ msgstr "指定日期"
 #: src/features/tasks/TasksView.tsx
 msgid "按人看板"
 msgstr "按人看板"
-
-#: src/features/today/TodayView.tsx
-msgid "按空间筛选"
-msgstr "按空间筛选"
 
 #: src/features/tasks/TasksView.tsx
 msgid "按这一列分组"
@@ -1163,7 +1164,7 @@ msgid "标题太长了。"
 msgstr "标题太长了。"
 
 #: src/features/graph/MindMapView.tsx
-#: src/features/home/Home.tsx
+#: src/features/home/AppNav.tsx
 msgid "树状图"
 msgstr "树状图"
 
@@ -1326,8 +1327,6 @@ msgstr "空"
 msgid "空行按 ⌫"
 msgstr "空行按 ⌫"
 
-#: src/features/activity/ActivityView.tsx
-#: src/features/graph/DepsView.tsx
 #: src/features/members/MembersView.tsx
 #: src/features/tasks/SpacePicker.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -1339,7 +1338,7 @@ msgctxt "colorBy"
 msgid "空间"
 msgstr "空间"
 
-#: src/features/home/Home.tsx
+#: src/features/home/AppNav.tsx
 #: src/features/members/MembersView.tsx
 msgid "空间与成员"
 msgstr "空间与成员"
@@ -1597,7 +1596,7 @@ msgstr "连同下面的内容一起删除"
 msgid "连线"
 msgstr "连线"
 
-#: src/features/home/Home.tsx
+#: src/features/home/AppNav.tsx
 msgid "退出"
 msgstr "退出"
 

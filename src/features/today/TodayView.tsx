@@ -1,9 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
 import { DoneBox, RelDate } from "@/features/tasks/TasksView";
 import { AI_ASSIGNEE, dayDiff, type Person } from "@/features/tasks/model";
+import { SpacePicker } from "@/features/tasks/SpacePicker";
+import { inSpaces, useCurrentSpaces } from "@/lib/currentSpace";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,12 +34,12 @@ export function TodayView({
   onToggleDone: (task: TodayTask) => void;
 }) {
   const { t, i18n } = useLingui();
-  const [filter, setFilter] = useState<string | null>(null);
+  const [spaces, setSpaces] = useCurrentSpaces(workspaces);
   const spaceIndex = new Map(workspaces.map((w, i) => [w._id, i]));
   const spaceName = (id: string) => workspaces.find((w) => w._id === id)?.name ?? "";
 
   const pick = <T extends { workspaceId: string }>(items: readonly T[] = []) =>
-    filter ? items.filter((x) => x.workspaceId === filter) : items;
+    items.filter((x) => inSpaces(spaces, x.workspaceId));
   const overdue = pick(data?.overdue);
   const todays = pick(data?.today);
   const projects = pick(data?.projects);
@@ -75,22 +77,7 @@ export function TodayView({
           <p className="mt-1 text-sm text-ink-3">{dateLabel}</p>
         </div>
         {workspaces.length > 1 && (
-          <div className="flex gap-4 text-sm" role="group" aria-label={t`按空间筛选`}>
-            {[{ _id: null, name: t`全部` }, ...workspaces].map((w) => (
-              <button
-                key={w._id ?? "all"}
-                type="button"
-                aria-pressed={filter === w._id}
-                onClick={() => setFilter(w._id)}
-                className={cn(
-                  "transition-colors duration-150",
-                  filter === w._id ? "font-medium text-ink" : "text-ink-3 hover:text-ink-2",
-                )}
-              >
-                {w.name}
-              </button>
-            ))}
-          </div>
+          <SpacePicker workspaces={workspaces} value={spaces} onChange={setSpaces} />
         )}
       </header>
 
