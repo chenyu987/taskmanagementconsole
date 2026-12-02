@@ -89,8 +89,32 @@ export function textWidth(text: string, px: number, weight = 400, display = fals
   return Math.ceil(w);
 }
 
-/** 节点的尺寸：标题 + 状态点 + 进度数字 + 折叠按钮的位置，超长截断 */
-export function itemSize(it: MapItem, display: (n: OutlineNode) => boolean): Size {
+/** 树状图里标题一行最多这么宽（约 6 个汉字），长了换行，节点变成块状（LYC 2026-12-03：像手绘图那样，整张图不要太宽） */
+export const WRAP_WIDTH = 92;
+/** 换行时最多几行，再多截断 */
+export const WRAP_LINES = 4;
+const LINE_HEIGHT = 20;
+
+/**
+ * 按浏览器的方式估算换行：汉字之间随处可断，英文按词断（词后面的空格跟着词走）。
+ * 返回行数和最宽一行的宽度；节点宽度按最宽一行定，所以浏览器排出来和这里一样。
+ */
+export function wrapLines(text: string, px: number, weight: number, display: boolean, max: number): { lines: number; width: number } {
+  const tokens = text.match(/[\u2e80-\uffff]|[^\s\u2e80-\uffff]+\s*|\s+/g) ?? [];
+  const out: string[] = [];
+  let line = "";
+  for (const tok of tokens) {
+    if (line && textWidth((line + tok).trimEnd(), px, weight, display) > max) {
+      out.push(line.trimEnd());
+      line = tok.trimStart();
+    } else line += tok;
+  }
+  if (line.trim() || out.length === 0) out.push(line.trimEnd());
+  return { lines: out.length, width: Math.max(...out.map((l) => textWidth(l, px, weight, display))) };
+}
+
+/** 节点的尺寸：标题 + 状态点 + 进度数字 + 折叠按钮的位置，超长截断（wrap：树状图里换行成块状） */
+export function itemSize(it: MapItem, display: (n: OutlineNode) => boolean, wrap = false): Size {
   if (it.depth === 0) {
     const title = it.node?.title || "LifeOS";
     // 进度数字也在根节点里，要算进宽度，不然标题被截断
@@ -101,10 +125,15 @@ export function itemSize(it: MapItem, display: (n: OutlineNode) => boolean): Siz
   const n = it.node!;
   const big = display(n);
   // +28：左右内边距 24，再留 4px 余量（canvas 量出来的宽度和实际渲染差一两像素，短标题会被截成「薄…」）
-  let w = textWidth(n.title || "（无标题）", big ? 15 : 14, big ? 600 : 400, big) + 28;
+  const title = n.title || "（无标题）";
+  const px = big ? 15 : 14;
+  const weight = big ? 600 : 400;
+  const lines = wrap ? wrapLines(title, px, weight, big, WRAP_WIDTH) : { lines: 1, width: textWidth(title, px, weight, big) };
+  let w = Math.min(lines.width, wrap ? WRAP_WIDTH : Infinity) + 28;
   if (n.status) w += 18;
   if (n.rollup) w += textWidth(`${n.rollup.done}/${n.rollup.total}`, 11) + 10;
-  return { width: Math.min(MAX_WIDTH, Math.max(56, w)), height: NODE_HEIGHT };
+  const shown = Math.min(lines.lines, WRAP_LINES);
+  return { width: Math.min(MAX_WIDTH, Math.max(56, w)), height: NODE_HEIGHT + (shown - 1) * LINE_HEIGHT };
 }
 
 // ───────────────────────── 自动布局 ─────────────────────────
@@ -114,7 +143,7 @@ export type Elk = { layout: (graph: ElkNode) => Promise<ElkNode> };
 
 /** 父子之间的水平距离（思维导图）/ 垂直距离（树状图） */
 const GAP = 56;
-const TREE_GAP = 40;
+const TREE_GAP = 64;
 
 const LAYOUT_OPTIONS = {
   "elk.algorithm": "layered",
@@ -183,6 +212,7 @@ export function centerOnServes(
   links: readonly (readonly [string, string])[],
 ): Map<string, Point> {
   const pos = new Map(auto);
+  const depth = new Map(items.map((it) => [it.id, it.depth]));
   const sources = new Map<string, string[]>();
   for (const [from, to] of links) sources.set(to, [...(sources.get(to) ?? []), from]);
   const cx = (id: string) => pos.get(id)!.x + sizes.get(id)!.width / 2;
@@ -196,8 +226,9 @@ export function centerOnServes(
     if (!from || !it.parentId || !pos.has(it.id)) continue;
     const group = [it.parentId, ...from.filter((f) => f !== it.parentId)];
     if (group.length < 2 || !group.every((g) => pos.has(g) && sizes.has(g))) continue;
-    const rowY = pos.get(it.parentId)!.y;
-    if (!group.every((g) => Math.abs(pos.get(g)!.y - rowY) < 1)) continue;
+    // 都在父节点那一层（按层号比：长标题换行后同一层的节点高矮不一，y 不一样）
+    const row = depth.get(it.parentId);
+    if (!group.every((g) => depth.get(g) === row)) continue;
     const centers = group.map(cx);
     const dx = (Math.min(...centers) + Math.max(...centers)) / 2 - cx(it.id);
     if (Math.abs(dx) < 1) continue;

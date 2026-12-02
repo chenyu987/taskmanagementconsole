@@ -77,6 +77,8 @@ type Ctx = {
   commit: (id: string, title: string | null) => void;
   startEdit: (id: string) => void;
   toggle: (item: MapItem) => void;
+  /** 树状图：长标题换行 */
+  wrap: boolean;
 };
 const MapCtx = createContext<Ctx | null>(null);
 
@@ -123,10 +125,10 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
     return () => fonts.removeEventListener("loadingdone", bump);
   }, []);
   const sizes = useMemo(
-    () => new Map<string, Size>(items.map((it) => [it.id, itemSize(it, isDisplay)])),
+    () => new Map<string, Size>(items.map((it) => [it.id, itemSize(it, isDisplay, mode === "tree")])),
     // fontsLoaded：字体变了要重新量
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, fontsLoaded],
+    [items, fontsLoaded, mode],
   );
   const crumbs = useMemo(() => (rootId === VIRTUAL_ROOT ? [] : ancestorsOf(tree, rootId)), [tree, rootId]);
   const home = homeId && tree.byId.has(homeId) ? homeId : null;
@@ -299,6 +301,7 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
   };
 
   const ctx: Ctx = {
+    wrap: mode === "tree",
     style,
     spaces,
     editingId,
@@ -690,7 +693,9 @@ function MindNode({ id, data, selected }: NodeProps<MindNodeType>) {
         <span
           title={n?.title}
           className={cn(
-            "min-w-0 flex-1 truncate",
+            "min-w-0 flex-1",
+            // 树状图：长标题换行成块状（宽度由 itemSize 按同样的规则算好）
+            ctx.wrap && !root ? "line-clamp-4 leading-5 break-words" : "truncate",
             root ? "font-display text-lg font-semibold" : display ? "font-display text-[15px] font-semibold text-ink" : "text-sm text-ink",
             (done || cancelled) && !root && (cancelled ? "text-ink-3" : "text-ink-2"),
             !n?.title && !root && "text-ink-3",
@@ -778,6 +783,7 @@ function servesEdges(
   if (!links?.length || !positions) return [];
   const shown = new Set(items.map((it) => it.id));
   const parentOf = new Map(items.map((it) => [it.id, it.parentId]));
+  const depthOf = new Map(items.map((it) => [it.id, it.depth]));
   const center = (id: string) => {
     const p = positions.get(id);
     const s = sizes.get(id);
@@ -796,9 +802,8 @@ function servesEdges(
     // 树状图里和目标的父节点在同一层（几项一起汇到同一个节点，像手绘图里底层四项都指向上一层）：
     // 画得和父子连线一样（实线、没有箭头），几条线平等地汇过去
     const parent = parentOf.get(l.toId);
-    const pp = parent ? positions.get(parent) : undefined;
-    const fp = positions.get(l.fromId);
-    const converge = tree && vertical && pp !== undefined && fp !== undefined && Math.abs(pp.y - fp.y) < 1;
+    // 按层号比，不按 y：长标题换行后同一层的节点高矮不一
+    const converge = tree && vertical && !!parent && depthOf.get(parent) === depthOf.get(l.fromId);
     out.push({
       id: `s:${l._id}`,
       source: l.fromId,

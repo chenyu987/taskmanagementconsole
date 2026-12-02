@@ -1,6 +1,6 @@
 import ELK from "elkjs/lib/elk.bundled.js";
 import { describe, expect, test } from "vitest";
-import { autoLayout, canDropOn, centerOnServes, mapItems, mergeManual, subtreeIds, type Size } from "../src/features/graph/mindmap";
+import { autoLayout, canDropOn, centerOnServes, mapItems, mergeManual, subtreeIds, wrapLines, type Size } from "../src/features/graph/mindmap";
 import { buildTree, VIRTUAL_ROOT, type OutlineNode } from "../src/features/outline/tree";
 
 /** 思维导图的纯函数：展开、左右分边、拖放规则、自动布局 + 手动坐标 */
@@ -119,7 +119,7 @@ describe("树状图（mode = tree）", () => {
 
   test("还没算出来的新节点放在父节点正下方", () => {
     const out = mergeManual(items, new Map([["root", { x: 0, y: 0 }]]), new Map(), sizes);
-    expect(out.get("a")).toEqual({ x: 0, y: 34 + 40 });
+    expect(out.get("a")).toEqual({ x: 0, y: 34 + 64 });
   });
 });
 
@@ -141,7 +141,7 @@ describe("树状图往上长（treeDir = up）", () => {
 
   test("还没算出来的新节点放在父节点正上方", () => {
     const out = mergeManual(items, new Map([["root", { x: 0, y: 0 }]]), new Map(), sizes);
-    expect(out.get("a")).toEqual({ x: 0, y: -40 - 34 });
+    expect(out.get("a")).toEqual({ x: 0, y: -64 - 34 });
   });
 });
 
@@ -170,5 +170,21 @@ describe("centerOnServes：被好几项指向的节点放到它们正中间", ()
     expect(centerOnServes(items, auto, sizes, [["root", "x"]]).get("x")).toEqual({ x: 0, y: 120 });
     const crowded = new Map(auto).set("q", { x: 100, y: 120 });
     expect(centerOnServes(items, crowded, sizes, [["r", "x"]]).get("x")).toEqual({ x: 0, y: 120 });
+  });
+});
+
+describe("wrapLines（树状图的长标题换行）", () => {
+  // 测试环境没有 canvas：汉字按 px 宽，其他字符按 0.55px 估
+  test("短标题一行", () => {
+    expect(wrapLines("饮食", 14, 400, false, 120)).toEqual({ lines: 1, width: 28 });
+  });
+  test("汉字之间随处可断，每行不超过上限", () => {
+    const r = wrapLines("每天和AI聊天让AI讲书提升认知", 14, 400, false, 120);
+    expect(r.lines).toBe(2);
+    expect(r.width).toBeLessThanOrEqual(120);
+  });
+  test("英文按词断，不把词拆开", () => {
+    const r = wrapLines("持续认识新人 App/Social", 14, 400, false, 120);
+    expect(r.lines).toBe(2);
   });
 });
