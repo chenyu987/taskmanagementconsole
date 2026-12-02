@@ -565,7 +565,7 @@ function ResizeHandle({ col, cols }: { col: ColumnId; cols: Columns }) {
         "absolute inset-y-1 -right-1 z-10 w-2 cursor-col-resize touch-none rounded-sm outline-none",
         "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2 after:transition-colors after:duration-150",
         "hover:after:bg-ink-3 focus-visible:after:bg-accent",
-        active && "after:bg-accent",
+        active && "after:bg-accent hover:after:bg-accent",
       )}
     />
   );
