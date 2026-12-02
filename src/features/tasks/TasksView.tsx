@@ -2523,6 +2523,22 @@ function ViewTab({
 const MENU_ITEM =
   "flex w-full items-center justify-between gap-3 rounded-sm px-2 py-1 text-left text-sm text-ink-2 transition-colors duration-150 hover:bg-line/60 hover:text-ink";
 
+/** 吞掉接下来这一次点击（松开鼠标之后就不再拦） */
+function swallowNextClick() {
+  const stop = (e: MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    done();
+  };
+  const up = () => setTimeout(done, 0);
+  const done = () => {
+    document.removeEventListener("click", stop, true);
+    document.removeEventListener("mouseup", up, true);
+  };
+  document.addEventListener("click", stop, true);
+  document.addEventListener("mouseup", up, true);
+}
+
 /**
  * 弹出菜单。画在页面最上层（portal 到 body，fixed 定位），不会被表格的横向滚动区域裁掉；
  * 下面放不下就往上弹，高度不超过窗口能放下的部分。位置跟着放它的那个元素（父元素），滚动、缩放窗口时跟着走。
@@ -2550,6 +2566,12 @@ function Popover({
       // 点在菜单里，或点在打开它的那个按钮上（按钮自己会切换开关）都不算「点外面」
       if (ref.current?.contains(target) || marker.current?.parentElement?.contains(target)) return;
       onClose();
+      // 像 Notion：菜单开着时点外面只是关掉菜单，这一下不再触发别的（比如打开旁边的单元格、把光标放进标题）。
+      // 点在另一个菜单里（菜单套菜单）照常
+      if (!(target instanceof Element && target.closest("[role=menu]"))) {
+        e.preventDefault();
+        swallowNextClick();
+      }
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("mousedown", onDown);
