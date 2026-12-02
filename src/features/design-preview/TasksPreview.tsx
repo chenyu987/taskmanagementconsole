@@ -6,6 +6,7 @@ import type { Layouts } from "@/features/tasks/layout";
 import type { PropertyDef } from "@/features/tasks/properties";
 import type { SavedView } from "@/features/tasks/views";
 import { AI_ASSIGNEE, type NodeOption, type Person, type Task } from "@/features/tasks/model";
+import { LAYERS_LEVEL_NAMES, LAYERS_WS, layersNodes } from "./layersSeed";
 
 const PreviewNote = lazy(() => import("./PreviewNote").then((m) => ({ default: m.PreviewNote })));
 
@@ -21,7 +22,7 @@ const WORKSPACES = [
   { _id: E, name: "EverHarvest" },
 ];
 const PEOPLE: Person[] = [
-  { userId: "lyc", email: "lyc@example.com", name: "LYC", pending: false, workspaceIds: [P, E], isMe: true },
+  { userId: "lyc", email: "lyc@example.com", name: "LYC", pending: false, workspaceIds: [P, E, LAYERS_WS], isMe: true },
   { userId: "team", email: "team@example.com", name: "team", pending: false, workspaceIds: [E], isMe: false },
 ];
 const season = { _id: "season", title: "2026–27 雪季上架" };
@@ -61,6 +62,40 @@ const DEPS: [from: string, to: string][] = [
   ["apply", "resume"],
 ];
 
+/** 一份示例数据：默认是上面的样例；/?preview=layerstasks 换成分层示例（layersSeed.ts） */
+type Dataset = {
+  workspaces: { _id: string; name: string }[];
+  plain: Plain[];
+  seed: Seed[];
+  deps: [from: string, to: string][];
+  levelNames: Record<string, Record<string, string>>;
+};
+const DEFAULT_DATA: Dataset = { workspaces: WORKSPACES, plain: PLAIN, seed: SEED, deps: DEPS, levelNames: { [P]: { "3": "任务" } } };
+
+/** 分层示例：有状态的节点是表格的行，没状态的（根、复盘）只在树上 */
+function layersData(): Dataset {
+  const nodes = layersNodes();
+  const plain: Plain[] = nodes.filter((n) => !n.status).map((n) => ({ _id: n._id, title: n.title, type: n.type, workspaceId: n.workspaceId, parentId: n.parentId }));
+  const seed: Seed[] = nodes
+    .filter((n) => n.status)
+    .map((n) => ({
+      _id: n._id,
+      title: n.title,
+      type: n.type,
+      workspaceId: n.workspaceId,
+      status: n.status as Task["status"],
+      parentId: n.parentId,
+      assigneeId: "lyc",
+      // 标了 * 的是重点
+      priority: n.title.startsWith("*") ? "p0" : undefined,
+    }));
+  return { workspaces: [{ _id: LAYERS_WS, name: "分层示例" }], plain, seed, deps: [], levelNames: { [LAYERS_WS]: LAYERS_LEVEL_NAMES } };
+}
+
+export function LayersTasksPreview() {
+  return <TasksPreview data={layersData()} />;
+}
+
 let counter = 0;
 
 /** 没写 parentId 的任务挂在所属项目下，没有项目就挂在空间根下 */
@@ -68,8 +103,8 @@ const parentOf = (t: Seed) => t.parentId ?? t.project?._id ?? (t.workspaceId ===
 
 type TreeNode = { _id: string; title: string; type: string; workspaceId: string; parentId?: string; status?: Task["status"] };
 
-function treeNodes(base: Seed[]): TreeNode[] {
-  return [...PLAIN, ...base.map((t) => ({ _id: t._id, title: t.title, type: t.type ?? "task", workspaceId: t.workspaceId, parentId: parentOf(t), status: t.status }))];
+function treeNodes(base: Seed[], plain: Plain[]): TreeNode[] {
+  return [...plain, ...base.map((t) => ({ _id: t._id, title: t.title, type: t.type ?? "task", workspaceId: t.workspaceId, parentId: parentOf(t), status: t.status }))];
 }
 
 function ancestors(nodes: Map<string, TreeNode>, id: string): string[] {
@@ -78,10 +113,10 @@ function ancestors(nodes: Map<string, TreeNode>, id: string): string[] {
   return out;
 }
 
-function derive(base: Seed[], deps: { id: string; from: string; to: string }[], extraAreas: AreaOption[]): Task[] {
-  const areaTitle = new Map([...PLAIN.filter((n) => n.type === "area"), ...extraAreas].map((a) => [a._id, a.title]));
+function derive(base: Seed[], deps: { id: string; from: string; to: string }[], extraAreas: AreaOption[], plain: Plain[]): Task[] {
+  const areaTitle = new Map([...plain.filter((n) => n.type === "area"), ...extraAreas].map((a) => [a._id, a.title]));
   const byId = new Map(base.map((t) => [t._id, t]));
-  const nodes = new Map(treeNodes(base).map((n) => [n._id, n]));
+  const nodes = new Map(treeNodes(base, plain).map((n) => [n._id, n]));
   const ref = (id: string, linkId: string) => {
     const t = byId.get(id)!;
     return { linkId, _id: id, title: t.title, status: t.status };
@@ -117,8 +152,9 @@ function derive(base: Seed[], deps: { id: string; from: string; to: string }[], 
   });
 }
 
-export default function TasksPreview() {
-  const [rows, setRows] = useState<Seed[]>(SEED.map((s, i) => ({ ...s, createdAt: i })));
+export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }) {
+  const [{ plain }] = useState(data);
+  const [rows, setRows] = useState<Seed[]>(data.seed.map((s, i) => ({ ...s, createdAt: i })));
   // 详情抽屉的评论（内存里），先放一条示例
   const [comments, setComments] = useState<Record<string, Comment[]>>(() => ({
     epic: [{ _id: "c1", authorId: "team", body: "Vail 那边说周三前回复，先别改价格。", createdAt: Date.now() - 3600_000, mine: false }],
@@ -135,13 +171,13 @@ export default function TasksPreview() {
       group: "status",
     },
   ]);
-  const [deps, setDeps] = useState(DEPS.map(([from, to], i) => ({ id: `l${i}`, from, to })));
+  const [deps, setDeps] = useState(data.deps.map(([from, to], i) => ({ id: `l${i}`, from, to })));
   const [extraAreas, setExtraAreas] = useState<AreaOption[]>([]);
   const areaOptions = useMemo(
-    () => [...PLAIN.filter((n) => n.type === "area").map((n) => ({ _id: n._id, title: n.title, workspaceId: n.workspaceId })), ...extraAreas],
-    [extraAreas],
+    () => [...plain.filter((n) => n.type === "area").map((n) => ({ _id: n._id, title: n.title, workspaceId: n.workspaceId })), ...extraAreas],
+    [extraAreas, plain],
   );
-  const tasks = useMemo(() => derive(rows, deps, extraAreas), [rows, deps, extraAreas]);
+  const tasks = useMemo(() => derive(rows, deps, extraAreas, plain), [rows, deps, extraAreas, plain]);
   // 自定义属性（内存里）：EverHarvest 一个「渠道」单选
   const [properties, setProperties] = useState<PropertyDef[]>([
     {
@@ -158,6 +194,8 @@ export default function TasksPreview() {
   ]);
   const [deletedProps, setDeletedProps] = useState<PropertyDef[]>([]);
   const [columnNames, setColumnNames] = useState<Record<string, string>>({});
+  const [workspaces, setWorkspaces] = useState(data.workspaces);
+  const [levelNames, setLevelNames] = useState(data.levelNames);
 
   const actions: TasksActions = {
     update: async (id, patch: TaskPatch) => {
@@ -178,6 +216,7 @@ export default function TasksPreview() {
         { _id: `new-${counter}`, title, workspaceId, status: patch.status ?? "pending", assigneeId: patch.assigneeId ?? undefined, priority: patch.priority ?? undefined, createdAt: 100 + counter },
         ...rs,
       ]);
+      return `new-${counter}`;
     },
     addDependency: async (from, to) => {
       counter += 1;
@@ -259,7 +298,7 @@ export default function TasksPreview() {
       setDeletedProps((d) => d.filter((x) => x._id !== id));
     },
     parentOptions: async (workspaceId): Promise<NodeOption[]> => {
-      const all = treeNodes(rows);
+      const all = treeNodes(rows, plain);
       const map = new Map(all.map((n) => [n._id, n]));
       return all
         .filter((n) => n.workspaceId === workspaceId)
@@ -274,7 +313,7 @@ export default function TasksPreview() {
     <TasksView
       tasks={tasks}
       people={PEOPLE}
-      workspaces={WORKSPACES}
+      workspaces={workspaces}
       actions={actions}
       onBack={() => window.location.assign("?preview=today")}
       today={TODAY}
@@ -289,7 +328,7 @@ export default function TasksPreview() {
           comments={comments[task._id] ?? []}
           history={sampleActivity().filter((a) => a.node._id === task._id)}
           people={PEOPLE}
-          wsName={Object.fromEntries(WORKSPACES.map((w) => [w._id, w.name]))}
+          wsName={Object.fromEntries(workspaces.map((w) => [w._id, w.name]))}
           onClose={close}
           actions={{
             addComment: async (body) => {
@@ -311,6 +350,13 @@ export default function TasksPreview() {
       properties={properties}
       columnNames={columnNames}
       onSaveColumnNames={setColumnNames}
+      onCreateSpace={async (name) => {
+        const id = `ws-new-${Date.now()}`;
+        setWorkspaces((all) => [...all, { _id: id, name }]);
+        return { id };
+      }}
+      levelNames={levelNames}
+      onSaveLevelNames={(ws, names) => setLevelNames((all) => ({ ...all, [ws]: names }))}
     />
   );
 }

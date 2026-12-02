@@ -15,6 +15,7 @@ import type * as areas from "../areas.js";
 import type * as auth from "../auth.js";
 import type * as comments from "../comments.js";
 import type * as exportData from "../exportData.js";
+import type * as graph from "../graph.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as lib_access from "../lib/access.js";
@@ -36,9 +37,11 @@ import type * as notionImport from "../notionImport.js";
 import type * as prefs from "../prefs.js";
 import type * as properties from "../properties.js";
 import type * as savedViews from "../savedViews.js";
+import type * as spaceImport from "../spaceImport.js";
 import type * as tasks from "../tasks.js";
 import type * as today from "../today.js";
 import type * as viewer from "../viewer.js";
+import type * as workspaces from "../workspaces.js";
 
 import type {
   ApiFromModules,
@@ -54,6 +57,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   comments: typeof comments;
   exportData: typeof exportData;
+  graph: typeof graph;
   http: typeof http;
   invites: typeof invites;
   "lib/access": typeof lib_access;
@@ -75,9 +79,11 @@ declare const fullApi: ApiFromModules<{
   prefs: typeof prefs;
   properties: typeof properties;
   savedViews: typeof savedViews;
+  spaceImport: typeof spaceImport;
   tasks: typeof tasks;
   today: typeof today;
   viewer: typeof viewer;
+  workspaces: typeof workspaces;
 }>;
 
 /**

@@ -70,6 +70,15 @@ export default function TodayPreview() {
           <a href="?preview=outline" className={NAV_LINK}>
             <Trans>大纲</Trans>
           </a>
+          <a href="?preview=map" className={NAV_LINK}>
+            <Trans>思维导图</Trans>
+          </a>
+          <a href="?preview=tree" className={NAV_LINK}>
+            <Trans>树状图</Trans>
+          </a>
+          <a href="?preview=deps" className={NAV_LINK}>
+            <Trans>依赖图</Trans>
+          </a>
           <a href="?preview=members" className={NAV_LINK}>
             <Trans>空间与成员</Trans>
           </a>

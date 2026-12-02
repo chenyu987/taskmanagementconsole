@@ -14,7 +14,10 @@ export function NoteDrawer({ title, onClose, children }: { title: string; onClos
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <aside
+    <>
+      {/* 点抽屉外面（左边的表格 / 大纲）只是关掉抽屉，这一下不会点到下面的东西；透明，不变暗 */}
+      <div aria-hidden className="fixed inset-0 z-30" onClick={onClose} />
+      <aside
       role="dialog"
       aria-label={t`笔记`}
       className="fixed inset-y-0 right-0 z-30 flex w-full max-w-2xl flex-col bg-raised shadow-pop"
@@ -36,6 +39,7 @@ export function NoteDrawer({ title, onClose, children }: { title: string; onClos
         </button>
       </header>
       <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-    </aside>
+      </aside>
+    </>
   );
 }

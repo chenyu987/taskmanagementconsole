@@ -1,16 +1,19 @@
 import { useLingui } from "@lingui/react/macro";
 import { useConvex, useMutation, useQuery } from "convex/react";
 import { useEffect, useMemo } from "react";
+import { errorCode } from "@/lib/errorCode";
 import { saveSnapshot } from "@/lib/offlineSnapshot";
+import { memberErrorText } from "@/features/members/MembersView";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { TaskDetail } from "./TaskDetail";
 import { TasksView, type TasksActions } from "./TasksView";
 import { normalizeLayouts, type Layouts } from "./layout";
+import { AppNav } from "@/features/home/AppNav";
 import { normalizeViews } from "./views";
 
-/** 多维表格（真数据）。路由：#/tasks */
-export function TasksPage({ onBack }: { onBack: () => void }) {
+/** 多维表格（真数据），也是首页。路由：#/（旧链接 #/tasks 也到这里） */
+export function TasksPage() {
   const { t } = useLingui();
   const tasks = useQuery(api.tasks.list);
   const people = useQuery(api.tasks.people);
@@ -72,6 +75,12 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
   const removeProperty = useMutation(api.properties.remove);
   const restoreProperty = useMutation(api.properties.restore);
   const columnNames = useQuery(api.savedViews.names);
+  const levelNames = useQuery(api.savedViews.levelNames);
+  const createSpace = useMutation(api.workspaces.create);
+  const saveLevelNames = useMutation(api.savedViews.saveLevelNames).withOptimisticUpdate((store, { workspaceId, names }) => {
+    const cur = store.getQuery(api.savedViews.levelNames, {}) ?? {};
+    store.setQuery(api.savedViews.levelNames, {}, { ...cur, [workspaceId]: names });
+  });
   const saveNames = useMutation(api.savedViews.saveNames).withOptimisticUpdate((store, { names }) => {
     store.setQuery(api.savedViews.names, {}, names);
   });
@@ -107,8 +116,8 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       },
       create: async (workspaceId, title, patch) => {
         const ws = workspaces.find((w) => w._id === workspaceId);
-        if (!ws?.rootNodeId) return;
-        await create({
+        if (!ws?.rootNodeId) return null;
+        return await create({
           parentId: ws.rootNodeId,
           title,
           type: "task",
@@ -162,7 +171,7 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       people={people ?? []}
       workspaces={workspaces}
       actions={actions}
-      onBack={onBack}
+      nav={<AppNav current="tasks" />}
       renderDetail={(task, close) => (
         <TaskDetail
           task={task}
@@ -180,6 +189,17 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       properties={properties}
       columnNames={columnNames}
       onSaveColumnNames={(names) => void saveNames({ names })}
+      onCreateSpace={async (name) => {
+        try {
+          const { workspaceId } = await createSpace({ name });
+          return { id: workspaceId };
+        } catch (e) {
+          return { error: memberErrorText(errorCode(e), "space") };
+        }
+      }}
+      levelNames={levelNames}
+      onSaveLevelNames={(workspaceId, names) => void saveLevelNames({ workspaceId: workspaceId as Id<"workspaces">, names })}
+      undoKey={me ? `tasks:${me.userId}` : undefined}
       // JSON 往返去掉 undefined 字段（Convex 不收 undefined）
       onSaveLayouts={(layouts) => void saveLayouts({ layouts: JSON.parse(JSON.stringify(layouts)) as Layouts })}
     />

@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Eye, EyeOff, FileText, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -33,6 +33,7 @@ import {
   calculate,
   insertColumn,
   orderColumns,
+  normalizeLayouts,
   sortFirst,
   type BuiltinColumn,
   type CalcFn,
@@ -56,7 +57,11 @@ import {
   type PropOption,
   type StatusGroup,
 } from "./properties";
-import { applySavedView, isGroup, newView, opsFor, sortByRules, type FilterField, type FilterRule, type SavedView, type SortRule } from "./views";
+import { loadUndoHistory, saveUndoHistory, UNDO_MAX } from "@/lib/undoHistory";
+import { inSpaces, useCurrentSpaces } from "@/lib/currentSpace";
+import { MENU_ITEM, Popover } from "./Popover";
+import { SpacePicker } from "./SpacePicker";
+import { applySavedView, isGroup, newView, normalizeViews, opsFor, sortByRules, type FilterField, type FilterRule, type SavedView, type SortRule } from "./views";
 
 export type TaskPatch = {
   title?: string;
@@ -73,7 +78,8 @@ export type TaskPatch = {
 /** 表格 / 看板的全部写操作。真数据页接 Convex，示例页接内存实现。失败时抛带 code 的错误。 */
 export type TasksActions = {
   update: (id: string, patch: TaskPatch) => Promise<void>;
-  create: (workspaceId: string, title: string, patch: TaskPatch) => Promise<void>;
+  /** 新建任务，返回新任务的 id（用来接着填自定义属性） */
+  create: (workspaceId: string, title: string, patch: TaskPatch) => Promise<string | null | void>;
   addDependency: (fromId: string, toId: string) => Promise<void>;
   removeDependency: (linkId: string) => Promise<void>;
   /** 改「上一层」= 把任务（连同子孙）移到另一个节点下面，只能在同一个空间里 */
@@ -99,8 +105,22 @@ export type AreaOption = { _id: string; title: string; workspaceId: string };
 export type Workspace = { _id: string; name: string };
 
 /** 一笔可以撤销的操作 */
-type UndoEntry = { id: number; label: string; revert: () => void };
+type PropPatch = { name?: string; type?: PropertyType; options?: PropOption[] };
+/** 怎么改回去：都是可以存进 localStorage 的数据（刷新页面后还能撤销） */
+type UndoAction =
+  | { kind: "layouts"; prev: Layouts }
+  | { kind: "views"; prev: SavedView[]; activate?: string }
+  | { kind: "names"; prev: Record<string, string> }
+  | { kind: "propUpdate"; id: string; patch: PropPatch }
+  | { kind: "propRestore"; id: string }
+  /** 撤销插入 / 复制属性：删掉新属性，列设置改回去 */
+  | { kind: "propRemove"; id: string; layouts: Layouts };
+type UndoEntry = { id: string; at: number; label: string; action: UndoAction };
 let undoSeq = 0;
+function makeUndoEntry(label: string, action: UndoAction): UndoEntry {
+  const now = Date.now();
+  return { id: `${now.toString(36)}-${++undoSeq}`, at: now, label, action };
+}
 /** layouts 里不属于任何视图的键：所有视图都不显示的列（删除的内置属性） */
 const ALL_VIEWS = "*";
 
@@ -141,6 +161,8 @@ function presetLabel(id: PresetId) {
   switch (id) {
     case "all":
       return tGlobal`全部任务`;
+    case "today":
+      return tGlobal`今天要做`;
     case "board":
       return tGlobal`按人看板`;
     case "ai":
@@ -157,7 +179,9 @@ function tasksErrorText(code: string | undefined) {
     case "INVALID_ASSIGNEE":
       return tGlobal`这个人不在任务所在的空间里，不能指派。`;
     case "INVALID_LINK":
-      return tGlobal`不能这样连：会让两个任务互相等待。`;
+      return tGlobal`不能连到它自己。`;
+    case "CYCLE":
+      return tGlobal`不能这样连：会形成循环依赖，几个任务互相等待。`;
     case "TOO_LONG":
       return tGlobal`内容太长了。`;
     case "INVALID_AREA":
@@ -220,59 +244,6 @@ function tabClass(active: boolean) {
 const ICON_BTN =
   "inline-flex size-7 items-center justify-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink";
 
-/** 空间筛选：收成一个下拉，省地方 */
-function SpacePicker({
-  workspaces,
-  value,
-  onChange,
-}: {
-  workspaces: Workspace[];
-  value: string | null;
-  onChange: (id: string | null) => void;
-}) {
-  const { t } = useLingui();
-  const [open, setOpen] = useState(false);
-  const current = workspaces.find((w) => w._id === value);
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t`空间`}
-        onClick={() => setOpen((o) => !o)}
-        className={cn(
-          "inline-flex h-7 items-center gap-1 rounded-sm px-2 text-sm transition-colors duration-150 hover:bg-fill",
-          value ? "text-ink" : "text-ink-3 hover:text-ink",
-        )}
-      >
-        {current ? current.name : <Trans>全部空间</Trans>}
-        <ChevronDown size={12} className="text-ink-3" />
-      </button>
-      {open && (
-        <Popover onClose={() => setOpen(false)} align="right">
-          {[null, ...workspaces.map((w) => w._id)].map((id) => (
-            <button
-              key={id ?? "all"}
-              type="button"
-              role="menuitemradio"
-              aria-checked={value === id}
-              className={MENU_ITEM}
-              onClick={() => {
-                setOpen(false);
-                onChange(id);
-              }}
-            >
-              {id ? workspaces.find((w) => w._id === id)?.name : <Trans>全部空间</Trans>}
-              {value === id && <Check size={12} />}
-            </button>
-          ))}
-        </Popover>
-      )}
-    </div>
-  );
-}
-
 /** 预设视图的筛选换成命名视图的条件（从预设视图点「筛选」时新建的视图用；「依赖」视图里「有依赖」这一条没法表达，只保留未完成） */
 function presetRules(id: PresetId): FilterRule[] {
   const open: FilterRule[] = [
@@ -282,6 +253,9 @@ function presetRules(id: PresetId): FilterRule[] {
   switch (id) {
     case "all":
       return [];
+    case "today":
+      // 「今天要做」的规则（逾期 / 今天到期 / 已开始 / 进行中 / 今天完成）写不成筛选条件，存成命名视图时从未完成的开始
+      return open;
     case "ai":
       return [{ field: "assignee", op: "is", value: AI_ASSIGNEE }, ...open];
     case "done":
@@ -337,6 +311,26 @@ function HiddenColumns({ hidden, label, onShow }: { hidden: ColumnId[]; label: (
   );
 }
 
+/** 命名视图里「全部满足」的自定义属性「是」条件：新建任务时也带上（属性 id → 值） */
+function viewPropDefaults(v: SavedView | undefined, defs: PropDefs): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!v || v.filter.op !== "and") return out;
+  for (const r of v.filter.rules) {
+    if (isGroup(r) || r.op !== "is" || !r.value || !isPropKey(r.field)) continue;
+    const def = defs.get(propIdOf(r.field));
+    if (def) out[def._id] = propValueFor(def, r.value);
+  }
+  return out;
+}
+
+/** 分组键 / 筛选值（字符串）换成这个属性要存的值 */
+function propValueFor(def: PropertyDef, key: string): unknown {
+  if (def.type === "checkbox") return key === "1" || key === "true";
+  if (def.type === "number") return Number(key);
+  if (def.type === "multi_select") return [key];
+  return key;
+}
+
 /** 命名视图里「全部满足」的「是」条件，在这个视图里新建任务时直接带上（新任务不会一建就从视图里消失） */
 function viewDefaults(v: SavedView): TaskPatch {
   const out: TaskPatch = {};
@@ -360,6 +354,7 @@ export function TasksView({
   workspaces,
   actions,
   onBack,
+  nav,
   today = todayString(),
   renderDetail,
   savedViews,
@@ -372,12 +367,19 @@ export function TasksView({
   properties,
   columnNames,
   onSaveColumnNames,
+  levelNames,
+  onSaveLevelNames,
+  onCreateSpace,
+  undoKey,
 }: {
   tasks: Task[] | undefined;
   people: Person[];
   workspaces: Workspace[];
   actions: TasksActions;
-  onBack: () => void;
+  /** 不传：没有返回按钮（任务表是首页时） */
+  onBack?: () => void;
+  /** 首页的导航（今天、大纲、图……），放在最上面右边 */
+  nav?: ReactNode;
   today?: string;
   /** 任务详情抽屉（评论 + 变更历史），由真数据页或示例页提供 */
   renderDetail?: (task: Task, close: () => void) => ReactNode;
@@ -397,13 +399,23 @@ export function TasksView({
   /** 内置列改过的名字（每人一份，convex/savedViews.ts 的 names） */
   columnNames?: Record<string, string>;
   onSaveColumnNames?: (names: Record<string, string>) => void;
+  /** 「层级」每一层的名字，按空间分开（每人一份，convex/savedViews.ts 的 levelNames：空间 id → 层级号 → 名字）；不传就只显示数字 */
+  levelNames?: Record<string, Record<string, string>>;
+  onSaveLevelNames?: (workspaceId: string, names: Record<string, string>) => void;
+  /** 在空间筛选里新建空间（不传就没有这个按钮） */
+  onCreateSpace?: (name: string) => Promise<{ id: string } | { error: string }>;
+  /** 撤销记录存在本机的键（按人区分）；不传就只在这次打开期间有效（示例页） */
+  undoKey?: string;
 }) {
   const { t } = useLingui();
   const [active, setActive] = useState<string>(loadActive);
   const [editing, setEditing] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const openTask = openId ? tasks?.find((x) => x._id === openId) : undefined;
-  const [space, setSpace] = useState<string | null>(null);
+  // 当前空间：和图、大纲共用（src/lib/currentSpace.ts）
+  const [spaces, setSpaces] = useCurrentSpaces(workspaces);
+  // 只勾了一个空间：新建任务、新建属性都在这个空间里
+  const space = spaces.length === 1 ? spaces[0] : null;
   const [error, setError] = useState<string | null>(null);
   const saved = active.startsWith("saved:") ? savedViews?.find((v) => `saved:${v.id}` === active) : undefined;
   // 记住的命名视图被删了（或还没加载），就回到预设视图
@@ -431,8 +443,8 @@ export function TasksView({
   const defs: PropDefs = useMemo(() => new Map((properties ?? []).map((p) => [p._id, p])), [properties]);
   const cols = useColumnWidths(columnWidths, onSaveColumnWidths, defs);
   const allColumns = useMemo(
-    () => [...COLUMN_IDS, ...(properties ?? []).filter((p) => !space || p.workspaceId === space).map((p) => propKey(p._id))] as ColumnId[],
-    [properties, space],
+    () => [...COLUMN_IDS, ...(properties ?? []).filter((p) => inSpaces(spaces, p.workspaceId)).map((p) => propKey(p._id))] as ColumnId[],
+    [properties, spaces],
   );
   const names = columnNames ?? {};
   const columnLabel = (col: ColumnId) => (isPropKey(col) ? (defs.get(propIdOf(col))?.name ?? "") : (names[col] ?? COLUMN_META[col].label()));
@@ -467,19 +479,55 @@ export function TasksView({
    * 撤销（像 Notion 的 ⌘Z）：表头上的每个操作都记一笔「怎么改回去」，最多记 30 笔。
    * 工具栏有撤销按钮，⌘Z / Ctrl+Z（不在输入框里时）也行；刚做完的操作下面会弹出提示和「撤销」。
    */
-  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+  const run = (fn: () => Promise<unknown>) =>
+    void fn().catch((e: unknown) => setError(tasksErrorText(errorCode(e))));
+  // 撤销记录跟着 undoKey（登录的人）：键变了（比如刚加载出是谁）就读那个人存的记录
+  const [undoState, setUndoState] = useState<{ key?: string; stack: UndoEntry[] }>(() => ({
+    key: undoKey,
+    stack: undoKey ? loadUndoHistory<UndoEntry>(undoKey) : [],
+  }));
+  if (undoState.key !== undoKey) setUndoState({ key: undoKey, stack: undoKey ? loadUndoHistory<UndoEntry>(undoKey) : [] });
+  const undoStack = undoState.stack;
+  const setUndoStack = (fn: (st: UndoEntry[]) => UndoEntry[]) => setUndoState((cur) => ({ ...cur, stack: fn(cur.stack) }));
+  useEffect(() => {
+    if (undoState.key) saveUndoHistory(undoState.key, undoState.stack);
+  }, [undoState]);
   const [toast, setToast] = useState<UndoEntry | null>(null);
-  const pushUndo = (label: string, revert: () => void) => {
-    const entry = { id: ++undoSeq, label, revert };
-    setUndoStack((st) => [...st.slice(-29), entry]);
+  const pushUndo = (label: string, action: UndoAction) => {
+    const entry = makeUndoEntry(label, action);
+    setUndoStack((st) => [...st.slice(-(UNDO_MAX - 1)), entry]);
     setToast(entry);
+  };
+  const revert = (a: UndoAction) => {
+    switch (a.kind) {
+      case "layouts":
+        onSaveLayouts?.(normalizeLayouts(a.prev));
+        return;
+      case "views":
+        onSaveViews?.(normalizeViews(a.prev));
+        if (a.activate) setActive(a.activate);
+        return;
+      case "names":
+        onSaveColumnNames?.(a.prev);
+        return;
+      case "propUpdate":
+        if (actions.updateProperty) run(() => actions.updateProperty!(a.id, a.patch));
+        return;
+      case "propRestore":
+        if (actions.restoreProperty) run(() => actions.restoreProperty!(a.id));
+        return;
+      case "propRemove":
+        onSaveLayouts?.(normalizeLayouts(a.layouts));
+        if (actions.removeProperty) run(() => actions.removeProperty!(a.id));
+        return;
+    }
   };
   const undoLast = () => {
     const last = undoStack.at(-1);
     if (!last) return;
     setUndoStack((st) => st.slice(0, -1));
     setToast(null);
-    last.revert();
+    revert(last.action);
   };
   useEffect(() => {
     if (!toast) return;
@@ -505,7 +553,7 @@ export function TasksView({
     if (!onSaveLayouts) return;
     const prev = allLayouts;
     onSaveLayouts(next);
-    if (label) pushUndo(label, () => onSaveLayouts(prev));
+    if (label) pushUndo(label, { kind: "layouts", prev });
   };
   const cleanLayout = (l: ViewLayout): ViewLayout => {
     const next: ViewLayout = { ...l };
@@ -521,7 +569,7 @@ export function TasksView({
   const changeView = (v: SavedView, label: string) => {
     const prev = views;
     saveView(v);
-    pushUndo(label, () => onSaveViews?.(prev));
+    pushUndo(label, { kind: "views", prev });
   };
   // 删除内置属性 = 在所有视图里都不显示（数据还在），记在 layouts 的 "*" 里；「已隐藏」里可以加回来
   const removedBuiltins = allLayouts[ALL_VIEWS]?.hidden ?? [];
@@ -593,6 +641,9 @@ export function TasksView({
       setLayout({ calc }, t`已修改「${columnLabel(col)}」的计算`);
     },
     freeze: (col) => setLayout({ frozen: col ?? undefined }, col ? t`已冻结到「${columnLabel(col)}」` : t`已取消冻结`),
+    columns: orderColumns(allColumns, layout.order).filter((c) => c !== "title"),
+    hidden: hiddenHere,
+    show: showColumns,
     hide: (col) =>
       setLayout({ hidden: [...(layout.hidden ?? []), col], frozen: layout.frozen === col ? undefined : layout.frozen }, t`已隐藏「${columnLabel(col)}」`),
     move: (from, to, side) => {
@@ -613,7 +664,7 @@ export function TasksView({
       if (!v || v === COLUMN_META[col].label()) delete next[col];
       else next[col] = v;
       onSaveColumnNames(next);
-      pushUndo(t`已改名为「${v || COLUMN_META[col].label()}」`, () => onSaveColumnNames(prev));
+      pushUndo(t`已改名为「${v || COLUMN_META[col].label()}」`, { kind: "names", prev });
     },
     canRename: (col) => (isPropKey(col) ? !!actions.updateProperty : !!onSaveColumnNames),
     def: (col) => (isPropKey(col) ? defs.get(propIdOf(col)) : undefined),
@@ -621,17 +672,14 @@ export function TasksView({
       const name = defs.get(id)?.name ?? "";
       updateProp(id, patch, patch.type ? t`已更改「${name}」的类型` : t`已修改「${name}」的选项`);
     }),
-    insertSpaces: actions.createProperty ? workspaces.filter((w) => !space || w._id === space) : [],
+    insertSpaces: actions.createProperty ? workspaces.filter((w) => inSpaces(spaces, w._id)) : [],
     insert: (anchor, side, workspaceId, type) => {
       const { createProperty } = actions;
       if (!createProperty) return;
       run(async () => {
         const id = await createProperty(workspaceId, typeLabel(type), type);
         onSaveLayouts?.({ ...allLayouts, [viewKey]: cleanLayout({ ...layout, order: insertColumn(allColumns, layout.order, anchor, propKey(id), side) }) });
-        pushUndo(t`已插入属性`, () => {
-          onSaveLayouts?.(allLayouts);
-          if (actions.removeProperty) run(() => actions.removeProperty!(id));
-        });
+        pushUndo(t`已插入属性`, { kind: "propRemove", id, layouts: allLayouts });
       });
     },
     duplicate: actions.duplicateProperty
@@ -642,10 +690,7 @@ export function TasksView({
           run(async () => {
             const id = await actions.duplicateProperty!(def._id, t`${base} 副本`.slice(0, 60));
             onSaveLayouts?.({ ...allLayouts, [viewKey]: cleanLayout({ ...layout, order: insertColumn(allColumns, layout.order, col, propKey(id), "right") }) });
-            pushUndo(t`已创建「${base}」的副本`, () => {
-              onSaveLayouts?.(allLayouts);
-              if (actions.removeProperty) run(() => actions.removeProperty!(id));
-            });
+            pushUndo(t`已创建「${base}」的副本`, { kind: "propRemove", id, layouts: allLayouts });
           });
         }
       : undefined,
@@ -666,11 +711,11 @@ export function TasksView({
         return;
       }
       const def = defs.get(propIdOf(col));
-      const { removeProperty, restoreProperty } = actions;
+      const { removeProperty } = actions;
       if (!def || !removeProperty) return;
       run(async () => {
         await removeProperty(def._id);
-        pushUndo(t`已删除属性「${label}」`, () => restoreProperty && run(() => restoreProperty(def._id)));
+        pushUndo(t`已删除属性「${label}」`, { kind: "propRestore", id: def._id });
       });
     },
     canRemove: (col) => col !== "title" && (!isPropKey(col) || !!actions.removeProperty),
@@ -687,7 +732,7 @@ export function TasksView({
       back.options = def.options;
     }
     run(() => updateProperty(id, patch));
-    pushUndo(label, () => run(() => updateProperty(id, back)));
+    pushUndo(label, { kind: "propUpdate", id, patch: back });
   }
   // 删除视图后可以撤销（放回原来的位置）
   const deleteView = (id: string) => {
@@ -699,10 +744,7 @@ export function TasksView({
     onSaveViews?.(views.filter((x) => x.id !== id));
     setEditing(false);
     if (wasActive) setActive("all");
-    pushUndo(t`已删除视图「${name}」`, () => {
-      onSaveViews?.(prev);
-      if (wasActive) setActive(`saved:${id}`);
-    });
+    pushUndo(t`已删除视图「${name}」`, { kind: "views", prev, activate: wasActive ? `saved:${id}` : undefined });
   };
 
   useEffect(() => {
@@ -711,11 +753,11 @@ export function TasksView({
     return () => clearTimeout(id);
   }, [error]);
 
-  const run = (fn: () => Promise<unknown>) =>
-    void fn().catch((e: unknown) => setError(tasksErrorText(errorCode(e))));
 
   const wsName = useMemo(() => Object.fromEntries(workspaces.map((w) => [w._id, w.name])), [workspaces]);
   const personById = useMemo(() => new Map(people.map((p) => [p.userId, p])), [people]);
+  const me = people.find((p) => p.isMe)?.userId;
+  const presetEnv = useMemo(() => ({ today, me }), [today, me]);
   const ctx: Ctx = {
     people,
     personById,
@@ -728,6 +770,7 @@ export function TasksView({
     actions,
     multiSpace: workspaces.length > 1,
     defaults: saved ? viewDefaults(saved) : presetDefaults(presetId),
+    defaultProps: viewPropDefaults(saved, defs),
     open: renderDetail ? setOpenId : undefined,
     cols,
     areaOptions: areaOptions ?? [],
@@ -735,6 +778,8 @@ export function TasksView({
     grid: makeGrid(cols, { ...layout, hidden: hiddenHere }, tableWidth * 0.7, orderColumns(allColumns, layout.order)),
     layout,
     view: viewActions,
+    levelNames: levelNames ?? {},
+    saveLevelNames: onSaveLevelNames,
   };
 
   const rows = useMemo(
@@ -742,25 +787,28 @@ export function TasksView({
       !tasks
         ? []
         : saved
-          ? applySavedView(tasks, saved, space, today, defs)
+          ? applySavedView(tasks, saved, spaces, today, defs)
           : layout.sort
-            ? sortByRules(applyPreset(tasks, preset, space), layout.sort, defs)
-            : applyPreset(tasks, preset, space),
-    [tasks, saved, preset, space, today, layout.sort, defs],
+            ? sortByRules(applyPreset(tasks, preset, spaces, presetEnv), layout.sort, defs)
+            : applyPreset(tasks, preset, spaces, presetEnv),
+    [tasks, saved, preset, spaces, today, layout.sort, defs, presetEnv],
   );
 
   return (
-    <main className="min-h-dvh px-6 py-10 md:px-10">
+    <main className="flex min-h-dvh flex-col px-6 py-10 md:px-10">
       <header className="mb-6">
+        {nav && <div className="mb-6">{nav}</div>}
         <div className="mb-5 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={t`返回`}
-            className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
-          >
-            <ChevronLeft size={16} />
-          </button>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label={t`返回`}
+              className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+            >
+              <ChevronLeft size={16} />
+            </button>
+          )}
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">
             <Trans context="page">任务</Trans>
           </h1>
@@ -827,12 +875,15 @@ export function TasksView({
                 <SlidersHorizontal size={14} />
               </button>
             )}
-            {workspaces.length > 1 && <SpacePicker workspaces={workspaces} value={space} onChange={setSpace} />}
+            {(workspaces.length > 1 || onCreateSpace) && (
+              <SpacePicker workspaces={workspaces} value={spaces} onChange={setSpaces} onCreate={onCreateSpace} />
+            )}
           </div>
         </div>
       </header>
 
-      <div ref={contentRef}>
+      {/* 内容区撑满屏幕剩下的高度：任务少时表格下面也是一大片空白，横向滚动条贴在屏幕底部 */}
+      <div ref={contentRef} className="flex flex-1 flex-col">
       {tasks === undefined ? (
         <p className="text-sm text-ink-3">
           <Trans>正在加载…</Trans>
@@ -906,6 +957,8 @@ type Ctx = {
   space: string | null;
   /** 在这个视图里新建时默认带上的值，让新任务留在当前视图里 */
   defaults: TaskPatch;
+  /** 同上，自定义属性的值（属性 id → 值） */
+  defaultProps: Record<string, unknown>;
   /** 打开任务详情（没有详情抽屉时为空） */
   open?: (id: string) => void;
   /** 列宽 */
@@ -920,6 +973,10 @@ type Ctx = {
   layout: ViewLayout;
   /** 表头菜单（不能保存设置时为空，表头只能看） */
   view?: ViewActions;
+  /** 层级的名字（层级数字 → 名字） */
+  levelNames: Record<string, Record<string, string>>;
+  /** 改层级的名字（不能保存时为空，只能看） */
+  saveLevelNames?: (workspaceId: string, names: Record<string, string>) => void;
 };
 
 type Grid = {
@@ -929,13 +986,16 @@ type Grid = {
   sticky: (id: ColumnId) => { className: string; style: CSSProperties } | undefined;
 };
 
+const END_WIDTH = 64;
+
 /** 按当前视图的隐藏列和冻结列算出表格网格 */
 function makeGrid(cols: Columns, layout: ViewLayout, maxFrozen: number, ordered: ColumnId[]): Grid {
   const hidden = new Set(layout.hidden ?? []);
   // 标题列总在最左边（像 Notion 的 Name）
   const visible = ["title" as ColumnId, ...ordered.filter((id) => id !== "title" && !hidden.has(id))];
   const width = cols.width;
-  const template = visible.map((id) => `${width(id)}px`).join(" ");
+  // 最后多一格放「+ 新建属性」和「⋯」（像 Notion 表头的最右边）
+  const template = [...visible.map((id) => `${width(id)}px`), `${END_WIDTH}px`].join(" ");
   let frozenAt = layout.frozen ? visible.indexOf(layout.frozen) : -1;
   // 冻结的部分太宽（窗口窄）就先不冻结，否则右边的列滚不出来（Notion 也是这样）
   const frozenWidth = visible.slice(0, frozenAt + 1).reduce((sum, id) => sum + width(id), 0);
@@ -1011,7 +1071,7 @@ const COLUMNS = [
   ["project", 160],
   ["parent", 160],
   ["children", 192],
-  ["depth", 56],
+  ["depth", 96],
   ["notes", 224],
 ] as const;
 export type ColumnWidths = Partial<Record<string, number>>;
@@ -1218,6 +1278,10 @@ type ViewActions = {
   frozen?: ColumnId;
   freeze: (col: ColumnId | null) => void;
   hide: (col: ColumnId) => void;
+  /** 全部列（按当前顺序，不含标题）、这个视图里隐藏的列、把隐藏的列显示回来（表头最右边的「⋯」） */
+  columns: ColumnId[];
+  hidden: ColumnId[];
+  show: (cols: ColumnId[]) => void;
   /** 列名（内置列可以改成自己的名字，自定义属性就是属性名） */
   label: (col: ColumnId) => string;
   rename: (col: ColumnId, name: string) => void;
@@ -1687,8 +1751,13 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
       else next.add(key);
       return next;
     });
+  // 换空间时回到最左边（不然新空间一打开标题列在屏幕外）
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = 0;
+  }, [ctx.space]);
   return (
-    <div className="-mx-2 overflow-x-auto pb-6">
+    <div ref={scroller} className="-mx-2 flex-1 overflow-x-auto pb-6">
       <div role="table" className="min-w-max">
         {/* 不分组时表头只在最上面；分组时每组下面各有一行表头（像 Notion） */}
         {(group === "none" || groups.length === 0) && <HeaderRow ctx={ctx} />}
@@ -1739,7 +1808,131 @@ function HeaderRow({ ctx }: { ctx: Ctx }) {
       {ctx.grid.visible.map((id) => (
         <Head key={id} ctx={ctx} col={id} />
       ))}
+      {ctx.view && <HeadEnd ctx={ctx} view={ctx.view} />}
     </div>
+  );
+}
+
+/** 表头最右边（像 Notion）：「+」新建属性（加在最后一列），「⋯」看全部属性、隐藏 / 显示 */
+function HeadEnd({ ctx, view }: { ctx: Ctx; view: ViewActions }) {
+  const { t } = useLingui();
+  const [menu, setMenu] = useState<"add" | "props" | null>(null);
+  const btn = (on: boolean) =>
+    cn("grid size-6 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink-2", on && "bg-fill text-ink-2");
+  const last = view.columns.filter((c) => !view.hidden.includes(c)).at(-1) ?? "title";
+  return (
+    <span role="columnheader" className={cn("relative flex items-center gap-0.5 px-1", menu && "z-30")}>
+      {view.insertSpaces.length > 0 && (
+        <span className="relative">
+          <button type="button" aria-haspopup="menu" aria-expanded={menu === "add"} aria-label={t`新建属性`} title={t`新建属性`} onClick={() => setMenu((m) => (m === "add" ? null : "add"))} className={btn(menu === "add")}>
+            <Plus size={14} />
+          </button>
+          {menu === "add" && <AddPropertyMenu view={view} anchor={last} onClose={() => setMenu(null)} />}
+        </span>
+      )}
+      <span className="relative">
+        <button type="button" aria-haspopup="menu" aria-expanded={menu === "props"} aria-label={t`属性`} title={t`属性`} onClick={() => setMenu((m) => (m === "props" ? null : "props"))} className={btn(menu === "props")}>
+          <Ellipsis size={14} />
+        </button>
+        {menu === "props" && <PropertiesMenu ctx={ctx} view={view} onClose={() => setMenu(null)} />}
+      </span>
+    </span>
+  );
+}
+
+/** 「+」：选空间（多个空间、上方没筛选时）→ 选类型 → 建在最后一列后面 */
+function AddPropertyMenu({ view, anchor, onClose }: { view: ViewActions; anchor: ColumnId; onClose: () => void }) {
+  const spaces = view.insertSpaces;
+  const [ws, setWs] = useState<string | undefined>(spaces.length === 1 ? spaces[0]._id : undefined);
+  const icon = "size-3.5 shrink-0 text-ink-3";
+  if (!ws) {
+    return (
+      <Popover onClose={onClose} align="right" tall>
+        <p className="px-2 pb-1 pt-0.5 text-xs text-ink-3">
+          <Trans>属性建在哪个空间（只有这个空间的成员看得到）</Trans>
+        </p>
+        {spaces.map((w) => (
+          <button key={w._id} type="button" role="menuitem" className={MENU_ITEM} onClick={() => setWs(w._id)}>
+            <span className="truncate">{w.name}</span>
+            <ChevronRight size={12} className="shrink-0 text-ink-3" />
+          </button>
+        ))}
+      </Popover>
+    );
+  }
+  return (
+    <Popover onClose={onClose} align="right" tall>
+      {spaces.length > 1 ? (
+        <>
+          <button type="button" className={cn(MENU_ITEM, "justify-start")} onClick={() => setWs(undefined)}>
+            <ChevronLeft className={icon} />
+            <Trans>选择类型</Trans>
+          </button>
+          <div className="my-1 h-px bg-line" />
+        </>
+      ) : (
+        <p className="px-2 pb-1 pt-0.5 text-xs text-ink-3">
+          <Trans>选择类型</Trans>
+        </p>
+      )}
+      {PROPERTY_TYPES.map((type) => {
+        const Icon = TYPE_ICON[type];
+        return (
+          <button
+            key={type}
+            type="button"
+            role="menuitem"
+            className={cn(MENU_ITEM, "justify-start")}
+            onClick={() => {
+              onClose();
+              view.insert(anchor, "right", ws, type);
+            }}
+          >
+            <Icon className={icon} />
+            {typeLabel(type)}
+          </button>
+        );
+      })}
+    </Popover>
+  );
+}
+
+/** 「⋯」：这个视图的全部属性，点眼睛隐藏 / 显示（像 Notion 视图设置里的「属性」） */
+function PropertiesMenu({ ctx, view, onClose }: { ctx: Ctx; view: ViewActions; onClose: () => void }) {
+  const hidden = new Set(view.hidden);
+  const shown = view.columns.filter((c) => !hidden.has(c));
+  const off = view.columns.filter((c) => hidden.has(c));
+  const row = (col: ColumnId, isShown: boolean) => {
+    const { icon: Icon } = columnIcon(ctx, col);
+    return (
+      <button key={col} type="button" role="menuitemcheckbox" aria-checked={isShown} className={MENU_ITEM} onClick={() => (isShown ? view.hide(col) : view.show([col]))}>
+        <span className="flex min-w-0 items-center gap-2">
+          <Icon size={12} className="shrink-0 text-ink-3" />
+          <span className={cn("truncate", !isShown && "text-ink-3")}>{view.label(col)}</span>
+        </span>
+        {isShown ? <Eye size={12} className="shrink-0 text-ink-2" /> : <EyeOff size={12} className="shrink-0 text-ink-3" />}
+      </button>
+    );
+  };
+  return (
+    <Popover onClose={onClose} align="right" tall>
+      <p className="px-2 pb-1 pt-0.5 text-xs text-ink-3">
+        <Trans>显示的属性</Trans>
+      </p>
+      {shown.map((c) => row(c, true))}
+      {off.length > 0 && (
+        <>
+          <div className="my-1 h-px bg-line" />
+          <div className="flex items-center justify-between px-2 pb-1 pt-0.5 text-xs text-ink-3">
+            <Trans>隐藏的属性</Trans>
+            <button type="button" className="rounded-sm px-1 text-ink-2 hover:bg-fill hover:text-ink" onClick={() => view.show(off)}>
+              <Trans>全部显示</Trans>
+            </button>
+          </div>
+          {off.map((c) => row(c, false))}
+        </>
+      )}
+    </Popover>
   );
 }
 
@@ -1792,12 +1985,26 @@ function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: 
   let target = (group === "workspace" ? groupKey : ctx.space) ?? ctx.workspaces[0]?._id;
   const person = patch.assigneeId ? ctx.personById.get(patch.assigneeId) : undefined;
   if (person && target && !person.workspaceIds.includes(target)) target = person.workspaceIds[0];
+  // 按自定义属性分组：新任务建在这个属性的空间里，并填上这一组的值
+  const props: Record<string, unknown> = { ...ctx.defaultProps };
+  const groupDef = isPropKey(group) ? ctx.defs.get(propIdOf(group)) : undefined;
+  if (groupDef && groupKey) {
+    props[groupDef._id] = propValueFor(groupDef, groupKey);
+    target = groupDef.workspaceId;
+  }
 
   const submit = () => {
     const value = title.trim();
     setTitle("");
     if (!value || !target) return;
-    ctx.run(() => ctx.actions.create(target, value, patch));
+    const ws = target;
+    const { setProp } = ctx.actions;
+    // 属性只能填在同一个空间的任务上
+    const fill = Object.entries(props).filter(([id]) => ctx.defs.get(id)?.workspaceId === ws);
+    ctx.run(async () => {
+      const id = await ctx.actions.create(ws, value, patch);
+      if (id && setProp) for (const [propertyId, v] of fill) await setProp(id, propertyId, v);
+    });
   };
 
   if (!editing) {
@@ -1958,9 +2165,9 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
       </>,
     ],
     depth: [
-      cn(cell, "justify-end font-mono text-xs text-ink-3"),
+      cn(cell, "justify-end"),
       <>
-      {task.depth}
+      <LevelCell ctx={ctx} depth={task.depth} ws={task.workspaceId} />
       </>,
     ],
     notes: [
@@ -2301,52 +2508,6 @@ function ViewTab({
   );
 }
 
-const MENU_ITEM =
-  "flex w-full items-center justify-between gap-3 rounded-sm px-2 py-1 text-left text-sm text-ink-2 transition-colors duration-150 hover:bg-line/60 hover:text-ink";
-
-function Popover({
-  children,
-  onClose,
-  align = "left",
-  wide,
-  tall,
-}: {
-  children: ReactNode;
-  onClose: () => void;
-  align?: "left" | "right";
-  wide?: boolean;
-  /** 长菜单（表头菜单）：高度放宽到窗口的 70% */
-  tall?: boolean;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-  return (
-    <div
-      ref={ref}
-      role="menu"
-      className={cn(
-        "absolute top-8 z-20 overflow-y-auto rounded-md bg-raised p-1 shadow-pop",
-        wide ? "w-64" : "w-52",
-        tall ? "max-h-[70vh]" : wide ? "max-h-96" : "max-h-72",
-        align === "right" ? "right-0" : "left-0",
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
 function StatusChip({ status, tag }: { status: Status; tag?: boolean }) {
   return (
     <span className={tag ? cn(TAG, "gap-1.5") : "inline-flex items-center gap-1.5 text-sm text-ink-2"}>
@@ -2363,18 +2524,19 @@ const STATUS_GROUPED: [StatusGroup, Status[]][] = [
   ["done", ["done", "cancelled"]],
 ];
 
-function StatusPicker({ status, onPick }: { status: Status; onPick: (s: Status) => void }) {
+/** status 为空：没设状态的任务，格子空着，点开可以选 */
+function StatusPicker({ status, onPick }: { status: Status | undefined; onPick: (s: Status) => void }) {
   const { t } = useLingui();
   return (
     <Picker
-      label={<StatusChip status={status} tag />}
+      label={status ? <StatusChip status={status} tag /> : null}
       ariaLabel={t`状态`}
       sections={STATUS_GROUPED.map(([g, list]) => ({
         title: statusGroupLabel(g),
         options: list.map((s) => ({ value: s, label: <StatusChip status={s} /> })),
       }))}
       options={[]}
-      value={status}
+      value={status ?? null}
       onPick={(v) => v && onPick(v as Status)}
     />
   );
@@ -2518,6 +2680,123 @@ function AreaPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
   );
 }
 
+/**
+ * 层级：数字 + 这一层的名字（如「3 任务」）。点开给每一层起名字（每人一份，按空间分开：改的是这个任务所在空间的）：
+ * 列出 0 到表里最深的一层再多一层，当前这一层排在焦点上。
+ */
+function LevelCell({ ctx, depth, ws }: { ctx: Ctx; depth: number; ws: string }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  /** 正在拖的层 / 拖到的位置 */
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  const levelNames = ctx.levelNames[ws] ?? {};
+  const name = levelNames[String(depth)];
+  const label = (
+    <span className="flex min-w-0 items-baseline justify-end gap-1.5">
+      <span className="font-mono text-xs text-ink-3">{depth}</span>
+      {name && <span className="truncate text-sm text-ink-2">{name}</span>}
+    </span>
+  );
+  if (!ctx.saveLevelNames) return label;
+  const save = (next: Record<string, string>) => ctx.saveLevelNames?.(ws, next);
+  const max = Math.max(depth, ...ctx.tasks.filter((x) => x.workspaceId === ws).map((x) => x.depth), ...Object.keys(levelNames).map(Number)) + 1;
+  /** 把第 from 层的名字挪到第 to 层，中间的名字依次让开（像拖动列表排序） */
+  const moveName = (from: number, to: number) => {
+    if (from === to) return;
+    const list = Array.from({ length: max + 1 }, (_, i) => levelNames[String(i)] ?? "");
+    const [item] = list.splice(from, 1);
+    list.splice(to, 0, item);
+    const next: Record<string, string> = {};
+    list.forEach((n, i) => n && (next[String(i)] = n));
+    save(next);
+  };
+  return (
+    <div className="relative min-w-0">
+      <button
+        type="button"
+        aria-label={t`层级的名字`}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-7 w-full min-w-0 items-center justify-end rounded-sm transition-colors duration-150 hover:text-ink"
+      >
+        {label}
+      </button>
+      {open && (
+        <Popover onClose={() => setOpen(false)} align="right" wide>
+          <p className="px-2 pb-1 pt-1.5 text-xs text-ink-3">
+            <Trans>给每一层起个名字（只有你看得到）</Trans>
+          </p>
+          {Array.from({ length: max + 1 }, (_, level) => (
+            <div
+              key={level}
+              onDragOver={(e) => {
+                if (!drag) return;
+                e.preventDefault();
+                if (drag.over !== level) setDrag({ ...drag, over: level });
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (drag) moveName(drag.from, level);
+                setDrag(null);
+              }}
+              className={cn(
+                "group/level flex items-center gap-1 rounded-sm py-1 pl-0.5 pr-2",
+                level === depth && "bg-fill",
+                drag?.from === level && "opacity-50",
+                drag && drag.over === level && drag.from !== level && (drag.from < level ? "shadow-[inset_0_-2px_0_var(--color-ink-3)]" : "shadow-[inset_0_2px_0_var(--color-ink-3)]"),
+              )}
+            >
+              <span
+                draggable
+                role="button"
+                tabIndex={-1}
+                aria-label={t`拖动换层`}
+                title={t`拖动换层`}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", String(level));
+                  setDrag({ from: level, over: level });
+                }}
+                onDragEnd={() => setDrag(null)}
+                className="grid h-6 w-4 shrink-0 cursor-grab place-items-center text-ink-3 opacity-0 transition-opacity duration-150 hover:text-ink active:cursor-grabbing group-hover/level:opacity-100"
+              >
+                <GripVertical size={12} />
+              </span>
+              <span className="w-5 shrink-0 text-right font-mono text-xs text-ink-3">{level}</span>
+              <input
+                key={levelNames[String(level)] ?? ""}
+                autoFocus={level === depth}
+                defaultValue={levelNames[String(level)] ?? ""}
+                maxLength={30}
+                aria-label={t`第 ${level} 层的名字`}
+                placeholder={level === 0 ? t`如：人生` : level === 1 ? t`如：领域` : level === 2 ? t`如：项目` : level === 3 ? t`如：任务` : ""}
+                onBlur={(e) => {
+                  const v = e.currentTarget.value.trim();
+                  if (v === (levelNames[String(level)] ?? "")) return;
+                  const next = { ...levelNames };
+                  if (v) next[String(level)] = v;
+                  else delete next[String(level)];
+                  save(next);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                  // ⌥↑ / ⌥↓：键盘换层
+                  if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+                    e.preventDefault();
+                    const to = level + (e.key === "ArrowUp" ? -1 : 1);
+                    if (to >= 0 && to <= max) moveName(level, to);
+                  }
+                }}
+                className="h-7 min-w-0 flex-1 rounded-sm bg-transparent px-1.5 text-sm text-ink outline-none ring-1 ring-line placeholder:text-ink-3 focus:ring-ink-3"
+              />
+            </div>
+          ))}
+        </Popover>
+      )}
+    </div>
+  );
+}
+
 /** 依赖：显示这个任务在等的任务（没完成的用 warning 点标出），可以加和删 */
 function Deps({ ctx, task }: { ctx: Ctx; task: Task }) {
   const { t } = useLingui();
@@ -2529,10 +2808,12 @@ function Deps({ ctx, task }: { ctx: Ctx; task: Task }) {
     .slice(0, 8);
   return (
     <>
+      {/* 依赖多了放不下时只裁掉标签，后面的「+」一直留在格子里 */}
+      <div className="flex min-w-0 items-center gap-1 overflow-hidden" title={task.dependsOn.map((d) => d.title).join("\n") || undefined}>
       {task.dependsOn.map((d) => {
         const done = d.status === "done" || d.status === "cancelled";
         return (
-          <span key={d._id} className="group/dep inline-flex max-w-40 items-center gap-1 rounded-sm bg-fill px-1.5 py-0.5 text-xs text-ink-2">
+          <span key={d._id} className="group/dep inline-flex max-w-40 shrink-0 items-center gap-1 rounded-sm bg-fill px-1.5 py-0.5 text-xs text-ink-2">
             {!done && <span className="size-1.5 shrink-0 rounded-full bg-warning" />}
             <span className="truncate">{d.title}</span>
             <button
@@ -2546,7 +2827,8 @@ function Deps({ ctx, task }: { ctx: Ctx; task: Task }) {
           </span>
         );
       })}
-      <div className="relative">
+      </div>
+      <div className="relative shrink-0">
         <button
           type="button"
           aria-label={t`加依赖`}
@@ -2726,7 +3008,7 @@ function Board({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
   };
   const lanes: Status[] = ["in_progress", "blocked", "pending", "backlog"];
   return (
-    <div className="-mx-2 flex gap-4 overflow-x-auto px-2 pb-6">
+    <div className="-mx-2 flex flex-1 gap-4 overflow-x-auto px-2 pb-6">
       {columns.map((col) => (
         <section key={col.key} className="w-72 shrink-0">
           <header className="flex items-baseline gap-2 px-1 pb-2 pt-1 text-sm">

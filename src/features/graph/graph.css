@@ -1,0 +1,70 @@
+/* 图（React Flow）的样式：只用 design tokens（DESIGN.md），不用 React Flow 自带的主题 */
+
+/* 思维导图的连接点只用来定位线，看不见也点不到 */
+.lifeos-graph .react-flow__handle:not(.lifeos-port) {
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 依赖图的连接点：悬停节点时出现，从这里拖线 */
+.lifeos-graph .lifeos-port {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--color-canvas);
+  border: 1.5px solid var(--color-ink-3);
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.lifeos-graph .react-flow__node:hover .lifeos-port,
+.lifeos-graph .react-flow__node.selected .lifeos-port,
+.lifeos-graph .react-flow.connecting .lifeos-port {
+  opacity: 1;
+}
+.lifeos-graph .lifeos-port:hover,
+.lifeos-graph .lifeos-port.connectingto,
+.lifeos-graph .lifeos-port.valid {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.lifeos-graph .react-flow__edge-path,
+.lifeos-graph .react-flow__connection-path {
+  stroke: var(--color-ink-3);
+  stroke-opacity: 0.55;
+  stroke-width: 1.5;
+  fill: none;
+}
+.lifeos-graph .react-flow__arrowhead polyline {
+  stroke: var(--color-ink-3);
+  fill: var(--color-ink-3);
+}
+/* 同时服务于：虚线 */
+.lifeos-graph .lifeos-serves .react-flow__edge-path {
+  stroke-dasharray: 5 4;
+}
+.lifeos-graph .lifeos-connect-serves .react-flow__connection-path {
+  stroke-dasharray: 5 4;
+}
+.lifeos-graph .react-flow__edge.selected .react-flow__edge-path,
+.lifeos-graph .react-flow__edge:focus-visible .react-flow__edge-path {
+  stroke: var(--color-accent);
+  stroke-opacity: 1;
+  stroke-width: 2;
+}
+.lifeos-graph .react-flow__edge {
+  cursor: pointer;
+}
+
+.lifeos-graph .react-flow__node {
+  cursor: default;
+}
+.lifeos-graph .react-flow__node.dragging {
+  cursor: grabbing;
+  z-index: 10 !important;
+}

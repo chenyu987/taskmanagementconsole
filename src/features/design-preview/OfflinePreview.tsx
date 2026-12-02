@@ -15,7 +15,7 @@ const OFFLINE_NOTE = [
 
 /**
  * 设计确认 / 截图用：离线时的样子（PWA 离线快照）。打开方式：本地 /?preview=offline，
- * 加 #/tasks 看离线的任务表（快照里没有任务时是空表）；/?preview=offline&empty 看这台设备还没存过数据时的提示。
+ * 默认是离线的任务表（快照里没有任务时是空表），加 #/today 看今日视图；/?preview=offline&empty 看这台设备还没存过数据时的提示。
  */
 export default function OfflinePreview() {
   const route = useHashRoute();

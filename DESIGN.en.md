@@ -41,6 +41,7 @@ References: Notion's content-first layout, Robinhood's data presentation and int
 
 - One neutral gray scale plus one accent color.
 - Status colors (success / warning / error) only where they carry meaning.
+- Exception: "color by type / space" in the diagrams (mind map / tree / dependency graph) uses a set of low-saturation mark colors `mark-1…6` (one set each for light and dark, in `@theme static`). They appear only when the user turns them on under "Style"; the default is no color, and nothing else uses them.
 - Dark mode is supported, with one token set for light and one for dark.
 
 ### Design tokens

@@ -1,5 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { Pencil, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { cn } from "@/lib/utils";
 
@@ -13,8 +14,14 @@ export type MemberItem = {
 };
 
 /** 后端错误码 → 给人看的话 */
-export function memberErrorText(code: string | undefined, action: "invite" | "remove" | "role") {
+export function memberErrorText(code: string | undefined, action: "invite" | "remove" | "role" | "space") {
   switch (code) {
+    case "INVALID_NAME":
+      return tGlobal`空间名不能是空的。`;
+    case "TOO_LONG":
+      return tGlobal`空间名太长了（最多 60 个字）。`;
+    case "TOO_MANY":
+      return tGlobal`空间已经太多了，先整理一下再建。`;
     case "ALREADY_MEMBER":
       return tGlobal`这个邮箱已经在这个空间里了。`;
     case "INVALID_EMAIL":
@@ -26,7 +33,7 @@ export function memberErrorText(code: string | undefined, action: "invite" | "re
     case "LAST_OWNER":
       return tGlobal`每个空间至少要留一个所有者。`;
     case "FORBIDDEN":
-      return tGlobal`只有所有者能管理成员。`;
+      return action === "space" ? tGlobal`只有所有者能改空间名。` : tGlobal`只有所有者能管理成员。`;
     default:
       return tGlobal`没有成功，请重试。`;
   }
@@ -44,6 +51,8 @@ export function MembersView({
   onInvite,
   onRemove,
   onSetRole,
+  onCreateSpace,
+  onRenameSpace,
   onBack,
 }: {
   workspaces: WorkspaceItem[];
@@ -53,6 +62,9 @@ export function MembersView({
   onInvite: (email: string, role: "owner" | "member") => Promise<string | null>;
   onRemove: (id: string) => Promise<string | null>;
   onSetRole: (id: string, role: "owner" | "member") => Promise<string | null>;
+  /** 新建空间（成功后由外面选中新空间），返回错误文字或 null */
+  onCreateSpace: (name: string) => Promise<string | null>;
+  onRenameSpace: (name: string) => Promise<string | null>;
   onBack?: () => void;
 }) {
   const { t } = useLingui();
@@ -63,6 +75,22 @@ export function MembersView({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** 正在输入的新空间名 / 新名字（null = 没在编辑） */
+  const [newSpace, setNewSpace] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+
+  const createSpace = async (e: FormEvent) => {
+    e.preventDefault();
+    const name = newSpace?.trim();
+    if (!name) return setNewSpace(null);
+    if (await run(() => onCreateSpace(name), t`已新建空间「${name}」。现在只有你能看到，可以在下面邀请别人。`)) setNewSpace(null);
+  };
+  const renameSpace = async (e: FormEvent) => {
+    e.preventDefault();
+    const name = renaming?.trim();
+    if (!name || name === ws?.name) return setRenaming(null);
+    if (await run(() => onRenameSpace(name))) setRenaming(null);
+  };
 
   const run = async (fn: () => Promise<string | null>, ok?: string) => {
     setPending(true);
@@ -105,6 +133,9 @@ export function MembersView({
       <p className="mt-2 text-sm text-ink-3">
         <Trans>成员能看到并编辑所在空间里的全部内容，看不到其他空间。</Trans>
       </p>
+      <p className="mt-1 text-sm text-ink-3">
+        <Trans>空间决定谁能看到；只是自己的分类（求职、健康……）用任务的「领域」就行，需要让另一组人看到时才建新空间。</Trans>
+      </p>
 
       <div className="mt-8 flex gap-5 text-sm" role="tablist" aria-label={t`空间`}>
         {workspaces.map((w) => (
@@ -115,6 +146,7 @@ export function MembersView({
             aria-selected={w._id === selectedId}
             onClick={() => {
               onSelect(w._id);
+              setRenaming(null);
               setError(null);
               setNotice(null);
             }}
@@ -126,10 +158,87 @@ export function MembersView({
             {w.name}
           </button>
         ))}
+        {newSpace === null ? (
+          <button
+            type="button"
+            onClick={() => {
+              setNewSpace("");
+              setRenaming(null);
+              setError(null);
+              setNotice(null);
+            }}
+            className="flex items-center gap-1 text-ink-3 transition-colors duration-150 hover:text-ink"
+          >
+            <Plus size={14} />
+            <Trans>新建空间</Trans>
+          </button>
+        ) : (
+          <form onSubmit={createSpace} className="flex items-center gap-2">
+            <input
+              autoFocus
+              value={newSpace}
+              maxLength={60}
+              aria-label={t`新空间的名字`}
+              placeholder={t`新空间的名字`}
+              onChange={(e) => setNewSpace(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setNewSpace(null)}
+              onBlur={() => !newSpace.trim() && setNewSpace(null)}
+              className="h-7 w-40 rounded-sm border border-line bg-canvas px-2 text-sm text-ink outline-none placeholder:text-ink-3 focus:border-ink-3"
+            />
+            <button type="submit" disabled={pending} className="text-ink-2 transition-colors duration-150 hover:text-ink disabled:opacity-50">
+              <Trans>建好</Trans>
+            </button>
+          </form>
+        )}
       </div>
 
+      {ws && (
+        <div className="mt-6 flex items-center gap-2">
+          {renaming === null ? (
+            <>
+              <h2 className="text-lg font-semibold text-ink">{ws.name}</h2>
+              {isOwner && (
+                <button
+                  type="button"
+                  aria-label={t`改空间名`}
+                  title={t`改空间名`}
+                  onClick={() => {
+                    setRenaming(ws.name);
+                    setNewSpace(null);
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+                >
+                  <Pencil size={14} />
+                </button>
+              )}
+            </>
+          ) : (
+            <form onSubmit={renameSpace} className="flex items-center gap-2">
+              <input
+                autoFocus
+                value={renaming}
+                maxLength={60}
+                aria-label={t`空间名`}
+                onChange={(e) => setRenaming(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+                onFocus={(e) => e.currentTarget.select()}
+                className="h-9 w-64 rounded-md border border-line bg-canvas px-3 text-lg font-semibold text-ink outline-none focus:border-ink-3"
+              />
+              <button type="submit" disabled={pending} className="text-sm text-ink-2 transition-colors duration-150 hover:text-ink disabled:opacity-50">
+                <Trans>保存</Trans>
+              </button>
+              <button type="button" onClick={() => setRenaming(null)} className="text-sm text-ink-3 transition-colors duration-150 hover:text-ink">
+                <Trans>取消</Trans>
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
       {isOwner && (
-        <form onSubmit={submit} className="mt-8 flex gap-2">
+        <form onSubmit={submit} className="mt-4 flex gap-2">
           <input
             type="email"
             required

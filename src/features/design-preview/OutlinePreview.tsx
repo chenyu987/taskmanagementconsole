@@ -2,6 +2,7 @@ import { generateKeyBetween } from "fractional-indexing";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { NoteDrawer } from "@/features/notes/NoteDrawer";
 import { OutlineView, type OutlineActions } from "@/features/outline/OutlineView";
+import { LAYERS_ROOT, layersNodes } from "./layersSeed";
 import type { OutlineNode, Status } from "@/features/outline/tree";
 
 const PreviewNote = lazy(() => import("./PreviewNote").then((m) => ({ default: m.PreviewNote })));
@@ -35,7 +36,7 @@ const SEED: Seed[] = [
   ["idea", "life", "想法：做一个雪场天气提醒", "bullet", "p"],
 ];
 
-function seedNodes(): OutlineNode[] {
+export function seedNodes(): OutlineNode[] {
   const last = new Map<string, string | null>();
   return SEED.map(([id, parent, title, type, ws, status, collapsed]) => {
     const key = generateKeyBetween(last.get(parent ?? "") ?? null, null);
@@ -45,7 +46,7 @@ function seedNodes(): OutlineNode[] {
 }
 
 /** 和服务端 lib/rollup.ts 同样的规则，在内存里现算 */
-function withRollups(nodes: OutlineNode[]): OutlineNode[] {
+export function withRollups(nodes: OutlineNode[]): OutlineNode[] {
   const kids = new Map<string, OutlineNode[]>();
   for (const n of nodes) if (n.parentId) kids.set(n.parentId, [...(kids.get(n.parentId) ?? []), n]);
   const memo = new Map<string, { done: number; total: number }>();
@@ -71,8 +72,13 @@ function withRollups(nodes: OutlineNode[]): OutlineNode[] {
 
 let counter = 0;
 
-export default function OutlinePreview() {
-  const [nodes, setNodes] = useState<(OutlineNode & { deleted?: boolean })[]>(seedNodes);
+/** 分层示例的大纲版：/?preview=layersoutline，数据和 /?preview=layers 同一份 */
+export function LayersOutlinePreview() {
+  return <OutlinePreview seed={layersNodes} rootId={LAYERS_ROOT} />;
+}
+
+export default function OutlinePreview({ seed = seedNodes, rootId = "life" }: { seed?: () => OutlineNode[]; rootId?: string }) {
+  const [nodes, setNodes] = useState<(OutlineNode & { deleted?: boolean })[]>(seed);
   const [zoomId, setZoomId] = useState<string | null>(null);
 
   const live = useMemo(() => withRollups(nodes.filter((n) => !n.deleted)), [nodes]);
@@ -162,7 +168,7 @@ export default function OutlinePreview() {
 
   return (
     <OutlineView
-      rootIds={["life"]}
+      rootIds={[rootId]}
       nodes={live}
       workspaces={{ p: "私人", e: "EverHarvest" }}
       zoomId={zoomId}

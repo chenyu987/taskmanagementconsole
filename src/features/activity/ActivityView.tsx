@@ -1,9 +1,11 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChevronLeft } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { AI_ASSIGNEE, PRIORITIES, type Person, type Status } from "@/features/tasks/model";
 import { statusLabel } from "@/features/tasks/TasksView";
+import { SpacePicker } from "@/features/tasks/SpacePicker";
+import { inSpaces, useCurrentSpaces } from "@/lib/currentSpace";
 import { cn } from "@/lib/utils";
 
 /**
@@ -57,9 +59,9 @@ export function ActivityView({
   now?: Date;
 }) {
   const { t } = useLingui();
-  const [space, setSpace] = useState<string | null>(null);
+  const [spaces, setSpaces] = useCurrentSpaces(workspaces);
   const names = useMemo(() => new Map(people.map((p) => [p.userId, p.name])), [people]);
-  const rows = useMemo(() => (items ?? []).filter((i) => !space || i.workspaceId === space), [items, space]);
+  const rows = useMemo(() => (items ?? []).filter((i) => inSpaces(spaces, i.workspaceId)), [items, spaces]);
   const days = useMemo(() => groupByDay(rows), [rows]);
 
   const tab = (on: boolean) =>
@@ -88,18 +90,8 @@ export function ActivityView({
           </button>
         </nav>
         {workspaces.length > 1 && (
-          <div className="ml-auto flex gap-1 text-sm" role="group" aria-label={t`空间`}>
-            {[null, ...workspaces.map((w) => w._id)].map((id) => (
-              <button
-                key={id ?? "all"}
-                type="button"
-                aria-pressed={space === id}
-                onClick={() => setSpace(id)}
-                className={cn("rounded-sm px-2 py-1 transition-colors duration-150", space === id ? "text-ink" : "text-ink-3 hover:text-ink")}
-              >
-                {id ? workspaces.find((w) => w._id === id)?.name : <Trans>全部空间</Trans>}
-              </button>
-            ))}
+          <div className="ml-auto">
+            <SpacePicker workspaces={workspaces} value={spaces} onChange={setSpaces} />
           </div>
         )}
       </header>

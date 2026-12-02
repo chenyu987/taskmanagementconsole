@@ -65,7 +65,10 @@ export function TaskDetailView({
   const space = task.area?.title ?? wsName[task.workspaceId];
 
   return (
-    <aside
+    <>
+      {/* 点抽屉外面（左边的表格 / 大纲）只是关掉抽屉，这一下不会点到下面的东西；透明，不变暗 */}
+      <div aria-hidden className="fixed inset-0 z-30" onClick={onClose} />
+      <aside
       role="dialog"
       aria-label={t`任务详情`}
       className="fixed inset-y-0 right-0 z-30 flex w-full max-w-2xl flex-col bg-raised shadow-pop"
@@ -74,7 +77,7 @@ export function TaskDetailView({
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold leading-7 text-ink">{task.title || t`（无标题）`}</h2>
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-3">
-            <span>{statusLabel(task.status)}</span>
+            {task.status && <span>{statusLabel(task.status)}</span>}
             {assignee && <span>{assignee}</span>}
             {space && <span>{space}</span>}
             {task.project && <span>{task.project.title}</span>}
@@ -187,7 +190,8 @@ export function TaskDetailView({
           </ol>
         )}
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }
 

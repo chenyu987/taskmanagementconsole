@@ -172,10 +172,14 @@ export default defineSchema({
   // 节点在各张图上的坐标（三张图各自一份）
   nodeLayouts: defineTable({
     nodeId: v.id("nodes"),
+    // 节点所在空间（权限规则 7：按空间 + 图取一张图的全部坐标；随节点，节点只能在空间内移动）
+    workspaceId: v.optional(v.id("workspaces")),
     view: graphView,
     x: v.number(),
     y: v.number(),
-  }).index("by_node_view", ["nodeId", "view"]),
+  })
+    .index("by_node_view", ["nodeId", "view"])
+    .index("by_workspace_view", ["workspaceId", "view"]),
 
   comments: defineTable({
     nodeId: v.id("nodes"),

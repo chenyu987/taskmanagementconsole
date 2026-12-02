@@ -1,5 +1,7 @@
 import { ConvexError, v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { assertWorkspace } from "./lib/access";
 import { authedMutation, authedQuery } from "./lib/functions";
 
 /**
@@ -10,7 +12,14 @@ import { authedMutation, authedQuery } from "./lib/functions";
 const TASKS_VIEW = "tasks";
 const MAX_BYTES = 64 * 1024;
 
-type Settings = { views?: unknown; widths?: Record<string, number>; layouts?: unknown; names?: Record<string, string> };
+type Settings = {
+  views?: unknown;
+  widths?: Record<string, number>;
+  layouts?: unknown;
+  names?: Record<string, string>;
+  /** 层级名字：空间 id → { 层级号 → 名字 } */
+  levelNamesBySpace?: Record<string, Record<string, string>>;
+};
 
 async function row(ctx: QueryCtx | MutationCtx, userId: string) {
   return await ctx.db
@@ -93,5 +102,55 @@ export const saveNames = authedMutation({
     const entries = Object.entries(names);
     if (entries.length > MAX_COLUMNS || entries.some(([k, n]) => k.length > 64 || n.length > 60)) throw new ConvexError({ code: "TOO_LONG" });
     await patchSettings(ctx, ctx.viewer.userId, { names: Object.fromEntries(entries.filter(([, n]) => n.trim()).map(([k, n]) => [k, n.trim()])) });
+  },
+});
+
+/**
+ * 「层级」列每一层的名字（如 0 = 人生、1 = 领域、2 = 项目、3 = 任务）：{ 层级数字: 名字 }，每人一份。
+ * 层级按读者看得到的树算（cxuq 从 EverHarvest 根算起），所以名字也是每人自己起。
+ */
+const MAX_LEVEL = 50;
+const MAX_LEVEL_NAME = 30;
+
+/** 层级名字：层级号（"0"…"50"）→ 名字（最多 30 字），空名字去掉；不合法抛 INVALID_VALUE / TOO_LONG */
+export function cleanLevelNames(names: Record<string, string>): Record<string, string> {
+  const entries = Object.entries(names);
+  if (entries.length > MAX_LEVEL + 1) throw new ConvexError({ code: "TOO_LONG" });
+  const clean: Record<string, string> = {};
+  for (const [k, n] of entries) {
+    const level = Number(k);
+    if (!Number.isInteger(level) || level < 0 || level > MAX_LEVEL || String(level) !== k) throw new ConvexError({ code: "INVALID_VALUE" });
+    if (n.trim().length > MAX_LEVEL_NAME) throw new ConvexError({ code: "TOO_LONG" });
+    if (n.trim()) clean[k] = n.trim();
+  }
+  return clean;
+}
+
+/**
+ * 层级的名字，按空间分开（LYC 2026-12-02：一个空间的层级名字不能影响别的空间）。
+ * 每人一份：空间 id → { 层级号 → 名字 }。只返回读者现在还在的空间（被移出的空间的名字不再给）。
+ */
+export const levelNames = authedQuery({
+  args: {},
+  handler: async (ctx) => {
+    const all = ((await row(ctx, ctx.viewer.userId))?.settings as Settings | undefined)?.levelNamesBySpace ?? {};
+    return Object.fromEntries(Object.entries(all).filter(([ws]) => ctx.viewer.workspaceIds.has(ws as Id<"workspaces">)));
+  },
+});
+
+/** 写某人在某个空间的层级名字（调用方负责检查权限）；名字全空就删掉这个空间的设置 */
+export async function writeLevelNames(ctx: MutationCtx, userId: string, workspaceId: Id<"workspaces">, names: Record<string, string>) {
+  const clean = cleanLevelNames(names);
+  const all = { ...(((await row(ctx, userId))?.settings as Settings | undefined)?.levelNamesBySpace ?? {}) };
+  if (Object.keys(clean).length) all[workspaceId] = clean;
+  else delete all[workspaceId];
+  await patchSettings(ctx, userId, { levelNamesBySpace: all });
+}
+
+export const saveLevelNames = authedMutation({
+  args: { workspaceId: v.id("workspaces"), names: v.record(v.string(), v.string()) },
+  handler: async (ctx, { workspaceId, names }) => {
+    assertWorkspace(ctx.viewer, workspaceId);
+    await writeLevelNames(ctx, ctx.viewer.userId, workspaceId, names);
   },
 });

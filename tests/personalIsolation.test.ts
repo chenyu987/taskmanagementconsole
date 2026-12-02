@@ -508,3 +508,88 @@ describe("自定义属性（properties.list / setValue，tasks.list 的 props，
     expect(await cxuq.query(api.savedViews.names, {})).toEqual({});
   });
 });
+
+describe("图的坐标（graph.layouts / saveLayouts / clearLayouts）", () => {
+  test("cxuq 读不到私人节点的坐标，也写不了、清不了", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild];
+    await lyc.mutation(api.graph.saveLayouts, {
+      view: "mindmap",
+      positions: [
+        { nodeId: ids.personalChild, x: 10, y: 20 },
+        { nodeId: ids.teamChild, x: 30, y: 40 },
+      ],
+    });
+    const mine = await cxuq.query(api.graph.layouts, { view: "mindmap" });
+    expect(mine).toEqual([{ nodeId: ids.teamChild, x: 30, y: 40 }]);
+    expectNoPrivateData(mine, privateIds);
+    expect(await lyc.query(api.graph.layouts, { view: "mindmap" })).toHaveLength(2);
+    // 别的图没有坐标
+    expect(await lyc.query(api.graph.layouts, { view: "tree" })).toEqual([]);
+
+    await expectError(cxuq.mutation(api.graph.saveLayouts, { view: "mindmap", positions: [{ nodeId: ids.personalChild, x: 0, y: 0 }] }), "NOT_FOUND");
+    await expectError(cxuq.mutation(api.graph.clearLayouts, { view: "mindmap", nodeIds: [ids.personalChild] }), "NOT_FOUND");
+    // cxuq 可以改 EverHarvest 节点的坐标，LYC 看到同一个位置
+    await cxuq.mutation(api.graph.saveLayouts, { view: "mindmap", positions: [{ nodeId: ids.teamChild, x: 1, y: 2 }] });
+    expect(await lyc.query(api.graph.layouts, { view: "mindmap" })).toContainEqual({ nodeId: ids.teamChild, x: 1, y: 2 });
+    await cxuq.mutation(api.graph.clearLayouts, { view: "mindmap", nodeIds: [ids.teamChild] });
+    expect(await lyc.query(api.graph.layouts, { view: "mindmap" })).toEqual([{ nodeId: ids.personalChild, x: 10, y: 20 }]);
+  });
+
+  test("回收站里的节点坐标不返回；坐标值要是有限数", async () => {
+    const { lyc, ids } = await setup();
+    await lyc.mutation(api.graph.saveLayouts, { view: "mindmap", positions: [{ nodeId: ids.teamChild, x: 5, y: 5 }] });
+    await lyc.mutation(api.nodes.remove, { nodeId: ids.teamChild });
+    expect(await lyc.query(api.graph.layouts, { view: "mindmap" })).toEqual([]);
+    await expect(lyc.mutation(api.graph.saveLayouts, { view: "mindmap", positions: [{ nodeId: ids.personalChild, x: Infinity, y: 0 }] })).rejects.toThrow();
+  });
+
+  test("graph.links：cxuq 看不到一端是私人节点的连线；也加不了、删不了", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild];
+    const cross = await lyc.mutation(api.links.addServes, { fromId: ids.personalChild, toId: ids.teamChild });
+    const dep = await lyc.mutation(api.links.addDependency, { fromId: ids.teamChild, toId: ids.personalChild });
+    const team = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "团队任务" });
+    const teamLink = await cxuq.mutation(api.links.addDependency, { fromId: team, toId: ids.teamChild });
+    const mine = await cxuq.query(api.graph.links, {});
+    expect(mine.map((l) => l._id)).toEqual([teamLink]);
+    expectNoPrivateData(mine, [...privateIds, cross, dep]);
+    expect((await lyc.query(api.graph.links, {})).map((l) => l._id).sort()).toEqual([cross, dep, teamLink].sort());
+    await expectError(cxuq.mutation(api.links.addServes, { fromId: ids.teamChild, toId: ids.personalChild }), "NOT_FOUND");
+    await expectError(cxuq.mutation(api.links.remove, { linkId: cross }), "NOT_FOUND");
+  });
+
+  test("graph.style：每人一份，cxuq 读不到 LYC 的样式；不认识的值被拒绝", async () => {
+    const { lyc, cxuq } = await setup();
+    expect(await lyc.query(api.graph.style, {})).toBeNull();
+    await lyc.mutation(api.graph.saveStyle, { style: { colorBy: "type", shape: "pill", edge: "step" } });
+    expect(await lyc.query(api.graph.style, {})).toEqual({ colorBy: "type", shape: "pill", edge: "step" });
+    expect(await cxuq.query(api.graph.style, {})).toBeNull();
+    await cxuq.mutation(api.graph.saveStyle, { style: { colorBy: "none", shape: "plain", edge: "curve" } });
+    expect(await lyc.query(api.graph.style, {})).toEqual({ colorBy: "type", shape: "pill", edge: "step" });
+    await expect(
+      lyc.mutation(api.graph.saveStyle, { style: { colorBy: "rainbow", shape: "pill", edge: "step" } as never }),
+    ).rejects.toThrow();
+  });
+
+  test("savedViews.levelNames：按空间分开、每人一份；cxuq 读不到 LYC 的，也写不进私人空间；层级号和长度要合法", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    expect(await lyc.query(api.savedViews.levelNames, {})).toEqual({});
+    await lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.personalWs, names: { "0": ` 人生 ${SECRET} `, "3": "任务", "4": "  " } });
+    await lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.teamWs, names: { "1": "项目" } });
+    expect(await lyc.query(api.savedViews.levelNames, {})).toEqual({ [ids.personalWs]: { "0": `人生 ${SECRET}`, "3": "任务" }, [ids.teamWs]: { "1": "项目" } });
+    // cxuq 自己的一份是空的，看不到 LYC 的；私人空间他写不进去（NOT_FOUND）
+    expectNoPrivateData(await cxuq.query(api.savedViews.levelNames, {}), [ids.personalWs]);
+    expect(await cxuq.query(api.savedViews.levelNames, {})).toEqual({});
+    await expectError(cxuq.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.personalWs, names: { "1": "x" } }), "NOT_FOUND");
+    await cxuq.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.teamWs, names: { "2": "任务" } });
+    expect(await cxuq.query(api.savedViews.levelNames, {})).toEqual({ [ids.teamWs]: { "2": "任务" } });
+    expect((await lyc.query(api.savedViews.levelNames, {}))[ids.teamWs]).toEqual({ "1": "项目" });
+    // 全部清空 = 删掉这个空间的设置
+    await lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.teamWs, names: {} });
+    expect(Object.keys(await lyc.query(api.savedViews.levelNames, {}))).toEqual([ids.personalWs]);
+    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.personalWs, names: { x: "a" } }), "INVALID_VALUE");
+    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.personalWs, names: { "51": "a" } }), "INVALID_VALUE");
+    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.personalWs, names: { "1": "a".repeat(31) } }), "TOO_LONG");
+  });
+});

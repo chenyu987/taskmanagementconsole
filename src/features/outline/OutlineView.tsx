@@ -107,6 +107,7 @@ export function OutlineView({
   actions,
   onBack,
   renderNote,
+  toolbar,
 }: {
   rootIds: string[];
   nodes: OutlineNode[] | undefined;
@@ -118,6 +119,8 @@ export function OutlineView({
   onBack?: () => void;
   /** 节点的长笔记（右侧抽屉），由真数据页或示例页提供；不传就没有笔记入口 */
   renderNote?: (node: OutlineNode, close: () => void) => ReactNode;
+  /** 右上角额外的控件（真数据页放空间筛选） */
+  toolbar?: ReactNode;
 }) {
   const { t } = useLingui();
   const tree = useMemo(() => buildTree(nodes ?? [], rootIds), [nodes, rootIds]);
@@ -286,7 +289,8 @@ export function OutlineView({
             </>
           )}
         </nav>
-        <div className="flex shrink-0 gap-5 text-sm text-ink-3">
+        <div className="flex shrink-0 items-baseline gap-5 text-sm text-ink-3">
+          {toolbar}
           <button
             type="button"
             onClick={() => setShowKeys((v) => !v)}

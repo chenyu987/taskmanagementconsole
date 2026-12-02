@@ -14,8 +14,9 @@
 - **类型只是标签**：vision / area / project / task / bullet / note 等可以随时修改，要点可以直接升级成任务。
 - 随时可以在任何节点上方插入新的父节点。
 - 每个节点有一个主父节点，另外可以用「同时服务于」（serves）连线关联到别的节点；依赖用 depends_on 连线。
-- 进度自动向上汇总。默认首页是「今天要做什么」，整棵树是地图视图。
-- **LYC 看全部、cxuq 只看公司**（LYC 的硬性需求）：LYC 打开今日视图、任务列表、看板时，私人和 EverHarvest 的任务**合在一个视图里**，和他现在 Notion 里 Tasks 数据库的样子一样（一张表，每行标出属于哪个空间，可按空间筛选），不需要来回切换空间。cxuq 登录时只看到 LYC 允许他看的公司（EverHarvest）任务。由 LYC 决定每个人能看哪些空间（实现方式就是工作区成员资格，见「权限规则」；在「空间与成员」页面（`#/members`）里邀请、移除、改角色）。
+- 进度自动向上汇总。首页是任务表（像 LYC 的 Notion Tasks，几个空间的任务放在一张表里；LYC 2026-12-03），「今天要做」是表里的一个视图，另有今日页 `#/today`；整棵树是地图视图。
+- **LYC 看全部、cxuq 只看公司**（LYC 的硬性需求）：LYC 打开今日视图、任务列表、看板时，私人和 EverHarvest 的任务**合在一个视图里**，和他现在 Notion 里 Tasks 数据库的样子一样（一张表，每行标出属于哪个空间，可按空间筛选），不需要来回切换空间。cxuq 登录时只看到 LYC 允许他看的公司（EverHarvest）任务。由 LYC 决定每个人能看哪些空间（实现方式就是工作区成员资格，见「权限规则」；在「空间与成员」页面（`#/members`）里新建空间、改名、邀请、移除、改角色；任务表右上角的空间筛选里也能直接「+ 新建空间」，建好后自动筛到这个空间）。**当前空间（LYC 2026-12-03）**：今日、任务表、思维导图、树状图、大纲、依赖图、变更记录右上角是同一个空间筛选（`SpacePicker`），是一个下拉、可以勾选多个空间（空间多了也只占一个按钮），一个都不勾 = 全部空间；勾一次各页都跟着变（存在这台设备上，`src/lib/currentSpace.ts`）。只勾一个空间时，图和大纲从这个空间的根开始画；勾了几个就把这几棵并排画（挂在另一个勾选空间下面的不重复画）。
+- **空间 ≠ 领域**（LYC 2026-12-02 确认）：空间决定谁能看到（权限边界，一个任务只属于一个空间）；领域只是自己的分类标签（可多选，不影响谁能看到）。需要让另一组人看到时才建新空间，自己的分类用领域。删除空间以后单独设计（会连带整棵子树）。
 - 做这个项目的核心原因是图（diagram）要能好好定制。
 - 技术选择以长期最优为准，有更好的方案主动提出来。
 
@@ -51,23 +52,26 @@ convex/
   lib/activity.ts      写变更记录（所有改节点的入口都调用；同人同节点 10 分钟内的修改合并成一条）
   admin.ts             internal：初始化工作区（命令行运行）
   notionImport.ts      internal：从 Notion Tasks / Projects 导入（按 notionPageId 去重，可重复运行）
+  spaceImport.ts       internal：把一棵树导入成一个新的独立空间（数据从命令行传入，不写在代码里；同名空间不重复导入）
   memberships.ts       认领邀请
   prefs.ts             每个用户自己的界面偏好（语言）
+  workspaces.ts        空间本身：create（建的人是唯一所有者，根节点挂在「只有你一个人的顶层空间」最后面）/ rename（只有所有者；根节点标题和旧空间名一样时一起改）
   members.ts           成员管理：列表 / 邀请 / 移除 / 改角色（owner 才能改；守挂载规则和「至少一个所有者」）
   nodes.ts             节点读写：get / listChildren / outline（大纲整棵树）/ create / update / move / remove / restore
   areas.ts             领域多选：options（读者各空间的 area 节点）/ set（读者看不到的已有领域保留）
   properties.ts        自定义属性（任务表的列）：list / create / update / duplicate / remove / restore / setValue（属性属于一个空间，值存在 nodes.props）
   tasks.ts             多维表格：list（跨空间合并的任务行，含所属项目 / 上一层 / 下一层 / 层级 / 依赖 / 未完成依赖数）/ people（可指派的人）/ projects / parentOptions（改上一层的候选）
   today.ts             今日视图（首页）：逾期 / 今天要做 / 今天完成 / 进行中的项目 / 愿景，跨空间合并
-  links.ts             依赖连线：addDependency / remove（两端都要有权限；拒绝自连和直接成环）
+  links.ts             连线：addDependency / addServes / remove（两端都要有权限；拒绝自连；依赖拒绝任何长度的环 CYCLE）
   viewer.ts            当前用户和所在空间
   exportData.ts        导出 JSON：当前用户能看到的全部数据（格式见 docs/export-format.md）
   activity.ts          读变更记录：recent（昨天到今天 / 最近 7 天，#/activity）/ forNode（任务详情里的历史）
   comments.ts          评论：list / add / remove（跟随节点权限；只有作者能删）
   notes.ts             长笔记（prosemirror-sync 协同编辑，文档 id = 节点 id）：checkRead / checkWrite 走 lib/access，快照写 noteText + 变更记录
-  savedViews.ts        任务表的个人设置：命名视图 get / save，列宽 widths / saveWidths，每个视图的列设置 layouts / saveLayouts，内置列改的名字 names / saveNames（存在 viewPrefs 里 view = "tasks"，每人只读写自己的）
+  graph.ts             图的坐标（nodeLayouts）：layouts（按读者每个空间 + 图取）/ saveLayouts / clearLayouts（每个节点 assertNode）/ links（读者看得到两端的依赖和「同时服务于」连线）/ style、saveStyle（自己的图样式，存在 viewPrefs 的 view = "graphStyle"）
+  savedViews.ts        任务表的个人设置：命名视图 get / save，列宽 widths / saveWidths，每个视图的列设置 layouts / saveLayouts，内置列改的名字 names / saveNames，层级的名字 levelNames / saveLevelNames（按空间分开）（存在 viewPrefs 里 view = "tasks"，每人只读写自己的）
 tests/                 Vitest + convex-test；fixtures.ts 造 lyc / cxuq 两个身份
-src/                   前端（features/ 按功能分目录；lib/useHashRoute.ts 是极简 hash 路由，如 #/members、#/tasks；lib/i18n.ts 语言切换；features/tasks/ 是表格和看板，model.ts 放筛选 / 排序 / 分组纯函数）
+src/                   前端（features/ 按功能分目录；lib/useHashRoute.ts 是极简 hash 路由，如 #/members、#/tasks；lib/i18n.ts 语言切换；features/tasks/ 是表格和看板，model.ts 放筛选 / 排序 / 分组纯函数；features/graph/ 是图，mindmap.ts 放展开 / 分边 / 拖放规则和 ELK 自动布局，style.ts 放图的样式设置）
   locales/{zh-CN,en}/messages.po   界面翻译文件（`npm run i18n:extract` 生成）
 docs/decisions/        ADR
 ```
@@ -94,7 +98,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 
 - **一份数据，多种视图**：表格、看板、时间线都是同一批节点（`nodes`）的不同视图，不另建表。视图配置（显示哪些列、列宽、筛选、排序、分组）按用户保存在 `viewPrefs`，可以存多个命名视图。
 - **列**（全部对应节点字段）：标题、状态、负责人、领域（对应 Notion 的 Area：最近的 type=area 祖先，EverHarvest 的根就是一个领域；空间改成表格上方的筛选）、优先级 P0/P1/P2、开始、截止、完成日期、预估工时、实际工时、所属项目（最近的 type=project 祖先）、依赖 / 被依赖（`depends_on` 连线）、未完成依赖数（0 = 可以开工）、备注。
-- **状态**：Backlog / Pending / In Progress / Blocked / Done（另有 cancelled）。日期列在前后 5 天内显示「X 天前 / 今天 / X 天后」，否则显示日期。
+- **状态**：Backlog / Pending / In Progress / Blocked / Done（另有 cancelled）。没设状态的任务（type = task）也列在任务表里，状态那格空着（LYC 2026-12-03：状态由自己定，系统不替他填）；没有状态的项目 / 领域等不进任务表。日期列在前后 5 天内显示「X 天前 / 今天 / X 天后」，否则显示日期。
 - **筛选**：AND / OR 组合，可嵌套一层；**排序**：多列，含按状态的自定义顺序（In Progress → Blocked → Pending → Done → Backlog）；**分组**：任一单选列（负责人、状态、空间、优先级、项目），看板支持「分组 + 子分组」（如按人分列、按状态分行）。
 - **要复刻的 Notion 视图**：默认表格（按负责人分组）、按人看板、时间线（开始→截止）、AI 待办、已完成、依赖、待写日历。
 - **权限不变**：表格只是合并视图的另一种显示，数据仍按「权限规则 7」从 LYC / 成员有权限的空间分别取数；cxuq 打开同一个视图只有 EverHarvest 的行。
@@ -105,16 +109,48 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
   - **Goals 和页面正文（2026-12-02）**：`importGoals` 把 Goals 库建成 `type = "goal"` 的节点（目标，大纲里用标题字体），放在空间根（或「人生」下的同名领域）的最前面；Planned 不设状态（和项目一样不进任务表），In Progress / Achieved → in_progress / done。`importNotes` 把页面正文写成长笔记：正文由 Notion MCP 读出 Markdown，在本机用 `@blocknote/server-util`（不是项目依赖）转成 BlockNote JSON 再传入；已经有笔记的节点不覆盖，所以可以重复运行。项目的 Description、目标的 Metric 也作为笔记正文导入。Logged 留到阶段 6。
 - **领域多选（LYC 2026-12-02）**：领域列可以直接编辑，一个任务可以有多个领域，像 Notion 的多选：点开搜索、勾选 / 取消、标签上的 × 去掉，输入没有的名字回车就新建（建在任务所在空间的根下面，type = area）。存在 `nodes.areaIds`（`convex/areas.ts` 的 options / set）；没设过的任务按树推算（最近的 area 祖先，导入的数据都是这样），设过之后以设的为准、和树上的位置无关。读者只看得到自己空间里的领域；cxuq 改 EverHarvest 任务的领域时，LYC 加的私人领域原样保留。加 / 去掉领域记进变更记录（`area_add` / `area_remove`，只存领域 id，读的时候按权限解析）。筛选里领域的「是 / 不是」= 包含 / 不包含。
 - **指派给还没注册的成员**：`assigneeId = "invite:<邮箱>"`，只能指给该空间里已邀请的人；对方注册认领邀请时（`claimInvitesForUser`）自动换成真正的用户 id。
-- **树结构列（LYC 2026-12-01）**：表格加了「上一层」（直接父节点，点开可在同一空间里换父节点 = `nodes.move`，连同子孙一起移动）、「下一层」（直接子节点）、「层级」（在读者看得到的树里是第几层，空间根 = 0）。层级由树自动算，不手填，不会和真实位置不一致；用 `redactNode` 之后的 depth，所以 cxuq 看到的 EverHarvest 层数从 EverHarvest 根算起，不泄露上面有几层私人节点。
-- **今日视图（2026-12-01）**：首页 `#/` 换成真的今日视图（`convex/today.ts` + `src/features/today/`），和任务表同一套跨空间合并 + 按空间筛选。规则：「我的」= 指派给我或没有指派人；**逾期** = 截止日早于今天且未完成；**今天要做** = 今天到期，或开始日已到且未过截止日，或正在进行，外加今天完成的（打勾留在列表末尾）；**进行中的项目** = type=project、未完成、状态是进行中或已有部分子任务完成；**愿景** = 第一条 type=vision 的非根节点。「今天」按浏览器本地日期，由前端传 `today` 和本地零点时间戳。为此加了 `by_workspace_type` 索引。
+- **树结构列（LYC 2026-12-01）**：表格加了「上一层」（直接父节点，点开可在同一空间里换父节点 = `nodes.move`，连同子孙一起移动）、「下一层」（直接子节点）、「层级」（在读者看得到的树里是第几层，空间根 = 0）。层级由树自动算，不手填，不会和真实位置不一致；用 `redactNode` 之后的 depth，所以 cxuq 看到的 EverHarvest 层数从 EverHarvest 根算起，不泄露上面有几层私人节点。**层级的名字（LYC 2026-12-02）**：层级列显示「数字 + 这一层的名字」（如「3 任务」）；点开给每一层起名字，按住左边的拖动柄上下拖（或 ⌥↑ / ⌥↓）把名字换到别的层，中间的名字依次让开。名字每人一份、**按空间分开**（`savedViews.levelNames` 返回「空间 id → 层级号 → 名字」，层级号 0–50，名字最多 30 字；改的是这个任务所在空间的）：同一个任务在不同人眼里层数不同（cxuq 从 EverHarvest 根算起），不同空间的层也是不同的东西（一个空间第 1 层的名字不能让另一个空间的第 1 层也跟着叫这个名字）。
+- **今日视图（2026-12-01；2026-12-03 起在 `#/today`，首页换成任务表，任务表里另有同样规则的「今天要做」视图，`model.ts` 的 `isTodayTask`）**：真的今日视图（`convex/today.ts` + `src/features/today/`），和任务表同一套跨空间合并 + 按空间筛选。规则：「我的」= 指派给我或没有指派人；**逾期** = 截止日早于今天且未完成；**今天要做** = 今天到期，或开始日已到且未过截止日，或正在进行，外加今天完成的（打勾留在列表末尾）；**进行中的项目** = type=project、未完成、状态是进行中或已有部分子任务完成；**愿景** = 第一条 type=vision 的非根节点。「今天」按浏览器本地日期，由前端传 `today` 和本地零点时间戳。为此加了 `by_workspace_type` 索引。
 - **长笔记（2026-12-02）**：任务详情抽屉最上面是「笔记」，BlockNote 编辑器（`/` 插入标题、列表、待办、引用、代码块；选中文字出格式工具条），多个设备同时编辑由 `@convex-dev/prosemirror-sync` 合并。服务端 `convex/notes.ts`：组件生成的 getSnapshot / submitSnapshot / latestVersion / getSteps / submitSteps 不经过 authedQuery，所以按权限规则 8 在 checkRead / checkWrite 里用 `assertNode`（不是节点 id、无权、在回收站一律 NOT_FOUND）。编辑停下约 1 秒提交快照时，纯文本写进 `nodes.noteText`（供以后全文搜索、导出、表格里的笔记图标 `hasNote`），并记一条变更记录「编辑了笔记」（同一人 10 分钟内合并）。没有笔记的任务显示「写笔记…」，点了才建文档。导出里 `noteDoc` 是完整内容。编辑器按需加载（约 370KB gzip），表情选择器的各语言数据不进 PWA 预缓存。颜色全部映射到 design tokens（`src/features/notes/notes.css`）。**大纲里**：有笔记的行尾有笔记图标，「…」菜单第一项「打开笔记 / 写笔记」，快捷键 ⇧Enter（像 Workflowy），打开右侧笔记抽屉（`NoteDrawer`）；`nodes.outline` 只返回 `hasNote`，不下发笔记全文。**离线编辑**（`src/lib/noteCache.ts`）：在线打开过的笔记在本机存一份副本；离线时任务表可以打开笔记接着写，改动存成草稿并记下离线前的内容（base）；联网后打开这篇笔记时合并：服务器上没被改过就直接换成草稿，别人改过就把草稿接在末尾（前面一行「离线时写的 · 时间」），两边都不丢；离线时新写的笔记联网后自动建文档。退出登录时和离线快照一起清掉。
 - **命名视图（2026-12-01）**：任务表的预设视图后面是自己存的视图，「+」新建，「编辑视图」打开右侧编辑器：名字、表格 / 看板、筛选（全部满足 / 任一满足，可以嵌套一层条件组；字段有状态、负责人、空间、领域、优先级、项目、标题、开始、截止、未完成依赖）、多列排序（正序 / 倒序）、分组。再点一次已选中的视图标签（或右键）弹出菜单：改名、编辑视图、复制视图、删除视图（删除后几秒内可撤销）。改了立刻生效并保存（`convex/savedViews.ts`，存在 `viewPrefs` 的 `view = "tasks"`，每人只看得到自己的）。筛选和排序的纯函数在 `src/features/tasks/views.ts`，读出来的设置先过 `normalizeViews`。在命名视图里新建任务时，「全部满足」里的「负责人 / 状态 / 优先级 是 X」会直接带上。
 - **自定义属性（LYC 2026-12-02，像 Notion 的属性）**：每一列都是一个有类型的属性。类型：文本、数字、单选、多选、状态（选项分「未开始 / 进行中 / 完成」三组）、人员、日期、复选框、链接。表头菜单里：最上面改名字；编辑选项（单选 / 多选 / 状态，状态按组）、更改类型、在左侧 / 右侧插入（多个空间且没筛选空间时先选建在哪个空间）、创建属性副本（连值一起复制）、删除属性（软删除，几秒内可撤销）；筛选 / 排序 / 分组 / 计算和内置列一样（命名视图编辑器里也能选）。
   - 后端 `convex/properties.ts`，表 `properties`（`workspaceId`、`name`、`type`、`options`、`sortKey`、`deletedAt`），值存在 `nodes.props[属性 id]`，`setValue` 按类型检查（`INVALID_VALUE`），人员只能是本空间已加入的成员或 AI，属性只能填在同一个空间的任务上（`CROSS_WORKSPACE`）。每个空间最多 50 个属性。
   - **权限**：属性属于一个空间，只有这个空间的成员看得到它的名字和值（`properties.list` 按空间分别取）。私人空间的属性 cxuq 看不到，EverHarvest 的任务也填不了私人属性；在「全部空间」里别的空间的任务这一格是空的、不能点。改值记进变更记录（`prop_set`，存属性 id，读的时候按权限解析名字，同一人 10 分钟内改同一属性合并）。
   - 内置列（标题、状态、负责人……）类型固定，不能改类型或删除；名字可以改，只影响自己（`savedViews.names`）。内置「状态」的选择器也分成三组：未开始（以后再说、待开始）/ 进行中（进行中、卡住了）/ 完成（完成、取消）。
-  - **列顺序、删除、撤销（LYC 2026-12-02）**：拖动表头的名字换列顺序（标题列固定在最左边），按视图存在 `layouts` 的 `order`。内置属性也能「删除属性」：数据在任务的字段上不动，只是所有视图都不显示（存在 `layouts` 的 `"*"` 键的 hidden 里），工具栏「已隐藏的列」里能加回来。表头上的每个操作（隐藏、排序、分组、计算、冻结、换顺序、改名、改类型、改选项、插入、副本、删除，以及删除视图）都能撤销：做完下面弹出提示带「撤销」，工具栏有撤销按钮，不在输入框里时 ⌘Z / Ctrl+Z 也行；最多记 30 步，只在这次打开页面期间有效。
+  - **列顺序、删除、撤销（LYC 2026-12-02）**：拖动表头的名字换列顺序（标题列固定在最左边），按视图存在 `layouts` 的 `order`。内置属性也能「删除属性」：数据在任务的字段上不动，只是所有视图都不显示（存在 `layouts` 的 `"*"` 键的 hidden 里），工具栏「已隐藏的列」里能加回来。表头上的每个操作（隐藏、排序、分组、计算、冻结、换顺序、改名、改类型、改选项、插入、副本、删除，以及删除视图）都能撤销：做完下面弹出提示带「撤销」，工具栏有撤销按钮，不在输入框里时 ⌘Z / Ctrl+Z 也行；最多记 30 步，存在这台设备上（`src/lib/undoHistory.ts`，按人分开，24 小时内有效），刷新页面后还能撤销，退出登录时和离线快照一起清掉。
+  - 按自定义属性分组时，在某一组下「+ 新建」的任务建在这个属性的空间里，并自动填上这一组的值；命名视图里「全部满足」的自定义属性「是」条件也会带上。
+  - 表头最右边（像 Notion）：「+」新建属性（选空间 → 选类型，加在最后一列），「⋯」列出这个视图的全部属性，点眼睛隐藏 / 显示。
+  - 表格里的弹出菜单（表头菜单、单元格选择器等）画在页面最上层（portal + fixed 定位），不会被表格的横向滚动区域裁掉，下面放不下就往上弹。右侧抽屉（任务详情、笔记）开着时，点抽屉外面只是关掉抽屉，不会点到下面的表格 / 大纲。菜单开着时（像 Notion）点外面只是关掉菜单，不会顺手打开旁边的单元格；再点一次打开它的格子也是关掉。
   - 前端：列 id 是 `p:<属性 id>`（`src/features/tasks/properties.ts`），视图的列顺序存在 `layouts` 的 `order`。改类型时值不动：单选 ↔ 多选 ↔ 状态之间值还读得懂，其他读不懂的显示为空，改回来又出现。
+## 树和图（阶段 2，2026-12-02 开始）
+
+计划：思维导图、树视图、依赖图（React Flow `@xyflow/react` + ELK `elkjs`）；拖动、连线、编辑写回数据库；「同时服务于」连线可见；样式可定制并保存；进度向上汇总。分三步做，合成一个 PR：① 思维导图，② 依赖图，③ 树状图 + 样式设置（都已做）。
+
+- **思维导图**（`#/map`，只看某一枝 `#/map/<节点 id>`；首页「思维导图」）：和大纲同一份数据（`nodes.outline`），折叠就是节点的 `collapsed`，和大纲同步。像 XMind：根在中间，第一层前一半放右边、后一半放左边。每个节点显示状态、进度（`rollup`，数字 + 底边细条）。
+  - 键盘：Tab 加子节点、Enter 加同级（先出现输入框，确认了才新建，打字不会因为等服务器而丢）、双击 / 空格 / F2 改名、Delete 删除（整枝进回收站，可撤销）、方向键在节点间移动、⌘. 折叠。
+  - 拖动：整枝一起动。中心落在另一个节点上 = 移到它下面（`nodes.move`，排在最后，可撤销；跨空间的弹回去并提示）；放在空白处 = 记住位置（`graph.saveLayouts`，view = "mindmap"）。手动位置优先于自动布局，没拖过的子孙跟着祖先平移；「自动排版」清掉这些位置（可撤销）。
+  - 坐标属于节点，同一个空间的成员看到同一张图。`nodeLayouts` 加了 `workspaceId` 和 `by_workspace_view` 索引（按空间取一张图的全部坐标，权限规则 7）。
+  - 自动布局：ELK（layered，从左到右，按大纲顺序）在 Web Worker 里算（`src/features/graph/elk.ts`）。左右两边各算一次，左边镜像。节点宽度用 canvas 量标题，字体下载完重新量。图的页面按需加载；ELK 的 worker（约 1.5MB）不进 PWA 预缓存，第一次打开图时下载后缓存。
+  - React Flow 只用 `base.css`，颜色在 `src/features/graph/graph.css` 里映射到 design tokens。注意 v13 的 `fitView` padding 写数字是像素。
+  - 示例页：本地 `/?preview=map`（内存数据，和大纲示例同一棵树）。
+  - 「同时服务于」连线在思维导图上画成虚线箭头（两端都展开在图上才画）。
+
+- **依赖图**（`#/deps`，首页「依赖图」；示例页 `/?preview=deps`）：图上是有连线的任务 + 用「加任务…」搜进来的任务（手动加的存在这台设备的 localStorage，按人分开），从左到右排（ELK layered）。
+  - 实线箭头 = 依赖：从「先做的」指向「后做的」（数据里是 后做的 depends_on 先做的）；虚线 = 「同时服务于」，可以用复选框隐藏。任务上「等 N 项」= 还没完成的前置任务数。
+  - 从任务右边的小圆点拖到另一个任务 = 连线；工具栏切换新连线是「依赖」还是「同时服务于」。点中线后按 Delete（或工具栏「删除这条线」）删除，可撤销；删了线两端留在图上。
+  - **拒绝任何长度的循环依赖**（`links.addDependency` 在服务端沿 depends_on 广度优先查，`CYCLE`）。查的时候包括读者看不到的连线（否则 cxuq 能借私人任务绕出一个环）；代价是 cxuq 被拒绝时能知道「有一条他看不到的链」，但看不到是哪些任务。「同时服务于」可以成环，不检查。
+  - 按空间筛选；拖动节点记住位置（`graph.saveLayouts`，view = "deps"），「自动排版」清掉。
+  - `graph.links` 按读者每个空间分别取，另一端看不到或在回收站的连线不返回（`personalIsolation` 有 cxuq 的用例）。
+
+- **树状图**（`#/tree`，只看某一枝 `#/tree/<节点 id>`；首页「树状图」；示例页 `/?preview=tree`）：和思维导图同一个组件（`MindMapView` 的 `mode = "tree"`），根在最上面，子节点往下排。树状图不用 ELK，用自己的布局（`mindmap.ts` 的 `treeLayout`，LYC 2026-12-03，像他手绘的分层图那样对称）：每个节点在子节点正中间，同一行一样高，连线汇到同一条横线上；同一个父节点下几项一起汇到同一个节点时，这几项并排成一块，汇到的节点在块的正中间。编辑、拖动、折叠、快捷键都一样；方向键：上 = 父节点、下 = 第一个子节点、左右 = 兄弟。手动坐标单独存一份（view = "tree"）。
+  - **从下往上（LYC 2026-12-02）**：样式里的「方向」可以选「根在下，往上长」（`treeDir = "up"`，像他手绘的分层图）：先按往下排算，再上下镜像；手动坐标仍按往下长存，显示时镜像，所以切换方向不乱；方向键也跟着反过来。
+  - **层级名字**：每一层左边标出这一层的名字（和任务表「层级」列同一份 `savedViews.levelNames`，用这一行节点所在空间的名字；层级号是整棵树里的层数，只看某一枝时也一样）。「适应窗口」把标签也算进去。
+  - 「同时服务于」虚线在树状图里不在同一层就从上下两边连；起点和目标的父节点在同一层时（几项一起汇到同一个节点）画成和父子连线一样的实线、没有箭头（LYC 2026-12-03）。树状图里长标题换行成块状（一行最多约 8 个汉字，各行差不多长，最多 4 行，`mindmap.ts` 的 `balancedWrap` / `wrapLines` 按浏览器的断行规则算好宽高），层与层之间留得宽一些，整张图不会太宽（LYC 2026-12-03）。被好几项指向的节点自动放到这几项和它父节点的正中间，连同上面整枝一起挪；挪了会重叠就不挪（`mindmap.ts` 的 `centerOnServes`）。
+  - 示例页 `/?preview=layers`（树状图）、`/?preview=layersmap`、`/?preview=layerstasks`（任务表）、`/?preview=layersoutline`（大纲）：通用的分层示例（`src/features/design-preview/layersSeed.ts`）。**仓库是公开的，示例数据只放假数据，不放任何人的真实内容。**
+  - **「人生系统」空间（LYC 2026-12-02）**：LYC 手绘的分层图（从下往上），用 `spaceImport:importSpace` 导进正式库，成为他自己的一个独立空间（不挂在「人生」下面，根 = 第 0 层），带这个空间的层级名字。内容只在数据库里，不在仓库里。导入时替他填的状态 / 优先级已经用 `spaceImport:clearStatuses` 清掉（2026-12-03）。
+
+- **样式设置**（三张图工具栏的「样式」）：着色（不着色 / 状态 / 类型 / 空间）、形状（圆角 / 胶囊 / 只有文字）、连线（曲线 / 折线 / 直线），树状图另有方向（根在上 / 根在下）。每个人一份、三张图共用，改了立刻生效（`graph.style` / `graph.saveStyle`，存在 `viewPrefs` 的 view = "graphStyle"，只有设置、没有节点内容；`personalIsolation` 有 cxuq 读不到 LYC 样式的用例）。默认不着色；按状态用已有的状态色，按类型 / 空间用图专用的标记色 `mark-1…6`（见 DESIGN.md）。按负责人着色等以后节点数据里带上负责人再加。
+
 - **数据模型**：状态 `blocked`、节点 `priority`、`actualHours` 已加（大纲 PR）。「Logged（已写入日历）」留到阶段 6 跟日历功能一起加。
 
 ## 权限规则（硬性，最重要）
