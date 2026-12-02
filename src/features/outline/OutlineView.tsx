@@ -68,6 +68,7 @@ function typeLabels(): [string, string][] {
     ["bullet", tGlobal`要点`],
     ["task", tGlobal`任务`],
     ["project", tGlobal`项目`],
+    ["goal", tGlobal`目标`],
     ["area", tGlobal`领域`],
     ["vision", tGlobal`愿景`],
     ["note", tGlobal`笔记`],

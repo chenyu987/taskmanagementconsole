@@ -26,6 +26,8 @@ export type ActivityItem = {
   parent?: NodeRef | null;
   other?: NodeRef;
   body?: string;
+  /** 改了哪个自定义属性（属性名） */
+  property?: string;
 };
 
 export type Workspace = { _id: string; name: string };
@@ -205,6 +207,21 @@ export function Entry({
     case "link_remove": {
       const other = <Title node={item.other} />;
       sentence = <Trans>{who} 去掉了 {what} 对 {other} 的依赖</Trans>;
+      break;
+    }
+    case "area_add": {
+      const other = <Title node={item.other} />;
+      sentence = <Trans>{who} 给 {what} 加了领域 {other}</Trans>;
+      break;
+    }
+    case "area_remove": {
+      const other = <Title node={item.other} />;
+      sentence = <Trans>{who} 去掉了 {what} 的领域 {other}</Trans>;
+      break;
+    }
+    case "prop_set": {
+      const property = <span className="font-medium text-ink">{item.property}</span>;
+      sentence = <Trans>{who} 修改了 {what} 的 {property}</Trans>;
       break;
     }
     case "comment":

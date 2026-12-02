@@ -18,6 +18,9 @@ export type Action =
   | "restore"
   | "link_add"
   | "link_remove"
+  | "area_add"
+  | "area_remove"
+  | "prop_set"
   | "comment"
   | "note";
 

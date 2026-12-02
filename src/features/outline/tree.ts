@@ -76,5 +76,5 @@ export function ancestorsOf(tree: Tree, id: string): OutlineNode[] {
   return chain;
 }
 
-/** 高层节点（愿景、领域、项目）的标题用书卷气的标题字体（DESIGN.md「字体」） */
-export const DISPLAY_TYPES = new Set(["vision", "area", "project"]);
+/** 高层节点（愿景、领域、目标、项目）的标题用书卷气的标题字体（DESIGN.md「字体」） */
+export const DISPLAY_TYPES = new Set(["vision", "area", "goal", "project"]);

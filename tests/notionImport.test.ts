@@ -92,4 +92,61 @@ describe("Notion 导入（notionImport.importTasks）", () => {
     expect(people.every((p) => p.workspaceIds.every((w) => w === ids.teamWs))).toBe(true);
     expectNoPrivateData(people, [ids.personalWs]);
   });
+
+  test("importGoals：目标建在空间根的最前面，重复运行只更新；Planned 不设状态、不进任务表", async () => {
+    const { t, lyc, cxuq, ids } = await withPendingInvite();
+    const args = {
+      goals: [
+        { notionId: "g1", title: `职业转型 ${SECRET}`, space: "personal" as const, createdAt: 1 },
+        { notionId: "g2", title: "业务体系", space: "team" as const, status: "in_progress" as const, dueDate: "2027-03-01", createdAt: 1 },
+      ],
+    };
+    expect(await t.mutation(internal.notionImport.importGoals, args)).toEqual({ created: 2, updated: 0 });
+    expect(await t.mutation(internal.notionImport.importGoals, args)).toEqual({ created: 0, updated: 2 });
+
+    const outline = await lyc.query(api.nodes.outline, {});
+    const g1 = outline.nodes.find((n) => n.title.startsWith("职业转型"))!;
+    const g2 = outline.nodes.find((n) => n.title === "业务体系")!;
+    expect(g1).toMatchObject({ type: "goal", parentId: ids.personalRoot });
+    expect(g1.status).toBeUndefined();
+    expect(g2).toMatchObject({ type: "goal", parentId: ids.teamRoot, status: "in_progress", dueDate: "2027-03-01" });
+    // 排在已有子节点前面
+    const firstTeamChild = outline.nodes.filter((n) => n.parentId === ids.teamRoot).sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1))[0];
+    expect(firstTeamChild._id).toBe(g2._id);
+    expect((await lyc.query(api.tasks.list, {})).some((r) => r.title.startsWith("职业转型"))).toBe(false);
+    expectNoPrivateData(await cxuq.query(api.nodes.outline, {}), [ids.personalRoot]);
+  });
+
+  test("importNotes：Notion 正文变成长笔记；已有笔记的不覆盖；找不到的跳过", async () => {
+    const { t, lyc, cxuq } = await withPendingInvite();
+    await t.mutation(internal.notionImport.importTasks, {
+      names: [],
+      projects: [],
+      tasks: [
+        { ...base, notionId: "a", title: "私人任务", space: "personal" },
+        { ...base, notionId: "b", title: "团队任务", space: "team" },
+      ],
+    });
+    const doc = (text: string) => ({
+      type: "doc",
+      content: [{ type: "blockGroup", content: [{ type: "blockContainer", attrs: { id: "x" }, content: [{ type: "paragraph", content: [{ type: "text", text }] }] }] }],
+    });
+    const res = await t.mutation(internal.notionImport.importNotes, {
+      notes: [
+        { notionId: "a", doc: doc(`私人正文 ${SECRET}`) },
+        { notionId: "b", doc: doc("团队正文") },
+        { notionId: "missing", doc: doc("x") },
+      ],
+    });
+    expect(res).toEqual({ created: 2, skipped: ["missing"] });
+    const again = await t.mutation(internal.notionImport.importNotes, { notes: [{ notionId: "b", doc: doc("覆盖？") }] });
+    expect(again).toEqual({ created: 0, skipped: ["b"] });
+
+    const rows = await lyc.query(api.tasks.list, {});
+    expect(rows.every((r) => r.hasNote)).toBe(true);
+    const team = (await cxuq.query(api.tasks.list, {})).find((r) => r.title === "团队任务")!;
+    const snap = await cxuq.query(api.notes.getSnapshot, { id: team._id });
+    expect(snap.content).toContain("团队正文");
+    expect(snap.content).not.toContain("覆盖");
+  });
 });

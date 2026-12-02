@@ -1,7 +1,7 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, CircleDot, FileText, Hash, Loader, PanelRightOpen, Plus, SlidersHorizontal, Text, X, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Eye, EyeOff, FileText, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,6 @@ import {
   AI_ASSIGNEE,
   PRESETS,
   PRIORITIES,
-  STATUS_ORDER,
   applyPreset,
   dateString,
   groupKey,
@@ -25,7 +24,39 @@ import {
   type Task,
 } from "./model";
 import { ViewEditor } from "./ViewEditor";
-import { applySavedView, isGroup, newView, type SavedView } from "./views";
+import {
+  COLUMN_FILTER,
+  COLUMN_GROUP,
+  COLUMN_IDS,
+  COLUMN_SORT,
+  calcFns,
+  calculate,
+  insertColumn,
+  orderColumns,
+  sortFirst,
+  type BuiltinColumn,
+  type CalcFn,
+  type ColumnId,
+  type Layouts,
+  type ViewLayout,
+} from "./layout";
+import {
+  GROUPABLE,
+  PROPERTY_TYPES,
+  STATUS_GROUPS,
+  isPropKey,
+  newOptionId,
+  orderedStatus,
+  propIdOf,
+  propKey,
+  readProp,
+  type PropDefs,
+  type PropertyDef,
+  type PropertyType,
+  type PropOption,
+  type StatusGroup,
+} from "./properties";
+import { applySavedView, isGroup, newView, opsFor, sortByRules, type FilterField, type FilterRule, type SavedView, type SortRule } from "./views";
 
 export type TaskPatch = {
   title?: string;
@@ -49,9 +80,29 @@ export type TasksActions = {
   move: (id: string, parentId: string) => Promise<void>;
   /** 「上一层」的候选节点（任务所在空间里的全部节点） */
   parentOptions: (workspaceId: string) => Promise<NodeOption[]>;
+  /** 设置任务的领域（整份列表，convex/areas.ts） */
+  setAreas?: (id: string, areaIds: string[]) => Promise<void>;
+  /** 在空间根下面新建一个领域，返回新领域的 id */
+  createArea?: (workspaceId: string, title: string) => Promise<string | null>;
+  /** 自定义属性（convex/properties.ts）；不传就不能加 / 改属性 */
+  setProp?: (nodeId: string, propertyId: string, value: unknown) => Promise<void>;
+  createProperty?: (workspaceId: string, name: string, type: PropertyType) => Promise<string>;
+  updateProperty?: (id: string, patch: { name?: string; type?: PropertyType; options?: PropOption[] }) => Promise<void>;
+  duplicateProperty?: (id: string, name: string) => Promise<string>;
+  removeProperty?: (id: string) => Promise<void>;
+  restoreProperty?: (id: string) => Promise<void>;
 };
 
+/** 可选的领域（读者各空间里 type = area 的节点） */
+export type AreaOption = { _id: string; title: string; workspaceId: string };
+
 export type Workspace = { _id: string; name: string };
+
+/** 一笔可以撤销的操作 */
+type UndoEntry = { id: number; label: string; revert: () => void };
+let undoSeq = 0;
+/** layouts 里不属于任何视图的键：所有视图都不显示的列（删除的内置属性） */
+const ALL_VIEWS = "*";
 
 export function statusLabel(s: Status) {
   switch (s) {
@@ -109,6 +160,12 @@ function tasksErrorText(code: string | undefined) {
       return tGlobal`不能这样连：会让两个任务互相等待。`;
     case "TOO_LONG":
       return tGlobal`内容太长了。`;
+    case "INVALID_AREA":
+      return tGlobal`只能选领域类型的节点。`;
+    case "INVALID_VALUE":
+      return tGlobal`这个值不符合属性的类型。`;
+    case "INVALID_NAME":
+      return tGlobal`名字不能为空，也不能超过 60 个字。`;
     case "OFFLINE":
       return tGlobal`离线时不能修改。`;
     case "CROSS_WORKSPACE":
@@ -151,6 +208,135 @@ function loadActive(): string {
   return "all";
 }
 
+/** 视图标签：选中的下面一道深色线（像 Notion），其他是浅色文字 */
+function tabClass(active: boolean) {
+  return cn(
+    "border-b-2 px-2.5 pb-2 pt-1 text-sm transition-colors duration-150",
+    active ? "border-ink text-ink" : "border-transparent text-ink-3 hover:text-ink",
+  );
+}
+
+/** 工具栏右边的小图标按钮 */
+const ICON_BTN =
+  "inline-flex size-7 items-center justify-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink";
+
+/** 空间筛选：收成一个下拉，省地方 */
+function SpacePicker({
+  workspaces,
+  value,
+  onChange,
+}: {
+  workspaces: Workspace[];
+  value: string | null;
+  onChange: (id: string | null) => void;
+}) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const current = workspaces.find((w) => w._id === value);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t`空间`}
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "inline-flex h-7 items-center gap-1 rounded-sm px-2 text-sm transition-colors duration-150 hover:bg-fill",
+          value ? "text-ink" : "text-ink-3 hover:text-ink",
+        )}
+      >
+        {current ? current.name : <Trans>全部空间</Trans>}
+        <ChevronDown size={12} className="text-ink-3" />
+      </button>
+      {open && (
+        <Popover onClose={() => setOpen(false)} align="right">
+          {[null, ...workspaces.map((w) => w._id)].map((id) => (
+            <button
+              key={id ?? "all"}
+              type="button"
+              role="menuitemradio"
+              aria-checked={value === id}
+              className={MENU_ITEM}
+              onClick={() => {
+                setOpen(false);
+                onChange(id);
+              }}
+            >
+              {id ? workspaces.find((w) => w._id === id)?.name : <Trans>全部空间</Trans>}
+              {value === id && <Check size={12} />}
+            </button>
+          ))}
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+/** 预设视图的筛选换成命名视图的条件（从预设视图点「筛选」时新建的视图用；「依赖」视图里「有依赖」这一条没法表达，只保留未完成） */
+function presetRules(id: PresetId): FilterRule[] {
+  const open: FilterRule[] = [
+    { field: "status", op: "isNot", value: "done" },
+    { field: "status", op: "isNot", value: "cancelled" },
+  ];
+  switch (id) {
+    case "all":
+      return [];
+    case "ai":
+      return [{ field: "assignee", op: "is", value: AI_ASSIGNEE }, ...open];
+    case "done":
+      return [{ field: "status", op: "is", value: "done" }];
+    case "board":
+    case "deps":
+      return open;
+  }
+}
+
+/** 工具栏上的「N 列已隐藏」：点开可以把隐藏的列一列列显示回来 */
+function HiddenColumns({ hidden, label, onShow }: { hidden: ColumnId[]; label: (c: ColumnId) => string; onShow: (cols: ColumnId[]) => void }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const count = hidden.length;
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        aria-label={t`${count} 列已隐藏`}
+        title={t`${count} 列已隐藏`}
+        className={cn(ICON_BTN, "w-auto gap-1 px-1.5")}
+      >
+        <EyeOff size={14} />
+        <span className="font-mono text-xs">{count}</span>
+      </button>
+      {open && (
+        <Popover onClose={() => setOpen(false)} align="right">
+          {hidden.map((col) => (
+            <button key={col} type="button" role="menuitem" className={MENU_ITEM} onClick={() => onShow([col])}>
+              <span className="truncate">{label(col)}</span>
+              <Eye size={12} className="shrink-0 text-ink-3" />
+            </button>
+          ))}
+          <div className="my-1 h-px bg-line" />
+          <button
+            type="button"
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={() => {
+              setOpen(false);
+              onShow(hidden);
+            }}
+          >
+            <Trans>全部显示</Trans>
+          </button>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
 /** 命名视图里「全部满足」的「是」条件，在这个视图里新建任务时直接带上（新任务不会一建就从视图里消失） */
 function viewDefaults(v: SavedView): TaskPatch {
   const out: TaskPatch = {};
@@ -178,6 +364,14 @@ export function TasksView({
   renderDetail,
   savedViews,
   onSaveViews,
+  columnWidths,
+  onSaveColumnWidths,
+  layouts,
+  onSaveLayouts,
+  areaOptions,
+  properties,
+  columnNames,
+  onSaveColumnNames,
 }: {
   tasks: Task[] | undefined;
   people: Person[];
@@ -190,6 +384,19 @@ export function TasksView({
   /** 自己存的命名视图（convex/savedViews.ts）；不传就只有预设视图 */
   savedViews?: SavedView[];
   onSaveViews?: (views: SavedView[]) => void;
+  /** 列宽（convex/savedViews.ts 的 widths）；不传就用默认宽度，拖动只在这次打开时有效 */
+  columnWidths?: ColumnWidths;
+  onSaveColumnWidths?: (widths: Record<string, number>) => void;
+  /** 每个视图的列显示设置（convex/savedViews.ts 的 layouts）；不传就不能用表头菜单 */
+  layouts?: Layouts;
+  onSaveLayouts?: (layouts: Layouts) => void;
+  /** 领域的候选（convex/areas.ts 的 options）；不传就只能看，不能改 */
+  areaOptions?: AreaOption[];
+  /** 自定义属性（convex/properties.ts 的 list） */
+  properties?: PropertyDef[];
+  /** 内置列改过的名字（每人一份，convex/savedViews.ts 的 names） */
+  columnNames?: Record<string, string>;
+  onSaveColumnNames?: (names: Record<string, string>) => void;
 }) {
   const { t } = useLingui();
   const [active, setActive] = useState<string>(loadActive);
@@ -202,8 +409,33 @@ export function TasksView({
   // 记住的命名视图被删了（或还没加载），就回到预设视图
   const presetId: PresetId = saved ? "all" : PRESETS.some((p) => p.id === active) ? (active as PresetId) : "all";
   const preset = PRESETS.find((p) => p.id === presetId)!;
+  const viewKey = saved ? `saved:${saved.id}` : presetId;
+  const [tableWidth, setTableWidth] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => setTableWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const allLayouts = layouts ?? {};
+  const layout = allLayouts[viewKey] ?? {};
   const kind = saved ? saved.kind : preset.kind;
-  const group = saved ? saved.group : preset.group;
+  // 预设视图的排序 / 分组可以在表头菜单里改，改动存在 layout 里；命名视图直接改在视图上
+  const group = saved ? saved.group : (layout.group ?? preset.group);
+  const presetSort: SortRule[] = layout.sort ?? preset.sort.map((key) => ({ key, dir: "asc" }));
+  const currentSort = saved ? saved.sort : presetSort;
+
+  // 自定义属性：每个属性属于一个空间；上方筛选了空间时只显示那个空间的属性
+  const defs: PropDefs = useMemo(() => new Map((properties ?? []).map((p) => [p._id, p])), [properties]);
+  const cols = useColumnWidths(columnWidths, onSaveColumnWidths, defs);
+  const allColumns = useMemo(
+    () => [...COLUMN_IDS, ...(properties ?? []).filter((p) => !space || p.workspaceId === space).map((p) => propKey(p._id))] as ColumnId[],
+    [properties, space],
+  );
+  const names = columnNames ?? {};
+  const columnLabel = (col: ColumnId) => (isPropKey(col) ? (defs.get(propIdOf(col))?.name ?? "") : (names[col] ?? COLUMN_META[col].label()));
 
   useEffect(() => {
     try {
@@ -221,10 +453,256 @@ export function TasksView({
     setActive(`saved:${v.id}`);
     setEditing(true);
   };
+  const duplicateView = (v: SavedView) => {
+    const base = v.name || t`未命名视图`;
+    const copy = { ...structuredClone(v), id: newView("").id, name: t`${base} 副本`.slice(0, 60) };
+    const i = views.findIndex((x) => x.id === v.id);
+    onSaveViews?.([...views.slice(0, i + 1), copy, ...views.slice(i + 1)]);
+    const from = allLayouts[`saved:${v.id}`];
+    if (from) onSaveLayouts?.({ ...allLayouts, [`saved:${copy.id}`]: from });
+    setActive(`saved:${copy.id}`);
+  };
+
+  /**
+   * 撤销（像 Notion 的 ⌘Z）：表头上的每个操作都记一笔「怎么改回去」，最多记 30 笔。
+   * 工具栏有撤销按钮，⌘Z / Ctrl+Z（不在输入框里时）也行；刚做完的操作下面会弹出提示和「撤销」。
+   */
+  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+  const [toast, setToast] = useState<UndoEntry | null>(null);
+  const pushUndo = (label: string, revert: () => void) => {
+    const entry = { id: ++undoSeq, label, revert };
+    setUndoStack((st) => [...st.slice(-29), entry]);
+    setToast(entry);
+  };
+  const undoLast = () => {
+    const last = undoStack.at(-1);
+    if (!last) return;
+    setUndoStack((st) => st.slice(0, -1));
+    setToast(null);
+    last.revert();
+  };
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(id);
+  }, [toast]);
+  // 每次渲染都重新挂一次（undoLast 拿的是最新的撤销记录），开销很小
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+      const el = e.target as HTMLElement | null;
+      // 输入框里的 ⌘Z 留给输入框自己
+      if (el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+      e.preventDefault();
+      undoLast();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
+
+  /** 存整份 layouts；带 label 时记一笔撤销（改回这次之前的整份设置） */
+  const saveAllLayouts = (next: Layouts, label?: string) => {
+    if (!onSaveLayouts) return;
+    const prev = allLayouts;
+    onSaveLayouts(next);
+    if (label) pushUndo(label, () => onSaveLayouts(prev));
+  };
+  const cleanLayout = (l: ViewLayout): ViewLayout => {
+    const next: ViewLayout = { ...l };
+    // 去掉 undefined / 空的字段，存进数据库的设置保持干净
+    for (const k of Object.keys(next) as (keyof ViewLayout)[]) {
+      const value = next[k];
+      if (value === undefined || (Array.isArray(value) && value.length === 0) || (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0)) delete next[k];
+    }
+    return next;
+  };
+  const setLayout = (patch: Partial<ViewLayout>, label?: string) => saveAllLayouts({ ...allLayouts, [viewKey]: cleanLayout({ ...layout, ...patch }) }, label);
+  /** 改命名视图本身（排序 / 分组），记一笔撤销 */
+  const changeView = (v: SavedView, label: string) => {
+    const prev = views;
+    saveView(v);
+    pushUndo(label, () => onSaveViews?.(prev));
+  };
+  // 删除内置属性 = 在所有视图里都不显示（数据还在），记在 layouts 的 "*" 里；「已隐藏」里可以加回来
+  const removedBuiltins = allLayouts[ALL_VIEWS]?.hidden ?? [];
+  const hiddenHere = [...new Set([...(layout.hidden ?? []), ...removedBuiltins])].filter((c) => allColumns.includes(c));
+  const showColumns = (cols: ColumnId[]) => {
+    const keep = (l: ViewLayout | undefined) => cleanLayout({ ...l, hidden: (l?.hidden ?? []).filter((c) => !cols.includes(c)) });
+    saveAllLayouts({ ...allLayouts, [viewKey]: keep(layout), [ALL_VIEWS]: keep(allLayouts[ALL_VIEWS]) }, t`已显示隐藏的列`);
+  };
+  // 「完成」列按最近完成排（recent 本身是新的在前），升序 = 早的在前，所以方向反过来
+  const flip = (col: ColumnId, dir: "asc" | "desc") => (col === "done" ? (dir === "asc" ? "desc" : "asc") : dir);
+  const colSort = (col: ColumnId) => (isPropKey(col) ? col : COLUMN_SORT[col]);
+  const colFilter = (col: ColumnId): FilterField | undefined => (isPropKey(col) ? (defs.has(propIdOf(col)) ? col : undefined) : COLUMN_FILTER[col]);
+  const colGroup = (col: ColumnId): GroupBy | undefined => {
+    if (!isPropKey(col)) return COLUMN_GROUP[col];
+    const def = defs.get(propIdOf(col));
+    return def && GROUPABLE.has(def.type) ? col : undefined;
+  };
+  const viewActions: ViewActions | undefined = onSaveLayouts && {
+    isPreset: !saved,
+    group,
+    frozen: layout.frozen,
+    sortDir: (col) => {
+      // 默认排序（按状态 + 手动顺序）不显示箭头，免得表头一直挂着一个箭头
+      if (!saved && !layout.sort) return undefined;
+      if (saved && JSON.stringify(saved.sort) === JSON.stringify(newView("").sort)) return undefined;
+      const key = colSort(col);
+      const first = currentSort[0];
+      return key && first?.key === key ? flip(col, first.dir) : undefined;
+    },
+    sort: (col, dir) => {
+      const key = colSort(col);
+      if (!key) return;
+      const sort = sortFirst(currentSort, key, flip(col, dir));
+      const label = t`已按「${columnLabel(col)}」排序`;
+      if (saved) changeView({ ...saved, sort }, label);
+      else setLayout({ sort }, label);
+    },
+    canSort: (col) => !!colSort(col),
+    canFilter: (col) => !!colFilter(col),
+    groupFor: colGroup,
+    filter: (col) => {
+      const field = colFilter(col);
+      if (!field) return;
+      const rule: FilterRule = { field, op: opsFor(field, defs)[0] };
+      if (saved) {
+        saveView({ ...saved, filter: { ...saved.filter, rules: [...saved.filter.rules, rule] } });
+        setEditing(true);
+        return;
+      }
+      // 预设视图的筛选是写死的：新建一个命名视图，带上预设的条件和这一列的新条件，打开编辑器
+      const base = presetLabel(presetId);
+      const v = { ...newView(t`${base} 副本`), kind: preset.kind, group, sort: currentSort, filter: { op: "and" as const, rules: [...presetRules(presetId), rule] } };
+      onSaveViews?.([...views, v]);
+      const display: ViewLayout = { order: layout.order, hidden: layout.hidden, frozen: layout.frozen, calc: layout.calc };
+      if (display.order || display.hidden || display.frozen || display.calc) onSaveLayouts?.({ ...allLayouts, [`saved:${v.id}`]: display });
+      setActive(`saved:${v.id}`);
+      setEditing(true);
+    },
+    setGroup: (g) => {
+      const label = g === "none" ? t`已取消分组` : t`已修改分组`;
+      if (saved) changeView({ ...saved, group: g }, label);
+      else setLayout({ group: g }, label);
+    },
+    calc: (col) => layout.calc?.[col],
+    setCalc: (col, fn) => {
+      const calc = { ...layout.calc };
+      if (fn) calc[col] = fn;
+      else delete calc[col];
+      setLayout({ calc }, t`已修改「${columnLabel(col)}」的计算`);
+    },
+    freeze: (col) => setLayout({ frozen: col ?? undefined }, col ? t`已冻结到「${columnLabel(col)}」` : t`已取消冻结`),
+    hide: (col) =>
+      setLayout({ hidden: [...(layout.hidden ?? []), col], frozen: layout.frozen === col ? undefined : layout.frozen }, t`已隐藏「${columnLabel(col)}」`),
+    move: (from, to, side) => {
+      if (from === to || from === "title") return;
+      setLayout({ order: insertColumn(allColumns, layout.order, to, from, side) }, t`已调整列顺序`);
+    },
+    label: columnLabel,
+    rename: (col, name) => {
+      const v = name.trim().slice(0, 60);
+      if (isPropKey(col)) {
+        if (v) updateProp(propIdOf(col), { name: v }, t`已改名为「${v}」`);
+        return;
+      }
+      if (!onSaveColumnNames) return;
+      const prev = names;
+      const next = { ...names };
+      // 改回默认名字（或清空）= 不存
+      if (!v || v === COLUMN_META[col].label()) delete next[col];
+      else next[col] = v;
+      onSaveColumnNames(next);
+      pushUndo(t`已改名为「${v || COLUMN_META[col].label()}」`, () => onSaveColumnNames(prev));
+    },
+    canRename: (col) => (isPropKey(col) ? !!actions.updateProperty : !!onSaveColumnNames),
+    def: (col) => (isPropKey(col) ? defs.get(propIdOf(col)) : undefined),
+    updateProperty: actions.updateProperty && ((id, patch) => {
+      const name = defs.get(id)?.name ?? "";
+      updateProp(id, patch, patch.type ? t`已更改「${name}」的类型` : t`已修改「${name}」的选项`);
+    }),
+    insertSpaces: actions.createProperty ? workspaces.filter((w) => !space || w._id === space) : [],
+    insert: (anchor, side, workspaceId, type) => {
+      const { createProperty } = actions;
+      if (!createProperty) return;
+      run(async () => {
+        const id = await createProperty(workspaceId, typeLabel(type), type);
+        onSaveLayouts?.({ ...allLayouts, [viewKey]: cleanLayout({ ...layout, order: insertColumn(allColumns, layout.order, anchor, propKey(id), side) }) });
+        pushUndo(t`已插入属性`, () => {
+          onSaveLayouts?.(allLayouts);
+          if (actions.removeProperty) run(() => actions.removeProperty!(id));
+        });
+      });
+    },
+    duplicate: actions.duplicateProperty
+      ? (col) => {
+          const def = isPropKey(col) ? defs.get(propIdOf(col)) : undefined;
+          if (!def) return;
+          const base = def.name;
+          run(async () => {
+            const id = await actions.duplicateProperty!(def._id, t`${base} 副本`.slice(0, 60));
+            onSaveLayouts?.({ ...allLayouts, [viewKey]: cleanLayout({ ...layout, order: insertColumn(allColumns, layout.order, col, propKey(id), "right") }) });
+            pushUndo(t`已创建「${base}」的副本`, () => {
+              onSaveLayouts?.(allLayouts);
+              if (actions.removeProperty) run(() => actions.removeProperty!(id));
+            });
+          });
+        }
+      : undefined,
+    remove: (col) => {
+      if (col === "title") return;
+      const label = columnLabel(col);
+      if (!isPropKey(col)) {
+        // 内置属性：数据在任务的字段上，删除 = 所有视图都不显示
+        const all = allLayouts[ALL_VIEWS];
+        saveAllLayouts(
+          {
+            ...allLayouts,
+            [viewKey]: cleanLayout({ ...layout, frozen: layout.frozen === col ? undefined : layout.frozen }),
+            [ALL_VIEWS]: cleanLayout({ ...all, hidden: [...(all?.hidden ?? []), col] }),
+          },
+          t`已删除「${label}」（数据还在，可从隐藏的列里加回）`,
+        );
+        return;
+      }
+      const def = defs.get(propIdOf(col));
+      const { removeProperty, restoreProperty } = actions;
+      if (!def || !removeProperty) return;
+      run(async () => {
+        await removeProperty(def._id);
+        pushUndo(t`已删除属性「${label}」`, () => restoreProperty && run(() => restoreProperty(def._id)));
+      });
+    },
+    canRemove: (col) => col !== "title" && (!isPropKey(col) || !!actions.removeProperty),
+  };
+  /** 改自定义属性（名字 / 类型 / 选项），记一笔撤销：把改到的字段改回原来的值 */
+  function updateProp(id: string, patch: { name?: string; type?: PropertyType; options?: PropOption[] }, label: string) {
+    const { updateProperty } = actions;
+    const def = defs.get(id);
+    if (!updateProperty || !def) return;
+    const back: { name?: string; type?: PropertyType; options?: PropOption[] } = {};
+    if (patch.name !== undefined) back.name = def.name;
+    if (patch.type !== undefined || patch.options !== undefined) {
+      if (patch.type !== undefined) back.type = def.type;
+      back.options = def.options;
+    }
+    run(() => updateProperty(id, patch));
+    pushUndo(label, () => run(() => updateProperty(id, back)));
+  }
+  // 删除视图后可以撤销（放回原来的位置）
   const deleteView = (id: string) => {
+    const index = views.findIndex((x) => x.id === id);
+    if (index < 0) return;
+    const prev = views;
+    const wasActive = active === `saved:${id}`;
+    const name = views[index].name || t`未命名视图`;
     onSaveViews?.(views.filter((x) => x.id !== id));
     setEditing(false);
-    setActive("all");
+    if (wasActive) setActive("all");
+    pushUndo(t`已删除视图「${name}」`, () => {
+      onSaveViews?.(prev);
+      if (wasActive) setActive(`saved:${id}`);
+    });
   };
 
   useEffect(() => {
@@ -251,98 +729,110 @@ export function TasksView({
     multiSpace: workspaces.length > 1,
     defaults: saved ? viewDefaults(saved) : presetDefaults(presetId),
     open: renderDetail ? setOpenId : undefined,
+    cols,
+    areaOptions: areaOptions ?? [],
+    defs,
+    grid: makeGrid(cols, { ...layout, hidden: hiddenHere }, tableWidth * 0.7, orderColumns(allColumns, layout.order)),
+    layout,
+    view: viewActions,
   };
 
   const rows = useMemo(
-    () => (!tasks ? [] : saved ? applySavedView(tasks, saved, space, today) : applyPreset(tasks, preset, space)),
-    [tasks, saved, preset, space, today],
+    () =>
+      !tasks
+        ? []
+        : saved
+          ? applySavedView(tasks, saved, space, today, defs)
+          : layout.sort
+            ? sortByRules(applyPreset(tasks, preset, space), layout.sort, defs)
+            : applyPreset(tasks, preset, space),
+    [tasks, saved, preset, space, today, layout.sort, defs],
   );
 
   return (
     <main className="min-h-dvh px-6 py-10 md:px-10">
-      <header className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label={t`返回`}
-          className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">
-          <Trans context="page">任务</Trans>
-        </h1>
-        <nav className="flex flex-wrap gap-1" aria-label={t`视图`}>
-          {PRESETS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              aria-pressed={!saved && p.id === presetId}
-              onClick={() => setActive(p.id)}
-              className={cn(
-                "rounded-sm px-2.5 py-1 text-sm transition-colors duration-150",
-                !saved && p.id === presetId ? "bg-fill text-ink" : "text-ink-3 hover:text-ink",
-              )}
-            >
-              {presetLabel(p.id)}
-            </button>
-          ))}
-          {views.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              aria-pressed={saved?.id === v.id}
-              onClick={() => setActive(`saved:${v.id}`)}
-              className={cn(
-                "max-w-40 truncate rounded-sm px-2.5 py-1 text-sm transition-colors duration-150",
-                saved?.id === v.id ? "bg-fill text-ink" : "text-ink-3 hover:text-ink",
-              )}
-            >
-              {v.name || t`未命名视图`}
-            </button>
-          ))}
-          {onSaveViews && (
-            <button
-              type="button"
-              onClick={addView}
-              aria-label={t`新建视图`}
-              title={t`新建视图`}
-              className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
-            >
-              <Plus size={14} />
-            </button>
-          )}
-          {saved && onSaveViews && (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
-            >
-              <SlidersHorizontal size={14} />
-              <Trans>编辑视图</Trans>
-            </button>
-          )}
-        </nav>
-        {workspaces.length > 1 && (
-          <div className="ml-auto flex gap-1 text-sm" role="group" aria-label={t`空间`}>
-            {[null, ...workspaces.map((w) => w._id)].map((id) => (
+      <header className="mb-6">
+        <div className="mb-5 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label={t`返回`}
+            className="grid size-7 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">
+            <Trans context="page">任务</Trans>
+          </h1>
+        </div>
+        {/* 像 Notion：一条横线上左边是视图标签（选中的下面有一道线），右边是这个视图的操作和空间筛选 */}
+        <div className="flex flex-wrap items-end gap-x-4 border-b border-line">
+          <nav className="-mb-px flex flex-wrap items-end" aria-label={t`视图`}>
+            {PRESETS.map((p) => (
               <button
-                key={id ?? "all"}
+                key={p.id}
                 type="button"
-                aria-pressed={space === id}
-                onClick={() => setSpace(id)}
-                className={cn(
-                  "rounded-sm px-2 py-1 transition-colors duration-150",
-                  space === id ? "text-ink" : "text-ink-3 hover:text-ink",
-                )}
+                aria-pressed={!saved && p.id === presetId}
+                onClick={() => setActive(p.id)}
+                className={tabClass(!saved && p.id === presetId)}
               >
-                {id ? wsName[id] : <Trans>全部空间</Trans>}
+                {presetLabel(p.id)}
               </button>
             ))}
+            {views.map((v) => (
+              <ViewTab
+                key={v.id}
+                view={v}
+                active={saved?.id === v.id}
+                onSelect={() => setActive(`saved:${v.id}`)}
+                actions={
+                  onSaveViews && {
+                    rename: (name) => saveView({ ...v, name }),
+                    edit: () => {
+                      setActive(`saved:${v.id}`);
+                      setEditing(true);
+                    },
+                    duplicate: () => duplicateView(v),
+                    remove: () => deleteView(v.id),
+                  }
+                }
+              />
+            ))}
+            {onSaveViews && (
+              <button type="button" onClick={addView} aria-label={t`新建视图`} title={t`新建视图`} className={cn(ICON_BTN, "mb-1.5 ml-1")}>
+                <Plus size={14} />
+              </button>
+            )}
+          </nav>
+          <div className="ml-auto flex items-center gap-1 pb-1.5">
+            {!saved && onSaveLayouts && (layout.sort || layout.group) && (
+              <button
+                type="button"
+                onClick={() => setLayout({ sort: undefined, group: undefined }, t`已恢复默认排序和分组`)}
+                aria-label={t`恢复默认排序和分组`}
+                title={t`恢复默认排序和分组`}
+                className={ICON_BTN}
+              >
+                <RotateCcw size={14} />
+              </button>
+            )}
+            {undoStack.length > 0 && (
+              <button type="button" onClick={undoLast} aria-label={t`撤销：${undoStack.at(-1)!.label}`} title={t`撤销：${undoStack.at(-1)!.label}（⌘Z）`} className={ICON_BTN}>
+                <Undo2 size={14} />
+              </button>
+            )}
+            {kind === "table" && onSaveLayouts && hiddenHere.length > 0 && <HiddenColumns hidden={hiddenHere} label={columnLabel} onShow={showColumns} />}
+            {saved && onSaveViews && (
+              <button type="button" onClick={() => setEditing(true)} aria-label={t`编辑视图`} title={t`编辑视图`} className={ICON_BTN}>
+                <SlidersHorizontal size={14} />
+              </button>
+            )}
+            {workspaces.length > 1 && <SpacePicker workspaces={workspaces} value={space} onChange={setSpace} />}
           </div>
-        )}
+        </div>
       </header>
 
+      <div ref={contentRef}>
       {tasks === undefined ? (
         <p className="text-sm text-ink-3">
           <Trans>正在加载…</Trans>
@@ -361,6 +851,7 @@ export function TasksView({
           )}
         </>
       )}
+      </div>
 
       {openTask && renderDetail?.(openTask, () => setOpenId(null))}
       {saved && editing && (
@@ -369,6 +860,7 @@ export function TasksView({
           tasks={tasks ?? []}
           people={people}
           workspaces={workspaces}
+          properties={properties ?? []}
           onChange={saveView}
           onDelete={() => deleteView(saved.id)}
           onClose={() => setEditing(false)}
@@ -381,6 +873,19 @@ export function TasksView({
           className="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-md bg-ink px-4 py-2.5 text-sm text-canvas shadow-pop"
         >
           {error}
+        </div>
+      )}
+      {toast && !error && (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 rounded-md bg-ink px-4 py-2.5 text-sm text-canvas shadow-pop"
+        >
+          <span className="min-w-0 truncate">{toast.label}</span>
+          {undoStack.at(-1)?.id === toast.id && (
+            <button type="button" onClick={undoLast} className="shrink-0 font-medium underline-offset-2 hover:underline">
+              <Trans>撤销</Trans>
+            </button>
+          )}
         </div>
       )}
     </main>
@@ -403,7 +908,58 @@ type Ctx = {
   defaults: TaskPatch;
   /** 打开任务详情（没有详情抽屉时为空） */
   open?: (id: string) => void;
+  /** 列宽 */
+  cols: Columns;
+  /** 可选的领域 */
+  areaOptions: AreaOption[];
+  /** 自定义属性（id → 定义） */
+  defs: PropDefs;
+  /** 当前视图显示哪些列、冻结 */
+  grid: Grid;
+  /** 当前视图的列显示设置（计算等） */
+  layout: ViewLayout;
+  /** 表头菜单（不能保存设置时为空，表头只能看） */
+  view?: ViewActions;
 };
+
+type Grid = {
+  visible: ColumnId[];
+  template: string;
+  /** 冻结的列：横向滚动时贴在左边 */
+  sticky: (id: ColumnId) => { className: string; style: CSSProperties } | undefined;
+};
+
+/** 按当前视图的隐藏列和冻结列算出表格网格 */
+function makeGrid(cols: Columns, layout: ViewLayout, maxFrozen: number, ordered: ColumnId[]): Grid {
+  const hidden = new Set(layout.hidden ?? []);
+  // 标题列总在最左边（像 Notion 的 Name）
+  const visible = ["title" as ColumnId, ...ordered.filter((id) => id !== "title" && !hidden.has(id))];
+  const width = cols.width;
+  const template = visible.map((id) => `${width(id)}px`).join(" ");
+  let frozenAt = layout.frozen ? visible.indexOf(layout.frozen) : -1;
+  // 冻结的部分太宽（窗口窄）就先不冻结，否则右边的列滚不出来（Notion 也是这样）
+  const frozenWidth = visible.slice(0, frozenAt + 1).reduce((sum, id) => sum + width(id), 0);
+  if (frozenWidth > maxFrozen) frozenAt = -1;
+  const left = new Map<ColumnId, number>();
+  let x = 0;
+  for (let i = 0; i <= frozenAt; i++) {
+    left.set(visible[i], x);
+    x += width(visible[i]);
+  }
+  return {
+    visible,
+    template,
+    sticky: (id) => {
+      const l = left.get(id);
+      if (l === undefined) return undefined;
+      return {
+        // 不透明底色，滚过去的内容不会透出来；行悬停时跟着变色
+        className: cn("sticky z-[1] bg-canvas group-hover/row:bg-fill", id === visible[frozenAt] && "border-r border-line"),
+        style: { left: l },
+      };
+    },
+  };
+}
 
 function presetDefaults(id: PresetId): TaskPatch {
   if (id === "ai") return { assigneeId: AI_ASSIGNEE };
@@ -424,6 +980,13 @@ function groupTitle(ctx: Ctx, by: GroupBy, key: string, sample: Task): ReactNode
   if (by === "workspace") return ctx.wsName[key];
   if (by === "priority") return key ? key.toUpperCase() : <Trans>没有优先级</Trans>;
   if (by === "project") return sample.project?.title ?? <Trans>不属于任何项目</Trans>;
+  if (isPropKey(by)) {
+    const def = ctx.defs.get(propIdOf(by));
+    if (!def || !key) return <Trans>未填写</Trans>;
+    if (def.type === "checkbox") return <Trans>已勾选</Trans>;
+    if (def.type === "person") return assigneeName(ctx, key);
+    return def.options.find((o) => o.id === key)?.name ?? key;
+  }
   return null;
 }
 
@@ -432,18 +995,673 @@ function groupTitle(ctx: Ctx, by: GroupBy, key: string, sample: Task): ReactNode
  * Depends On、开始、完成、截止、Priority、Project；之后是本系统多出来的上一层 / 下一层 / 层级和备注。
  * 列宽固定，标题列最宽；放不下时横向滚动（像 Notion）。
  */
-const COLS = "26rem 6.5rem 7.5rem 8rem 4rem 4rem 12rem 5.5rem 5.5rem 5.5rem 4rem 10rem 10rem 12rem 3.5rem 14rem";
+/** 表格的列（顺序对齐 Notion 的 Default view）和默认宽度（像素）。宽度可以拖动表头右边缘调整，按人保存（convex/savedViews.ts） */
+const COLUMNS = [
+  ["title", 416],
+  ["assignee", 104],
+  ["status", 120],
+  ["area", 128],
+  ["estimate", 64],
+  ["actual", 64],
+  ["deps", 192],
+  ["start", 88],
+  ["done", 88],
+  ["due", 88],
+  ["priority", 64],
+  ["project", 160],
+  ["parent", 160],
+  ["children", 192],
+  ["depth", 56],
+  ["notes", 224],
+] as const;
+export type ColumnWidths = Partial<Record<string, number>>;
+const MIN_COL = 40;
+const MAX_COL = 1200;
+const clampWidth = (w: number) => Math.round(Math.min(MAX_COL, Math.max(MIN_COL, w)));
 
-/** 表头前的小图标，和 Notion 的属性类型图标一样表示「这是什么类型的列」 */
-function Head({ icon: Icon, children, right }: { icon: LucideIcon; children: ReactNode; right?: boolean }) {
+/** 列宽：服务器存的 + 这次会话里拖过的（null = 恢复默认）。拖动时只改本地，松手才保存。 */
+/** 自定义属性列的默认宽度（按类型） */
+const PROP_WIDTH: Record<PropertyType, number> = {
+  text: 192,
+  number: 88,
+  select: 128,
+  multi_select: 176,
+  status: 128,
+  person: 104,
+  date: 104,
+  checkbox: 72,
+  url: 176,
+};
+function defaultWidth(id: ColumnId, defs?: PropDefs) {
+  if (isPropKey(id)) return PROP_WIDTH[defs?.get(propIdOf(id))?.type ?? "text"];
+  return COLUMNS.find((c) => c[0] === id)![1];
+}
+
+function useColumnWidths(saved: ColumnWidths | undefined, onSave: ((w: Record<string, number>) => void) | undefined, defs: PropDefs) {
+  const [local, setLocal] = useState<Record<string, number | null>>({});
+  const width = (id: ColumnId) => {
+    const l = local[id];
+    if (l === null) return defaultWidth(id, defs);
+    return l ?? saved?.[id] ?? defaultWidth(id, defs);
+  };
+  const set = (id: ColumnId, w: number | null) => setLocal((cur) => ({ ...cur, [id]: w === null ? null : clampWidth(w) }));
+  const commit = (id: ColumnId, w: number | null) => {
+    set(id, w);
+    if (!onSave) return;
+    const next: Record<string, number> = {};
+    for (const [k, v] of Object.entries({ ...saved, ...local, [id]: w === null ? null : clampWidth(w) })) {
+      if (typeof v === "number") next[k] = v;
+    }
+    onSave(next);
+  };
+  return { width, set, commit };
+}
+type Columns = ReturnType<typeof useColumnWidths>;
+
+/** 每列的表头：类型小图标（和 Notion 的属性类型图标一样）+ 名字；数字列右对齐 */
+const COLUMN_META: Record<BuiltinColumn, { icon: LucideIcon; right?: boolean; label: () => string }> = {
+  title: { icon: Text, label: () => tGlobal`标题` },
+  assignee: { icon: CircleDot, label: () => tGlobal`负责人` },
+  status: { icon: Loader, label: () => tGlobal`状态` },
+  area: { icon: CircleDot, label: () => tGlobal`领域` },
+  estimate: { icon: Hash, right: true, label: () => tGlobal`预估` },
+  actual: { icon: Hash, right: true, label: () => tGlobal`实际` },
+  deps: { icon: ArrowUpRight, label: () => tGlobal`依赖` },
+  start: { icon: Calendar, label: () => tGlobal`开始` },
+  done: { icon: Calendar, label: () => tGlobal`完成` },
+  due: { icon: Calendar, label: () => tGlobal`截止` },
+  priority: { icon: CircleDot, label: () => tGlobal`优先级` },
+  project: { icon: ArrowUpRight, label: () => tGlobal`项目` },
+  parent: { icon: ArrowUpRight, label: () => tGlobal`上一层` },
+  children: { icon: ArrowUpRight, label: () => tGlobal`下一层` },
+  depth: { icon: Hash, right: true, label: () => tGlobal`层级` },
+  notes: { icon: Text, label: () => tGlobal`备注` },
+};
+
+/** 自定义属性按类型的图标（和 Notion 的属性类型图标对应） */
+const TYPE_ICON: Record<PropertyType, LucideIcon> = {
+  text: Text,
+  number: Hash,
+  select: CircleChevronDown,
+  multi_select: List,
+  status: Loader,
+  person: User,
+  date: Calendar,
+  checkbox: SquareCheck,
+  url: LinkIcon,
+};
+
+export function typeLabel(type: PropertyType) {
+  switch (type) {
+    case "text":
+      return tGlobal`文本`;
+    case "number":
+      return tGlobal`数字`;
+    case "select":
+      return tGlobal`单选`;
+    case "multi_select":
+      return tGlobal`多选`;
+    case "status":
+      return tGlobal`状态`;
+    case "person":
+      return tGlobal`人员`;
+    case "date":
+      return tGlobal`日期`;
+    case "checkbox":
+      return tGlobal`复选框`;
+    case "url":
+      return tGlobal`链接`;
+  }
+}
+
+function statusGroupLabel(g: StatusGroup) {
+  switch (g) {
+    case "todo":
+      return tGlobal`未开始`;
+    case "doing":
+      return tGlobal`进行中`;
+    case "done":
+      return tGlobal`完成`;
+  }
+}
+
+function columnIcon(ctx: Ctx, col: ColumnId): { icon: LucideIcon; right?: boolean } {
+  if (!isPropKey(col)) return COLUMN_META[col];
+  const def = ctx.defs.get(propIdOf(col));
+  return { icon: def ? TYPE_ICON[def.type] : Text, right: def?.type === "number" };
+}
+
+/** 拖动表头换列顺序时 dataTransfer 里的类型 */
+const COLUMN_DRAG = "application/x-lifeos-column";
+
+/** 表头一格：点名字弹出列菜单（像 Notion），拖动名字换列顺序，右边缘拖动改列宽 */
+function Head({ ctx, col }: { ctx: Ctx; col: ColumnId }) {
+  const [menu, setMenu] = useState(false);
+  const [dropSide, setDropSide] = useState<"left" | "right" | null>(null);
+  const view = ctx.view;
+  // 标题列固定在最左边，不能拖
+  const draggable = !!view && col !== "title";
+  const { icon: Icon, right } = columnIcon(ctx, col);
+  const label = ctx.view?.label(col) ?? (isPropKey(col) ? (ctx.defs.get(propIdOf(col))?.name ?? "") : COLUMN_META[col].label());
+  const sticky = ctx.grid.sticky(col);
+  const sortDir = ctx.view?.sortDir(col);
   return (
     <span
       role="columnheader"
-      className={cn("flex items-center gap-1.5 px-2 py-1.5 text-xs font-normal text-ink-3", right && "justify-end")}
+      // 菜单打开时整格提到最上层，不被下面行里冻结的格子盖住
+      className={cn("relative flex min-w-0", sticky?.className, menu && "z-30")}
+      style={sticky?.style}
+      onDragOver={(e) => {
+        if (!view || !e.dataTransfer.types.includes(COLUMN_DRAG)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        const r = e.currentTarget.getBoundingClientRect();
+        setDropSide(col === "title" || e.clientX > r.left + r.width / 2 ? "right" : "left");
+      }}
+      onDragLeave={() => setDropSide(null)}
+      onDrop={(e) => {
+        const from = e.dataTransfer.getData(COLUMN_DRAG) as ColumnId;
+        const side = dropSide;
+        setDropSide(null);
+        if (view && from && side && from !== col) {
+          e.preventDefault();
+          view.move(from, col, side);
+        }
+      }}
     >
-      <Icon size={12} className="shrink-0" />
-      <span className="truncate">{children}</span>
+      {/* 放下的位置：一条竖线 */}
+      {dropSide && <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-accent", dropSide === "left" ? "-left-px" : "-right-px")} />}
+      <button
+        type="button"
+        draggable={draggable}
+        onDragStart={(e) => {
+          e.dataTransfer.setData(COLUMN_DRAG, col);
+          e.dataTransfer.effectAllowed = "move";
+          setMenu(false);
+        }}
+        title={draggable ? ctx.view?.label(col) : undefined}
+        disabled={!ctx.view}
+        aria-haspopup="menu"
+        aria-expanded={menu}
+        onClick={() => setMenu((m) => !m)}
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1.5 text-xs font-normal text-ink-3 transition-colors duration-150 enabled:hover:bg-fill enabled:hover:text-ink-2",
+          draggable && "cursor-grab active:cursor-grabbing",
+          right && "justify-end",
+          menu && "bg-fill text-ink-2",
+        )}
+      >
+        <Icon size={12} className="shrink-0" />
+        <span className="truncate">{label}</span>
+        {sortDir && (sortDir === "asc" ? <ArrowUp size={12} className="shrink-0" /> : <ArrowDown size={12} className="shrink-0" />)}
+      </button>
+      <ResizeHandle col={col} cols={ctx.cols} />
+      {menu && ctx.view && <ColumnMenu ctx={ctx} view={ctx.view} col={col} onClose={() => setMenu(false)} />}
     </span>
+  );
+}
+
+/** 表头菜单能做的事（作用在当前视图上），由 TasksView 按当前是预设视图还是命名视图实现 */
+type ViewActions = {
+  sortDir: (col: ColumnId) => "asc" | "desc" | undefined;
+  sort: (col: ColumnId, dir: "asc" | "desc") => void;
+  canSort: (col: ColumnId) => boolean;
+  canFilter: (col: ColumnId) => boolean;
+  groupFor: (col: ColumnId) => GroupBy | undefined;
+  filter: (col: ColumnId) => void;
+  /** 当前是预设视图：筛选会新建一个命名视图 */
+  isPreset: boolean;
+  group: GroupBy;
+  setGroup: (g: GroupBy) => void;
+  calc: (col: ColumnId) => CalcFn | undefined;
+  setCalc: (col: ColumnId, fn: CalcFn | null) => void;
+  frozen?: ColumnId;
+  freeze: (col: ColumnId | null) => void;
+  hide: (col: ColumnId) => void;
+  /** 列名（内置列可以改成自己的名字，自定义属性就是属性名） */
+  label: (col: ColumnId) => string;
+  rename: (col: ColumnId, name: string) => void;
+  canRename: (col: ColumnId) => boolean;
+  def: (col: ColumnId) => PropertyDef | undefined;
+  updateProperty?: (id: string, patch: { name?: string; type?: PropertyType; options?: PropOption[] }) => void;
+  /** 能在哪些空间里新建属性（空 = 不能新建） */
+  insertSpaces: Workspace[];
+  insert: (anchor: ColumnId, side: "left" | "right", workspaceId: string, type: PropertyType) => void;
+  duplicate?: (col: ColumnId) => void;
+  remove: (col: ColumnId) => void;
+  canRemove: (col: ColumnId) => boolean;
+  /** 拖动表头换顺序：把 from 放到 to 的左边 / 右边 */
+  move: (from: ColumnId, to: ColumnId, side: "left" | "right") => void;
+};
+
+function calcLabel(fn: CalcFn) {
+  switch (fn) {
+    case "count":
+      return tGlobal`计数`;
+    case "filled":
+      return tGlobal`已填写`;
+    case "empty":
+      return tGlobal`未填写`;
+    case "percentFilled":
+      return tGlobal`已填写百分比`;
+    case "sum":
+      return tGlobal`求和`;
+    case "avg":
+      return tGlobal`平均值`;
+    case "min":
+      return tGlobal`最小值`;
+    case "max":
+      return tGlobal`最大值`;
+  }
+}
+
+type MenuPage = { name: "main" } | { name: "calc" } | { name: "type" } | { name: "options" } | { name: "insert"; side: "left" | "right"; workspaceId?: string };
+
+/**
+ * 列菜单（对照 Notion 的表头菜单）：最上面改名字；自定义属性可以编辑选项、更改类型；
+ * 筛选、升序 / 降序、按这列分组、计算；冻结、隐藏；在左侧 / 右侧插入属性、创建属性副本、删除属性。
+ * 内置列（标题、状态……）的类型固定，不能改类型、不能删除，名字可以改成自己的（只影响自己）。
+ */
+function ColumnMenu({ ctx, view, col, onClose }: { ctx: Ctx; view: ViewActions; col: ColumnId; onClose: () => void }) {
+  const { t } = useLingui();
+  const [page, setPage] = useState<MenuPage>({ name: "main" });
+  const [name, setName] = useState(() => view.label(col));
+  const run = (fn: () => void) => () => {
+    onClose();
+    fn();
+  };
+  const def = view.def(col);
+  const groupBy = view.groupFor(col);
+  const calc = view.calc(col);
+  const dir = view.sortDir(col);
+  const icon = "size-3.5 shrink-0 text-ink-3";
+  const item = cn(MENU_ITEM, "justify-start");
+  const back = (title: ReactNode, to: MenuPage = { name: "main" }) => (
+    <>
+      <button type="button" className={item} onClick={() => setPage(to)}>
+        <ChevronLeft className={icon} />
+        {title}
+      </button>
+      <div className="my-1 h-px bg-line" />
+    </>
+  );
+  const commitName = () => {
+    if (name.trim() && name.trim() !== view.label(col)) view.rename(col, name);
+  };
+
+  if (page.name === "calc") {
+    return (
+      <Popover onClose={onClose} tall>
+        {back(<Trans>计算</Trans>)}
+        {[null, ...calcFns(col, ctx.defs)].map((fn) => (
+          <button key={fn ?? "none"} type="button" role="menuitem" className={MENU_ITEM} onClick={run(() => view.setCalc(col, fn))}>
+            {fn ? calcLabel(fn) : <Trans>不计算</Trans>}
+            {(calc ?? null) === fn && <Check size={12} />}
+          </button>
+        ))}
+      </Popover>
+    );
+  }
+  if (page.name === "type" && def) {
+    return (
+      <Popover onClose={onClose} tall>
+        {back(<Trans>更改类型</Trans>)}
+        {PROPERTY_TYPES.map((type) => {
+          const Icon = TYPE_ICON[type];
+          return (
+            <button
+              key={type}
+              type="button"
+              role="menuitem"
+              className={MENU_ITEM}
+              onClick={run(() => type !== def.type && view.updateProperty?.(def._id, { type }))}
+            >
+              <span className="flex items-center gap-2">
+                <Icon className={icon} />
+                {typeLabel(type)}
+              </span>
+              {type === def.type && <Check size={12} />}
+            </button>
+          );
+        })}
+      </Popover>
+    );
+  }
+  if (page.name === "options" && def) {
+    return (
+      <Popover onClose={onClose} wide tall>
+        {back(<Trans>编辑选项</Trans>)}
+        <OptionsEditor def={def} onChange={(options) => view.updateProperty?.(def._id, { options })} />
+      </Popover>
+    );
+  }
+  if (page.name === "insert") {
+    // 多个空间、上方没筛选时先选建在哪个空间（属性属于一个空间，只有那个空间的成员看得到）
+    const spaces = view.insertSpaces;
+    const ws = page.workspaceId ?? (spaces.length === 1 ? spaces[0]._id : undefined);
+    if (!ws) {
+      return (
+        <Popover onClose={onClose} tall>
+          {back(page.side === "left" ? <Trans>在左侧插入</Trans> : <Trans>在右侧插入</Trans>)}
+          <p className="px-2 pb-1 text-xs text-ink-3">
+            <Trans>属性建在哪个空间（只有这个空间的成员看得到）</Trans>
+          </p>
+          {spaces.map((w) => (
+            <button key={w._id} type="button" role="menuitem" className={MENU_ITEM} onClick={() => setPage({ ...page, workspaceId: w._id })}>
+              <span className="truncate">{w.name}</span>
+              <ChevronRight size={12} className="shrink-0 text-ink-3" />
+            </button>
+          ))}
+        </Popover>
+      );
+    }
+    return (
+      <Popover onClose={onClose} tall>
+        {back(<Trans>选择类型</Trans>, spaces.length > 1 ? { name: "insert", side: page.side } : { name: "main" })}
+        {PROPERTY_TYPES.map((type) => {
+          const Icon = TYPE_ICON[type];
+          return (
+            <button key={type} type="button" role="menuitem" className={item} onClick={run(() => view.insert(col, page.side, ws, type))}>
+              <Icon className={icon} />
+              {typeLabel(type)}
+            </button>
+          );
+        })}
+      </Popover>
+    );
+  }
+
+  const hasOptions = def && (def.type === "select" || def.type === "multi_select" || def.type === "status");
+  return (
+    <Popover onClose={onClose} tall>
+      {view.canRename(col) && (
+        <>
+          <input
+            value={name}
+            aria-label={t`属性名字`}
+            onChange={(e) => setName(e.target.value.slice(0, 60))}
+            onBlur={commitName}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                commitName();
+                onClose();
+              }
+            }}
+            className="mb-1 w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink outline-none focus:border-accent"
+          />
+          <p className="flex items-center gap-1.5 px-2 pb-1 text-xs text-ink-3">
+            {(() => {
+              const Icon = columnIcon(ctx, col).icon;
+              return <Icon size={12} />;
+            })()}
+            {def ? typeLabel(def.type) : <Trans>内置属性</Trans>}
+            {def && ctx.multiSpace && <span className="truncate">· {ctx.wsName[def.workspaceId]}</span>}
+          </p>
+          <div className="my-1 h-px bg-line" />
+        </>
+      )}
+      {hasOptions && view.updateProperty && (
+        <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => setPage({ name: "options" })}>
+          <span className="flex items-center gap-2">
+            <Settings2 className={icon} />
+            <Trans>编辑选项</Trans>
+          </span>
+          <ChevronRight size={12} className="text-ink-3" />
+        </button>
+      )}
+      {def && view.updateProperty && (
+        <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => setPage({ name: "type" })}>
+          <span className="flex items-center gap-2">
+            {(() => {
+              const Icon = TYPE_ICON[def.type];
+              return <Icon className={icon} />;
+            })()}
+            <Trans>更改类型</Trans>
+          </span>
+          <span className="flex items-center gap-1 text-xs text-ink-3">
+            {typeLabel(def.type)}
+            <ChevronRight size={12} />
+          </span>
+        </button>
+      )}
+      {(hasOptions || def) && view.updateProperty && <div className="my-1 h-px bg-line" />}
+      {view.canFilter(col) && (
+        <button type="button" role="menuitem" className={item} onClick={run(() => view.filter(col))}>
+          <ListFilter className={icon} />
+          {view.isPreset ? <Trans>筛选（新建视图）</Trans> : <Trans>筛选</Trans>}
+        </button>
+      )}
+      {view.canSort(col) && (
+        <>
+          <button type="button" role="menuitem" className={MENU_ITEM} onClick={run(() => view.sort(col, "asc"))}>
+            <span className="flex items-center gap-2">
+              <ArrowUp className={icon} />
+              <Trans>升序</Trans>
+            </span>
+            {dir === "asc" && <Check size={12} />}
+          </button>
+          <button type="button" role="menuitem" className={MENU_ITEM} onClick={run(() => view.sort(col, "desc"))}>
+            <span className="flex items-center gap-2">
+              <ArrowDown className={icon} />
+              <Trans>降序</Trans>
+            </span>
+            {dir === "desc" && <Check size={12} />}
+          </button>
+        </>
+      )}
+      {groupBy && (
+        <button
+          type="button"
+          role="menuitem"
+          className={item}
+          onClick={run(() => view.setGroup(view.group === groupBy ? "none" : groupBy))}
+        >
+          <Rows3 className={icon} />
+          {view.group === groupBy ? <Trans>取消分组</Trans> : <Trans>按这一列分组</Trans>}
+        </button>
+      )}
+      <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => setPage({ name: "calc" })}>
+        <span className="flex items-center gap-2">
+          <Sigma className={icon} />
+          <Trans>计算</Trans>
+        </span>
+        <span className="flex items-center gap-1 text-xs text-ink-3">
+          {calc && calcLabel(calc)}
+          <ChevronRight size={12} />
+        </span>
+      </button>
+      <div className="my-1 h-px bg-line" />
+      {view.frozen !== col && (
+        <button type="button" role="menuitem" className={item} onClick={run(() => view.freeze(col))}>
+          <Pin className={icon} />
+          <Trans>冻结到这一列</Trans>
+        </button>
+      )}
+      {/* 任何一列的菜单里都能取消冻结（冻结的那一列可能已经滚出去了） */}
+      {view.frozen && (
+        <button type="button" role="menuitem" className={item} onClick={run(() => view.freeze(null))}>
+          <PinOff className={icon} />
+          <Trans>取消冻结</Trans>
+        </button>
+      )}
+      {col !== "title" && (
+        <button type="button" role="menuitem" className={item} onClick={run(() => view.hide(col))}>
+          <EyeOff className={icon} />
+          <Trans>隐藏</Trans>
+        </button>
+      )}
+      {view.insertSpaces.length > 0 && (
+        <>
+          <div className="my-1 h-px bg-line" />
+          {col !== "title" && (
+            <button type="button" role="menuitem" className={item} onClick={() => setPage({ name: "insert", side: "left" })}>
+              <ArrowLeftToLine className={icon} />
+              <Trans>在左侧插入</Trans>
+            </button>
+          )}
+          <button type="button" role="menuitem" className={item} onClick={() => setPage({ name: "insert", side: "right" })}>
+            <ArrowRightToLine className={icon} />
+            <Trans>在右侧插入</Trans>
+          </button>
+        </>
+      )}
+      {def && view.duplicate && (
+        <button type="button" role="menuitem" className={item} onClick={run(() => view.duplicate!(col))}>
+          <Copy className={icon} />
+          <Trans>创建属性副本</Trans>
+        </button>
+      )}
+      {view.canRemove(col) && (
+        <button type="button" role="menuitem" className={cn(item, "hover:text-danger")} onClick={run(() => view.remove(col))}>
+          <Trash2 className={icon} />
+          <Trans>删除属性</Trans>
+        </button>
+      )}
+    </Popover>
+  );
+}
+
+/**
+ * 编辑单选 / 多选 / 状态属性的选项：改名、删除、新增；状态的选项分成未开始 / 进行中 / 完成三组（像 Notion）。
+ * 删掉的选项，任务上的值读的时候当作没填。
+ */
+function OptionsEditor({ def, onChange }: { def: PropertyDef; onChange: (options: PropOption[]) => void }) {
+  const { t } = useLingui();
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [adding, setAdding] = useState<{ group?: StatusGroup; name: string } | null>(null);
+  const options = def.options;
+  const save = (next: PropOption[]) => onChange(next);
+  const rename = (id: string) => {
+    const v = draft[id]?.trim();
+    setDraft(({ [id]: _, ...rest }) => rest);
+    if (v && v !== options.find((o) => o.id === id)?.name) save(options.map((o) => (o.id === id ? { ...o, name: v.slice(0, 60) } : o)));
+  };
+  const add = () => {
+    const v = adding?.name.trim();
+    if (!v) return setAdding(null);
+    save([...options, { id: newOptionId(options), name: v.slice(0, 60), ...(adding?.group ? { group: adding.group } : {}) }]);
+    setAdding({ ...adding!, name: "" });
+  };
+  const row = (o: PropOption) => (
+    <div key={o.id} className="flex items-center gap-1">
+      <input
+        value={draft[o.id] ?? o.name}
+        aria-label={t`选项名字`}
+        onChange={(e) => setDraft((d) => ({ ...d, [o.id]: e.target.value }))}
+        onBlur={() => rename(o.id)}
+        onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
+        className={cn(TAG, "min-w-0 flex-1 bg-fill py-1 text-sm outline-none focus:ring-1 focus:ring-accent")}
+      />
+      <button
+        type="button"
+        aria-label={t`删除选项 ${o.name}`}
+        onClick={() => save(options.filter((x) => x.id !== o.id))}
+        className="grid size-6 shrink-0 place-items-center rounded-sm text-ink-3 hover:bg-line/60 hover:text-danger"
+      >
+        <X size={12} />
+      </button>
+    </div>
+  );
+  const addRow = (group?: StatusGroup) =>
+    adding && adding.group === group ? (
+      <input
+        autoFocus
+        value={adding.name}
+        aria-label={t`新选项`}
+        placeholder={t`新选项…`}
+        onChange={(e) => setAdding({ group, name: e.target.value })}
+        onBlur={add}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            setAdding(null);
+          }
+        }}
+        className="w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink outline-none placeholder:text-ink-3 focus:border-accent"
+      />
+    ) : (
+      <button type="button" className={cn(MENU_ITEM, "justify-start text-ink-3")} onClick={() => setAdding({ group, name: "" })}>
+        <Plus size={12} />
+        <Trans>添加选项</Trans>
+      </button>
+    );
+  if (def.type === "status") {
+    return (
+      <div className="space-y-2 px-1">
+        {STATUS_GROUPS.map((g) => (
+          <div key={g} className="space-y-1">
+            <p className="text-xs text-ink-3">{statusGroupLabel(g)}</p>
+            {orderedStatus(options)
+              .filter((o) => (o.group ?? "todo") === g)
+              .map(row)}
+            {addRow(g)}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-1 px-1">
+      {options.map(row)}
+      {addRow()}
+    </div>
+  );
+}
+
+/**
+ * 表头右边缘的拖动条（像 Notion）：拖动改列宽，松手保存；双击恢复默认宽度。
+ * 键盘：聚焦后左右方向键每次 16px。
+ */
+function ResizeHandle({ col, cols }: { col: ColumnId; cols: Columns }) {
+  const { t } = useLingui();
+  const drag = useRef<{ x: number; w: number } | null>(null);
+  const [active, setActive] = useState(false);
+  const step = 16;
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t`调整列宽`}
+      aria-valuenow={cols.width(col)}
+      aria-valuemin={MIN_COL}
+      aria-valuemax={MAX_COL}
+      tabIndex={0}
+      title={t`拖动调整列宽，双击恢复默认`}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, w: cols.width(col) };
+        setActive(true);
+      }}
+      onPointerMove={(e) => {
+        if (drag.current) cols.set(col, drag.current.w + e.clientX - drag.current.x);
+      }}
+      onPointerUp={(e) => {
+        if (!drag.current) return;
+        const w = drag.current.w + e.clientX - drag.current.x;
+        drag.current = null;
+        setActive(false);
+        cols.commit(col, w);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setActive(false);
+      }}
+      onDoubleClick={() => cols.commit(col, null)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          cols.commit(col, cols.width(col) + (e.key === "ArrowRight" ? step : -step));
+        }
+      }}
+      className={cn(
+        "absolute inset-y-1 -right-1 z-10 w-2 cursor-col-resize touch-none rounded-sm outline-none",
+        "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2 after:transition-colors after:duration-150",
+        "hover:after:bg-ink-3 focus-visible:after:bg-accent",
+        active && "after:bg-accent hover:after:bg-accent",
+      )}
+    />
   );
 }
 
@@ -452,13 +1670,14 @@ const TAG = "inline-flex max-w-full items-center rounded-sm bg-fill px-1.5 py-0.
 
 /** 按人分组时：自己排第一，然后是其他成员、AI，没有负责人的放最后 */
 function groupOrder(ctx: Ctx, group: GroupBy): string[] | undefined {
-  if (group !== "assignee") return undefined;
+  const personProp = isPropKey(group) && ctx.defs.get(propIdOf(group))?.type === "person";
+  if (group !== "assignee" && !personProp) return undefined;
   const people = [...ctx.people].sort((a, b) => Number(b.isMe) - Number(a.isMe));
   return [...people.map((p) => p.userId), AI_ASSIGNEE];
 }
 
 function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy }) {
-  const groups = groupTasks(rows, group, groupOrder(ctx, group));
+  const groups = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs);
   // 分组可以折叠（像 Notion 的 ▼ LYC）
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const toggle = (key: string) =>
@@ -472,7 +1691,7 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
     <div className="-mx-2 overflow-x-auto pb-6">
       <div role="table" className="min-w-max">
         {/* 不分组时表头只在最上面；分组时每组下面各有一行表头（像 Notion） */}
-        {(group === "none" || groups.length === 0) && <HeaderRow />}
+        {(group === "none" || groups.length === 0) && <HeaderRow ctx={ctx} />}
         {groups.map((g) => {
           const shut = collapsed.has(g.key);
           return (
@@ -482,7 +1701,8 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
                   type="button"
                   aria-expanded={!shut}
                   onClick={() => toggle(g.key)}
-                  className="flex items-center gap-2 px-2 pb-1 pt-5 text-sm"
+                  // 横向滚动时组名留在左边
+                  className="sticky left-0 flex items-center gap-2 px-2 pb-1 pt-5 text-sm"
                 >
                   <ChevronDown
                     size={14}
@@ -492,9 +1712,10 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
                   <span className="font-mono text-xs text-ink-3">{g.tasks.length}</span>
                 </button>
               )}
-              {!shut && group !== "none" && <HeaderRow />}
+              {!shut && group !== "none" && <HeaderRow ctx={ctx} />}
               {!shut && g.tasks.map((task) => <TaskRow key={task._id} ctx={ctx} task={task} />)}
               {!shut && <AddRow ctx={ctx} group={group} groupKey={g.key} />}
+              {!shut && <CalcRow ctx={ctx} tasks={g.tasks} />}
             </div>
           );
         })}
@@ -512,25 +1733,44 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
 }
 
 /** 一行表头（列名 + 类型图标） */
-function HeaderRow() {
+function HeaderRow({ ctx }: { ctx: Ctx }) {
   return (
-    <div role="row" className="grid border-b border-line" style={{ gridTemplateColumns: COLS }}>
-      <Head icon={Text}><Trans>标题</Trans></Head>
-      <Head icon={CircleDot}><Trans>负责人</Trans></Head>
-      <Head icon={Loader}><Trans>状态</Trans></Head>
-      <Head icon={CircleDot}><Trans>领域</Trans></Head>
-      <Head icon={Hash} right><Trans>预估</Trans></Head>
-      <Head icon={Hash} right><Trans>实际</Trans></Head>
-      <Head icon={ArrowUpRight}><Trans>依赖</Trans></Head>
-      <Head icon={Calendar}><Trans>开始</Trans></Head>
-      <Head icon={Calendar}><Trans>完成</Trans></Head>
-      <Head icon={Calendar}><Trans>截止</Trans></Head>
-      <Head icon={CircleDot}><Trans>优先级</Trans></Head>
-      <Head icon={ArrowUpRight}><Trans>项目</Trans></Head>
-      <Head icon={ArrowUpRight}><Trans>上一层</Trans></Head>
-      <Head icon={ArrowUpRight}><Trans>下一层</Trans></Head>
-      <Head icon={Hash} right><Trans>层级</Trans></Head>
-      <Head icon={Text}><Trans>备注</Trans></Head>
+    <div role="row" className="grid border-b border-line" style={{ gridTemplateColumns: ctx.grid.template }}>
+      {ctx.grid.visible.map((id) => (
+        <Head key={id} ctx={ctx} col={id} />
+      ))}
+    </div>
+  );
+}
+
+/** 每组最下面的计算行（像 Notion）：只在这个视图设了计算时出现 */
+function CalcRow({ ctx, tasks }: { ctx: Ctx; tasks: Task[] }) {
+  const calc = ctx.layout.calc ?? {};
+  if (!ctx.grid.visible.some((id) => calc[id])) return null;
+  return (
+    <div role="row" className="grid" style={{ gridTemplateColumns: ctx.grid.template }}>
+      {ctx.grid.visible.map((id) => {
+        const fn = calc[id];
+        const value = fn ? calculate(tasks, id, fn, ctx.defs) : null;
+        const sticky = ctx.grid.sticky(id);
+        return (
+          <div
+            key={id}
+            role="cell"
+            title={fn ? calcLabel(fn) : undefined}
+            className={cn("flex min-h-7 min-w-0 items-center justify-end gap-1.5 whitespace-nowrap px-2 text-xs", sticky?.className)}
+            style={sticky?.style}
+          >
+            {fn && value !== null && (
+              <>
+                {/* 窄列只显示数字，名字放在悬停提示里 */}
+                {ctx.cols.width(id) >= 112 && <span className="truncate text-ink-3">{calcLabel(fn)}</span>}
+                <span className="font-mono text-ink-2">{fn === "percentFilled" ? `${value}%` : value}</span>
+              </>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -565,10 +1805,12 @@ function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: 
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="flex min-h-9 w-full items-center gap-2 border-b border-line/70 px-2 text-left text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink-2"
+        className="flex min-h-9 w-full items-center border-b border-line/70 px-2 text-left text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink-2"
       >
-        <Plus size={14} />
-        <Trans>新建</Trans>
+        <span className="sticky left-2 flex items-center gap-2">
+          <Plus size={14} />
+          <Trans>新建</Trans>
+        </span>
       </button>
     );
   }
@@ -602,98 +1844,159 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
   const { t } = useLingui();
   const up = (patch: TaskPatch) => ctx.run(() => ctx.actions.update(task._id, patch));
   const cell = "flex min-h-9 items-center px-2 text-sm";
+  const cells: Record<BuiltinColumn, [string, ReactNode]> = {
+    title: [
+      cell,
+      <>
+      <TextCell
+        value={task.title}
+        ariaLabel={t`标题`}
+        onSave={(title) => up({ title })}
+        // 表格里不放勾选框（LYC 要求，和 Notion 一样），完成看「状态」列；文字不划线，只淡一档（DESIGN.md「完成状态」）
+        className={cn("text-ink", task.status === "done" && "text-ink-2", task.status === "cancelled" && "text-ink-3")}
+      />
+      {ctx.open && (
+        <button
+          type="button"
+          onClick={() => ctx.open!(task._id)}
+          aria-label={task.hasNote ? t`打开笔记` : t`打开详情`}
+          title={task.hasNote ? t`打开笔记` : t`打开详情`}
+          className={cn(
+            "grid size-6 shrink-0 place-items-center rounded-sm text-ink-3 transition-opacity duration-150 hover:bg-line/60 hover:text-ink focus-visible:opacity-100",
+            // 有笔记时一直显示笔记图标（像 Notion 的页面图标），没有时悬停才出现
+            !task.hasNote && "opacity-0 group-hover/row:opacity-100",
+          )}
+        >
+          {task.hasNote ? <FileText size={14} /> : <PanelRightOpen size={14} />}
+        </button>
+      )}
+      </>,
+    ],
+    assignee: [
+      cell,
+      <>
+      <AssigneePicker ctx={ctx} task={task} onPick={(assigneeId) => up({ assigneeId })} />
+      </>,
+    ],
+    status: [
+      cell,
+      <>
+      <StatusPicker status={task.status} onPick={(status) => up({ status })} />
+      </>,
+    ],
+    area: [cn(cell, "min-w-0"), <AreaPicker ctx={ctx} task={task} />],
+    estimate: [
+      cn(cell, "justify-end"),
+      <>
+      <NumberCell value={task.estimatedHours} ariaLabel={t`预估工时`} onSave={(estimatedHours) => up({ estimatedHours })} />
+      </>,
+    ],
+    actual: [
+      cn(cell, "justify-end"),
+      <>
+      <NumberCell value={task.actualHours} ariaLabel={t`实际工时`} onSave={(actualHours) => up({ actualHours })} />
+      </>,
+    ],
+    deps: [
+      cn(cell, "gap-1 overflow-hidden"),
+      <>
+      <Deps ctx={ctx} task={task} />
+      </>,
+    ],
+    start: [
+      cell,
+      <>
+      <DateCell value={task.startDate} today={ctx.today} ariaLabel={t`开始`} onSave={(startDate) => up({ startDate })} />
+      </>,
+    ],
+    done: [
+      cn(cell, "text-ink-3"),
+      <>
+      {task.completedAt && <RelDate date={dateString(task.completedAt)} today={ctx.today} />}
+      </>,
+    ],
+    due: [
+      cell,
+      <>
+      <DateCell
+        value={task.dueDate}
+        today={ctx.today}
+        ariaLabel={t`截止`}
+        overdue={!!task.dueDate && task.dueDate < ctx.today && task.status !== "done" && task.status !== "cancelled"}
+        onSave={(dueDate) => up({ dueDate })}
+      />
+      </>,
+    ],
+    priority: [
+      cell,
+      <>
+      <Picker
+        label={task.priority ? <span className={cn("font-mono text-xs", PRIORITY_TEXT[task.priority])}>{task.priority.toUpperCase()}</span> : null}
+        ariaLabel={t`优先级`}
+        options={[{ value: null, label: tGlobal`无` }, ...PRIORITIES.map((p) => ({ value: p, label: p.toUpperCase() }))]}
+        value={task.priority ?? null}
+        onPick={(v) => up({ priority: v as Priority | null })}
+      />
+      </>,
+    ],
+    project: [
+      cn(cell, "text-ink-2"),
+      <>
+      <span className="truncate">{task.project?.title}</span>
+      </>,
+    ],
+    parent: [
+      cell,
+      <>
+      <ParentPicker ctx={ctx} task={task} />
+      </>,
+    ],
+    children: [
+      cn(cell, "gap-1 overflow-hidden"),
+      <>
+      <Children task={task} />
+      </>,
+    ],
+    depth: [
+      cn(cell, "justify-end font-mono text-xs text-ink-3"),
+      <>
+      {task.depth}
+      </>,
+    ],
+    notes: [
+      cell,
+      <>
+      <TextCell
+        value={task.notes ?? ""}
+        ariaLabel={t`备注`}
+        onSave={(notes) => up({ notes: notes || null })}
+        className="text-ink-2"
+      />
+      </>,
+    ],
+  };
   return (
     <div
       role="row"
       className="group/row grid border-b border-line/70 transition-colors duration-150 hover:bg-fill"
-      style={{ gridTemplateColumns: COLS }}
+      style={{ gridTemplateColumns: ctx.grid.template }}
     >
-      <div role="cell" className={cell}>
-        <TextCell
-          value={task.title}
-          ariaLabel={t`标题`}
-          onSave={(title) => up({ title })}
-          // 表格里不放勾选框（LYC 要求，和 Notion 一样），完成看「状态」列；文字不划线，只淡一档（DESIGN.md「完成状态」）
-          className={cn("text-ink", task.status === "done" && "text-ink-2", task.status === "cancelled" && "text-ink-3")}
-        />
-        {ctx.open && (
-          <button
-            type="button"
-            onClick={() => ctx.open!(task._id)}
-            aria-label={task.hasNote ? t`打开笔记` : t`打开详情`}
-            title={task.hasNote ? t`打开笔记` : t`打开详情`}
-            className={cn(
-              "grid size-6 shrink-0 place-items-center rounded-sm text-ink-3 transition-opacity duration-150 hover:bg-line/60 hover:text-ink focus-visible:opacity-100",
-              // 有笔记时一直显示笔记图标（像 Notion 的页面图标），没有时悬停才出现
-              !task.hasNote && "opacity-0 group-hover/row:opacity-100",
-            )}
-          >
-            {task.hasNote ? <FileText size={14} /> : <PanelRightOpen size={14} />}
-          </button>
-        )}
-      </div>
-      <div role="cell" className={cell}>
-        <AssigneePicker ctx={ctx} task={task} onPick={(assigneeId) => up({ assigneeId })} />
-      </div>
-      <div role="cell" className={cell}>
-        <StatusPicker status={task.status} onPick={(status) => up({ status })} />
-      </div>
-      <div role="cell" className={cell}>
-        {task.area && <span className={cn(TAG, "truncate")}>{task.area.title}</span>}
-      </div>
-      <div role="cell" className={cn(cell, "justify-end")}>
-        <NumberCell value={task.estimatedHours} ariaLabel={t`预估工时`} onSave={(estimatedHours) => up({ estimatedHours })} />
-      </div>
-      <div role="cell" className={cn(cell, "justify-end")}>
-        <NumberCell value={task.actualHours} ariaLabel={t`实际工时`} onSave={(actualHours) => up({ actualHours })} />
-      </div>
-      <div role="cell" className={cn(cell, "gap-1 overflow-hidden")}>
-        <Deps ctx={ctx} task={task} />
-      </div>
-      <div role="cell" className={cell}>
-        <DateCell value={task.startDate} today={ctx.today} ariaLabel={t`开始`} onSave={(startDate) => up({ startDate })} />
-      </div>
-      <div role="cell" className={cn(cell, "text-ink-3")}>
-        {task.completedAt && <RelDate date={dateString(task.completedAt)} today={ctx.today} />}
-      </div>
-      <div role="cell" className={cell}>
-        <DateCell
-          value={task.dueDate}
-          today={ctx.today}
-          ariaLabel={t`截止`}
-          overdue={!!task.dueDate && task.dueDate < ctx.today && task.status !== "done" && task.status !== "cancelled"}
-          onSave={(dueDate) => up({ dueDate })}
-        />
-      </div>
-      <div role="cell" className={cell}>
-        <Picker
-          label={task.priority ? <span className={cn("font-mono text-xs", PRIORITY_TEXT[task.priority])}>{task.priority.toUpperCase()}</span> : null}
-          ariaLabel={t`优先级`}
-          options={[{ value: null, label: tGlobal`无` }, ...PRIORITIES.map((p) => ({ value: p, label: p.toUpperCase() }))]}
-          value={task.priority ?? null}
-          onPick={(v) => up({ priority: v as Priority | null })}
-        />
-      </div>
-      <div role="cell" className={cn(cell, "text-ink-2")}>
-        <span className="truncate">{task.project?.title}</span>
-      </div>
-      <div role="cell" className={cell}>
-        <ParentPicker ctx={ctx} task={task} />
-      </div>
-      <div role="cell" className={cn(cell, "gap-1 overflow-hidden")}>
-        <Children task={task} />
-      </div>
-      <div role="cell" className={cn(cell, "justify-end font-mono text-xs text-ink-3")}>
-        {task.depth}
-      </div>
-      <div role="cell" className={cell}>
-        <TextCell
-          value={task.notes ?? ""}
-          ariaLabel={t`备注`}
-          onSave={(notes) => up({ notes: notes || null })}
-          className="text-ink-2"
-        />
-      </div>
+      {ctx.grid.visible.map((id) => {
+        const sticky = ctx.grid.sticky(id);
+        if (isPropKey(id)) {
+          const def = ctx.defs.get(propIdOf(id));
+          return (
+            <div key={id} role="cell" className={cn(cell, "min-w-0", def?.type === "number" && "justify-end", sticky?.className)} style={sticky?.style}>
+              {def && <PropCell ctx={ctx} task={task} def={def} />}
+            </div>
+          );
+        }
+        return (
+          <div key={id} role="cell" className={cn(cells[id][0], sticky?.className)} style={sticky?.style}>
+            {cells[id][1]}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -761,16 +2064,18 @@ function NumberCell({
   value,
   onSave,
   ariaLabel,
+  allowNegative,
 }: {
   value: number | undefined;
   onSave: (v: number | null) => void;
   ariaLabel: string;
+  allowNegative?: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const save = () => {
     if (draft !== null) {
       const n = draft.trim() === "" ? null : Number(draft);
-      if (n === null || (Number.isFinite(n) && n >= 0)) {
+      if (n === null || (Number.isFinite(n) && (allowNegative || n >= 0))) {
         if ((n ?? undefined) !== value) onSave(n);
       }
     }
@@ -847,6 +2152,7 @@ function Picker({
   label,
   ariaLabel,
   options,
+  sections,
   value,
   onPick,
   align = "left",
@@ -855,6 +2161,8 @@ function Picker({
   label: ReactNode;
   ariaLabel: string;
   options: Option[];
+  /** 分组的选项（每组上面一行小标题）；有它时接在 options 后面 */
+  sections?: { title: ReactNode; options: Option[] }[];
   value: string | null;
   onPick: (v: string | null) => void;
   align?: "left" | "right";
@@ -874,21 +2182,119 @@ function Picker({
       </button>
       {open && (
         <Popover onClose={() => setOpen(false)} align={align}>
-          {options.map((o) => (
-            <button
-              key={o.value ?? "none"}
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                setOpen(false);
-                if (o.value !== value) onPick(o.value);
-              }}
-            >
-              {o.label}
-              {o.value === value && <Check size={12} />}
-            </button>
+          {[{ title: null as ReactNode, options }, ...(sections ?? [])].map((sec, i) => (
+            <div key={i} role="group">
+              {sec.title && <p className="px-2 pb-0.5 pt-1.5 text-xs text-ink-3">{sec.title}</p>}
+              {sec.options.map((o) => (
+                <button
+                  key={o.value ?? "none"}
+                  type="button"
+                  role="menuitem"
+                  className={MENU_ITEM}
+                  onClick={() => {
+                    setOpen(false);
+                    if (o.value !== value) onPick(o.value);
+                  }}
+                >
+                  {o.label}
+                  {o.value === value && <Check size={12} />}
+                </button>
+              ))}
+            </div>
           ))}
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+type ViewTabActions = {
+  rename: (name: string) => void;
+  edit: () => void;
+  duplicate: () => void;
+  remove: () => void;
+};
+
+/**
+ * 命名视图的标签。像 Notion：点已选中的标签（或右键）弹出菜单，可以改名、编辑、复制、删除。
+ */
+function ViewTab({
+  view,
+  active,
+  onSelect,
+  actions,
+}: {
+  view: SavedView;
+  active: boolean;
+  onSelect: () => void;
+  actions?: ViewTabActions | false;
+}) {
+  const { t } = useLingui();
+  const [menu, setMenu] = useState(false);
+  const [name, setName] = useState(view.name);
+  const close = () => {
+    const next = name.trim().slice(0, 60);
+    if (actions && next && next !== view.name) actions.rename(next);
+    setMenu(false);
+  };
+  const open = () => {
+    setName(view.name);
+    setMenu(true);
+  };
+  const run = (fn: () => void) => () => {
+    setMenu(false);
+    fn();
+  };
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-pressed={active}
+        aria-haspopup={actions ? "menu" : undefined}
+        aria-expanded={actions ? menu : undefined}
+        title={actions && active ? t`再点一次：改名、复制、删除` : undefined}
+        onClick={() => {
+          if (!active) onSelect();
+          else if (actions && menu) close();
+          else if (actions) open();
+        }}
+        onContextMenu={(e) => {
+          if (!actions) return;
+          e.preventDefault();
+          onSelect();
+          open();
+        }}
+        className={cn(tabClass(active), "inline-flex max-w-44 items-center gap-1")}
+      >
+        <span className="truncate">{view.name || t`未命名视图`}</span>
+        {active && actions && <ChevronDown size={12} className="shrink-0 text-ink-3" />}
+      </button>
+      {menu && actions && (
+        <Popover onClose={close}>
+          <input
+            autoFocus
+            value={name}
+            aria-label={t`视图名称`}
+            onChange={(e) => setName(e.target.value.slice(0, 60))}
+            onFocus={(e) => e.target.select()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") close();
+            }}
+            className="mb-1 w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink outline-none focus:border-accent"
+          />
+          <button type="button" role="menuitem" className={MENU_ITEM} onClick={run(actions.edit)}>
+            <Trans>编辑视图</Trans>
+            <SlidersHorizontal size={12} className="text-ink-3" />
+          </button>
+          <button type="button" role="menuitem" className={MENU_ITEM} onClick={run(actions.duplicate)}>
+            <Trans>复制视图</Trans>
+            <Copy size={12} className="text-ink-3" />
+          </button>
+          <div className="my-1 h-px bg-line" />
+          <button type="button" role="menuitem" className={cn(MENU_ITEM, "hover:text-danger")} onClick={run(actions.remove)}>
+            <Trans>删除视图</Trans>
+            <Trash2 size={12} />
+          </button>
         </Popover>
       )}
     </div>
@@ -898,7 +2304,20 @@ function Picker({
 const MENU_ITEM =
   "flex w-full items-center justify-between gap-3 rounded-sm px-2 py-1 text-left text-sm text-ink-2 transition-colors duration-150 hover:bg-line/60 hover:text-ink";
 
-function Popover({ children, onClose, align = "left" }: { children: ReactNode; onClose: () => void; align?: "left" | "right" }) {
+function Popover({
+  children,
+  onClose,
+  align = "left",
+  wide,
+  tall,
+}: {
+  children: ReactNode;
+  onClose: () => void;
+  align?: "left" | "right";
+  wide?: boolean;
+  /** 长菜单（表头菜单）：高度放宽到窗口的 70% */
+  tall?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
@@ -917,7 +2336,9 @@ function Popover({ children, onClose, align = "left" }: { children: ReactNode; o
       ref={ref}
       role="menu"
       className={cn(
-        "absolute top-8 z-20 max-h-72 w-52 overflow-y-auto rounded-md bg-raised p-1 shadow-pop",
+        "absolute top-8 z-20 overflow-y-auto rounded-md bg-raised p-1 shadow-pop",
+        wide ? "w-64" : "w-52",
+        tall ? "max-h-[70vh]" : wide ? "max-h-96" : "max-h-72",
         align === "right" ? "right-0" : "left-0",
       )}
     >
@@ -935,13 +2356,24 @@ function StatusChip({ status, tag }: { status: Status; tag?: boolean }) {
   );
 }
 
+/** 状态分三组（像 Notion）：未开始 = 以后再说 / 待开始，进行中 = 进行中 / 卡住了，完成 = 完成 / 取消 */
+const STATUS_GROUPED: [StatusGroup, Status[]][] = [
+  ["todo", ["backlog", "pending"]],
+  ["doing", ["in_progress", "blocked"]],
+  ["done", ["done", "cancelled"]],
+];
+
 function StatusPicker({ status, onPick }: { status: Status; onPick: (s: Status) => void }) {
   const { t } = useLingui();
   return (
     <Picker
       label={<StatusChip status={status} tag />}
       ariaLabel={t`状态`}
-      options={STATUS_ORDER.map((s) => ({ value: s, label: <StatusChip status={s} /> }))}
+      sections={STATUS_GROUPED.map(([g, list]) => ({
+        title: statusGroupLabel(g),
+        options: list.map((s) => ({ value: s, label: <StatusChip status={s} /> })),
+      }))}
+      options={[]}
       value={status}
       onPick={(v) => v && onPick(v as Status)}
     />
@@ -966,6 +2398,123 @@ function AssigneePicker({ ctx, task, onPick }: { ctx: Ctx; task: Task; onPick: (
       value={task.assigneeId ?? null}
       onPick={onPick}
     />
+  );
+}
+
+/**
+ * 领域（多选，像 Notion 的 multi-select）：格子里是领域标签；点开可以搜索、勾选 / 取消，
+ * 输入一个没有的名字可以直接新建（建在任务所在空间的根下面，type = area）。
+ */
+function AreaPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const { setAreas, createArea } = ctx.actions;
+  const editable = !!setAreas;
+  const chosen = task.areas.map((a) => a._id);
+  const set = (ids: string[]) => setAreas && ctx.run(() => setAreas(task._id, ids));
+  const toggle = (id: string) => set(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+
+  const q = query.trim();
+  // 任务所在空间的领域排在前面
+  const options = [...ctx.areaOptions]
+    .filter((o) => !q || o.title.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => Number(b.workspaceId === task.workspaceId) - Number(a.workspaceId === task.workspaceId));
+  const exact = ctx.areaOptions.some((o) => o.workspaceId === task.workspaceId && o.title === q);
+  /** 新建一个叫 q 的领域并加到这个任务上 */
+  const add = () => {
+    if (!q || !createArea) return;
+    setQuery("");
+    ctx.run(async () => {
+      const id = await createArea(task.workspaceId, q);
+      if (id && setAreas) await setAreas(task._id, [...chosen, id]);
+    });
+  };
+
+  const tags = task.areas.map((a) => (
+    <span key={a._id} className={cn(TAG, "shrink-0")}>
+      {a.title}
+    </span>
+  ));
+  if (!editable) return <span className="flex min-w-0 gap-1 overflow-hidden">{tags}</span>;
+  return (
+    <div className="relative w-full">
+      <button
+        type="button"
+        aria-label={t`领域`}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-7 w-full min-w-0 items-center gap-1 overflow-hidden rounded-sm text-left text-sm"
+      >
+        {tags.length ? tags : <span className="text-ink-3 opacity-0 group-hover/row:opacity-100">—</span>}
+      </button>
+      {open && (
+        <Popover
+          onClose={() => {
+            setOpen(false);
+            setQuery("");
+          }}
+        >
+          {task.areas.length > 0 && (
+            <div className="flex flex-wrap gap-1 px-1 pb-1.5 pt-0.5">
+              {task.areas.map((a) => (
+                <span key={a._id} className={cn(TAG, "gap-1 pr-0.5")}>
+                  {a.title}
+                  <button
+                    type="button"
+                    onClick={() => toggle(a._id)}
+                    aria-label={t`去掉领域 ${a.title}`}
+                    className="grid size-4 place-items-center rounded-sm text-ink-3 hover:bg-line/60 hover:text-ink"
+                  >
+                    <X size={10} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <input
+            autoFocus
+            value={query}
+            aria-label={t`搜索或新建领域`}
+            placeholder={t`搜索或新建领域…`}
+            onChange={(e) => setQuery(e.target.value.slice(0, 60))}
+            onKeyDown={(e) => {
+              // 回车：有同名的就勾上 / 取消，没有就新建
+              if (e.key !== "Enter" || e.nativeEvent.isComposing || !q) return;
+              e.preventDefault();
+              const hit = options.find((o) => o.title === q);
+              if (hit) toggle(hit._id);
+              else add();
+            }}
+            className="mb-1 w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink outline-none placeholder:text-ink-3 focus:border-accent"
+          />
+          {options.map((o) => (
+            <button key={o._id} type="button" role="menuitemcheckbox" aria-checked={chosen.includes(o._id)} className={MENU_ITEM} onClick={() => toggle(o._id)}>
+              <span className="flex min-w-0 items-center gap-2">
+                <span className={cn(TAG, "truncate")}>{o.title}</span>
+                {ctx.multiSpace && o.workspaceId !== task.workspaceId && ctx.wsName[o.workspaceId] !== o.title && (
+                  <span className="truncate text-xs text-ink-3">{ctx.wsName[o.workspaceId]}</span>
+                )}
+              </span>
+              {chosen.includes(o._id) && <Check size={12} className="shrink-0" />}
+            </button>
+          ))}
+          {q && !exact && createArea && (
+            <button
+              type="button"
+              role="menuitem"
+              className={cn(MENU_ITEM, "justify-start")}
+              onClick={add}
+            >
+              <Plus size={12} className="shrink-0 text-ink-3" />
+              <span className="truncate">
+                <Trans>新建领域「{q}」</Trans>
+              </span>
+            </button>
+          )}
+        </Popover>
+      )}
+    </div>
   );
 }
 
@@ -1156,7 +2705,7 @@ function Children({ task }: { task: Task }) {
 
 /** 看板：按人分列，每列里按状态分段；拖动卡片换负责人 / 换状态 */
 function Board({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy }) {
-  const columns = groupTasks(rows, group, groupOrder(ctx, group));
+  const columns = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs);
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const drop = (colKey: string, status: Status) => {
@@ -1168,6 +2717,12 @@ function Board({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
     if (task.status !== status) patch.status = status;
     if (group === "assignee" && groupKey(task, group) !== colKey) patch.assigneeId = colKey || null;
     if (Object.keys(patch).length) ctx.run(() => ctx.actions.update(task._id, patch));
+    // 按自定义属性分组的看板：拖到别的列 = 改这个属性的值
+    const { setProp } = ctx.actions;
+    if (isPropKey(group) && setProp && groupKey(task, group, ctx.defs) !== colKey) {
+      const def = ctx.defs.get(propIdOf(group));
+      if (def && def.workspaceId === task.workspaceId) ctx.run(() => setProp(task._id, def._id, def.type === "checkbox" ? colKey === "1" : colKey || null));
+    }
   };
   const lanes: Status[] = ["in_progress", "blocked", "pending", "backlog"];
   return (
@@ -1262,5 +2817,233 @@ function Card({
         )}
       </div>
     </article>
+  );
+}
+
+const GROUP_DOT: Record<StatusGroup, string> = { todo: "bg-ink-3", doing: "bg-accent", done: "bg-success" };
+
+/**
+ * 自定义属性的一格，按类型显示和编辑。属性只能填在同一个空间的任务上：别的空间的任务这一格是空的、不能点。
+ */
+function PropCell({ ctx, task, def }: { ctx: Ctx; task: Task; def: PropertyDef }) {
+  const { t } = useLingui();
+  const { setProp } = ctx.actions;
+  if (def.workspaceId !== task.workspaceId) return null;
+  const value = readProp(task, def);
+  const set = (v: unknown) => setProp && ctx.run(() => setProp(task._id, def._id, v));
+  const label = def.name;
+  const optionTag = (o: PropOption) => (
+    <span key={o.id} className={cn(TAG, "shrink-0 gap-1.5", "truncate")}>
+      {def.type === "status" && <span className={cn("size-2 shrink-0 rounded-full", GROUP_DOT[o.group ?? "todo"])} />}
+      {o.name}
+    </span>
+  );
+  const readonly = !setProp;
+  switch (def.type) {
+    case "text":
+      return readonly ? (
+        <span className="truncate text-ink-2">{value as string}</span>
+      ) : (
+        <TextCell value={(value as string) ?? ""} ariaLabel={label} onSave={(v) => set(v || null)} className="text-ink-2" />
+      );
+    case "url":
+      return (
+        <>
+          {readonly ? (
+            <span className="truncate text-ink-2">{value as string}</span>
+          ) : (
+            <TextCell value={(value as string) ?? ""} ariaLabel={label} onSave={(v) => set(v || null)} className="text-ink-2 underline decoration-line underline-offset-2" />
+          )}
+          {typeof value === "string" && /^https?:\/\//i.test(value) && (
+            <a
+              href={value}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t`打开链接`}
+              title={t`打开链接`}
+              className="grid size-6 shrink-0 place-items-center rounded-sm text-ink-3 opacity-0 transition-opacity duration-150 hover:bg-line/60 hover:text-ink focus-visible:opacity-100 group-hover/row:opacity-100"
+            >
+              <ArrowUpRight size={14} />
+            </a>
+          )}
+        </>
+      );
+    case "number":
+      return readonly ? (
+        <span className="font-mono text-xs text-ink-2">{value as number}</span>
+      ) : (
+        <NumberCell value={value as number | undefined} ariaLabel={label} allowNegative onSave={(v) => set(v)} />
+      );
+    case "date":
+      return readonly ? (
+        value ? <RelDate date={value as string} today={ctx.today} /> : null
+      ) : (
+        <DateCell value={value as string | undefined} today={ctx.today} ariaLabel={label} onSave={(v) => set(v)} />
+      );
+    case "checkbox":
+      return (
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={value === true}
+          aria-label={label}
+          disabled={readonly}
+          onClick={() => set(value !== true)}
+          className={cn(
+            "grid size-4 shrink-0 place-items-center rounded-sm border transition-colors duration-150 active:scale-95",
+            value === true ? "border-accent bg-accent text-canvas" : "border-ink-3 enabled:hover:border-ink-2",
+          )}
+        >
+          {value === true && <Check size={12} strokeWidth={3} />}
+        </button>
+      );
+    case "person": {
+      const options: Option[] = [
+        { value: null, label: tGlobal`空` },
+        ...ctx.people.filter((p) => !p.pending && p.workspaceIds.includes(task.workspaceId)).map((p) => ({ value: p.userId, label: p.name })),
+        { value: AI_ASSIGNEE, label: "AI" },
+      ];
+      const tag = value ? <span className={cn(TAG, "truncate")}>{assigneeName(ctx, value as string)}</span> : null;
+      return readonly ? tag : <Picker label={tag} ariaLabel={label} options={options} value={(value as string) ?? null} onPick={set} />;
+    }
+    case "select":
+    case "status": {
+      const chosen = def.options.find((o) => o.id === value);
+      const tag = chosen ? optionTag(chosen) : null;
+      if (readonly) return tag;
+      const toOption = (o: PropOption): Option => ({ value: o.id, label: optionTag(o) });
+      return def.type === "status" ? (
+        <Picker
+          label={tag}
+          ariaLabel={label}
+          options={[]}
+          sections={STATUS_GROUPS.map((g) => ({
+            title: statusGroupLabel(g),
+            options: orderedStatus(def.options).filter((o) => (o.group ?? "todo") === g).map(toOption),
+          }))}
+          value={(value as string) ?? null}
+          onPick={set}
+        />
+      ) : (
+        <OptionPicker ctx={ctx} def={def} chosen={chosen ? [chosen.id] : []} multi={false} onChange={(ids) => set(ids[0] ?? null)} label={tag} />
+      );
+    }
+    case "multi_select": {
+      const ids = (value as string[] | undefined) ?? [];
+      const tags = ids.flatMap((id) => {
+        const o = def.options.find((x) => x.id === id);
+        return o ? [optionTag(o)] : [];
+      });
+      const shown = tags.length ? <span className="flex min-w-0 gap-1 overflow-hidden">{tags}</span> : null;
+      if (readonly) return shown;
+      return <OptionPicker ctx={ctx} def={def} chosen={ids} multi onChange={(next) => set(next.length ? next : null)} label={shown} />;
+    }
+  }
+}
+
+/**
+ * 单选 / 多选属性的选择器（像 Notion）：搜索选项、勾选 / 取消；输入没有的名字回车就新建一个选项。
+ */
+function OptionPicker({
+  ctx,
+  def,
+  chosen,
+  multi,
+  onChange,
+  label,
+}: {
+  ctx: Ctx;
+  def: PropertyDef;
+  chosen: string[];
+  multi: boolean;
+  onChange: (ids: string[]) => void;
+  label: ReactNode;
+}) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const q = query.trim();
+  const options = def.options.filter((o) => !q || o.name.toLowerCase().includes(q.toLowerCase()));
+  const exact = def.options.find((o) => o.name === q);
+  const pick = (id: string) => {
+    if (multi) onChange(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+    else {
+      onChange(chosen[0] === id ? [] : [id]);
+      setOpen(false);
+    }
+    setQuery("");
+  };
+  const { updateProperty } = ctx.actions;
+  const create = () => {
+    if (!q || !updateProperty) return;
+    const id = newOptionId(def.options);
+    setQuery("");
+    ctx.run(async () => {
+      await updateProperty(def._id, { options: [...def.options, { id, name: q.slice(0, 60) }] });
+      onChange(multi ? [...chosen, id] : [id]);
+    });
+    if (!multi) setOpen(false);
+  };
+  return (
+    <div className="relative w-full min-w-0">
+      <button
+        type="button"
+        aria-label={def.name}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-7 w-full min-w-0 items-center gap-1 overflow-hidden rounded-sm text-left text-sm"
+      >
+        {label ?? <span className="text-ink-3 opacity-0 group-hover/row:opacity-100">—</span>}
+      </button>
+      {open && (
+        <Popover
+          onClose={() => {
+            setOpen(false);
+            setQuery("");
+          }}
+        >
+          <input
+            autoFocus
+            value={query}
+            aria-label={t`搜索或新建选项`}
+            placeholder={t`搜索或新建选项…`}
+            onChange={(e) => setQuery(e.target.value.slice(0, 60))}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing || !q) return;
+              e.preventDefault();
+              if (exact) pick(exact.id);
+              else create();
+            }}
+            className="mb-1 w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink outline-none placeholder:text-ink-3 focus:border-accent"
+          />
+          {options.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              role={multi ? "menuitemcheckbox" : "menuitemradio"}
+              aria-checked={chosen.includes(o.id)}
+              className={MENU_ITEM}
+              onClick={() => pick(o.id)}
+            >
+              <span className={cn(TAG, "truncate")}>{o.name}</span>
+              {chosen.includes(o.id) && <Check size={12} className="shrink-0" />}
+            </button>
+          ))}
+          {q && !exact && updateProperty && (
+            <button type="button" role="menuitem" className={cn(MENU_ITEM, "justify-start")} onClick={create}>
+              <Plus size={12} className="shrink-0 text-ink-3" />
+              <span className="truncate">
+                <Trans>新建选项「{q}」</Trans>
+              </span>
+            </button>
+          )}
+          {def.options.length === 0 && !q && (
+            <p className="px-2 py-1 text-xs text-ink-3">
+              <Trans>还没有选项，输入名字回车新建。</Trans>
+            </p>
+          )}
+        </Popover>
+      )}
+    </div>
   );
 }

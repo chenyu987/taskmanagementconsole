@@ -37,8 +37,9 @@ async function present(ctx: QueryCtx, viewer: Viewer, row: Row) {
     parent?: Ref;
     other?: NonNullable<Ref>;
     body?: string;
+    property?: string;
   } = {};
-  if (row.action === "link_add" || row.action === "link_remove") {
+  if (row.action === "link_add" || row.action === "link_remove" || row.action === "area_add" || row.action === "area_remove") {
     const o = await other(changes.otherId);
     if (!o) return null;
     detail = { other: o };
@@ -50,6 +51,10 @@ async function present(ctx: QueryCtx, viewer: Viewer, row: Row) {
     const c = typeof changes.commentId === "string" ? await ctx.db.get(changes.commentId as Id<"comments">) : null;
     if (!c) return null;
     detail = { body: c.body };
+  } else if (row.action === "prop_set") {
+    const p = typeof changes.propertyId === "string" ? await ctx.db.get(changes.propertyId as Id<"properties">) : null;
+    if (!p || !canAccessWorkspace(viewer, p.workspaceId)) return null;
+    detail = { property: p.name };
   } else if (row.action === "update") {
     detail = { fields: changes as Record<string, { from: unknown; to: unknown }> };
   }

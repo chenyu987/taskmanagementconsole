@@ -1,12 +1,14 @@
-import { generateNKeysBetween } from "fractional-indexing";
+import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, type MutationCtx } from "./_generated/server";
 import { normalizeEmail } from "./lib/email";
 import { refreshRollups } from "./lib/rollup";
 import { positionUnder } from "./lib/tree";
 import { AI_ASSIGNEE, INVITE_PREFIX } from "./nodes";
 import { nodePriority, nodeStatus } from "./schema";
+import { noteTextFromJson } from "./lib/noteText";
+import { readNoteJson, sync } from "./notes";
 
 /**
  * 阶段 5：从 LYC 的 Notion（Tasks + Projects 数据库）导入。只能在命令行用部署管理员身份运行（internal）：
@@ -214,3 +216,114 @@ export const importTasks = internalMutation({
   },
 });
 
+
+/** 找工作区（私人 / EverHarvest）和它的根节点 */
+async function spaceRoot(ctx: MutationCtx, s: "personal" | "team") {
+  const ws = (await ctx.db.query("workspaces").collect()).find((x) => x.name === (s === "team" ? "EverHarvest" : "私人"));
+  if (!ws?.rootNodeId) throw new Error(`workspace for ${s} not found`);
+  return (await ctx.db.get(ws.rootNodeId))!;
+}
+
+/**
+ * Notion 的 Goals 库 → type = "goal" 的节点（目标）。只能在命令行运行（internal），按 notionPageId 去重，可以重复运行：
+ *
+ *   npx convex run --prod notionImport:importGoals "$(cat goals.json)"
+ *
+ * - 放在空间根下（私人的可以指定「人生」下的领域），排在已有子节点前面；已导入过的只更新字段，不挪位置（LYC 可能已经移动过）。
+ * - Notion 的状态：Planned → 不设状态（和项目一样，不出现在任务表里），In Progress → in_progress，Achieved → done。
+ *   Target → 截止日。Metric 由调用方放进笔记正文（importNotes）。
+ */
+export const importGoals = internalMutation({
+  args: {
+    goals: v.array(
+      v.object({
+        notionId: v.string(),
+        title: v.string(),
+        space,
+        area: v.optional(v.string()),
+        status: v.optional(nodeStatus),
+        dueDate: v.optional(v.string()),
+        createdAt: v.number(),
+      }),
+    ),
+  },
+  handler: async (ctx, { goals }) => {
+    const now = Date.now();
+    let created = 0;
+    let updated = 0;
+    const touched = new Set<Id<"nodes">>();
+    for (const g of goals) {
+      const fields = { title: g.title, type: "goal", status: g.status, dueDate: g.dueDate, updatedAt: now };
+      const existing = await ctx.db
+        .query("nodes")
+        .withIndex("by_notionPageId", (q) => q.eq("notionPageId", g.notionId))
+        .first();
+      if (existing) {
+        await ctx.db.patch(existing._id, fields);
+        updated++;
+        continue;
+      }
+      let parent = await spaceRoot(ctx, g.space);
+      if (g.space === "personal" && g.area) {
+        const area = (
+          await ctx.db
+            .query("nodes")
+            .withIndex("by_parent_sort", (q) => q.eq("parentId", parent._id))
+            .collect()
+        ).find((n) => n.deletedAt === undefined && n.type === "area" && n.title === g.area);
+        if (area) parent = area;
+      }
+      const first = await ctx.db
+        .query("nodes")
+        .withIndex("by_parent_sort", (q) => q.eq("parentId", parent._id))
+        .first();
+      const id = await ctx.db.insert("nodes", {
+        ...fields,
+        parentId: parent._id,
+        ancestorIds: [],
+        path: "",
+        depth: 0,
+        sortKey: generateKeyBetween(null, first?.sortKey ?? null),
+        workspaceId: parent.workspaceId,
+        notionPageId: g.notionId,
+        createdAt: g.createdAt,
+      });
+      await ctx.db.patch(id, positionUnder(parent, id));
+      touched.add(parent._id);
+      created++;
+    }
+    for (const id of touched) await refreshRollups(ctx, id);
+    return { created, updated };
+  },
+});
+
+/**
+ * Notion 页面正文 → 节点的长笔记。正文（Notion MCP 读出的 Markdown）先在本机用 @blocknote/server-util 转成 BlockNote 的 ProseMirror JSON，再运行：
+ *
+ *   npx convex run --prod notionImport:importNotes "$(cat notes.json)"
+ *
+ * - 按 notionPageId 找节点；找不到或在回收站的跳过。
+ * - 已经有笔记的不覆盖（LYC 可能已经在这边写过），所以可以重复运行。
+ * - 同时写 noteText（表格里的笔记图标、导出、以后的全文搜索），不记变更记录（导入不是谁的编辑）。
+ */
+export const importNotes = internalMutation({
+  args: { notes: v.array(v.object({ notionId: v.string(), doc: v.any() })) },
+  handler: async (ctx, { notes }) => {
+    let created = 0;
+    const skipped: string[] = [];
+    for (const { notionId, doc } of notes) {
+      const node = await ctx.db
+        .query("nodes")
+        .withIndex("by_notionPageId", (q) => q.eq("notionPageId", notionId))
+        .first();
+      if (!node || node.deletedAt !== undefined || (await readNoteJson(ctx, node._id)) !== null) {
+        skipped.push(notionId);
+        continue;
+      }
+      await sync.create(ctx, node._id, doc);
+      await ctx.db.patch(node._id, { noteText: noteTextFromJson(JSON.stringify(doc)), updatedAt: Date.now() });
+      created++;
+    }
+    return { created, skipped };
+  },
+});

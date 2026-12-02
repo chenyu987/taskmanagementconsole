@@ -18,6 +18,26 @@ export const nodeStatus = v.union(
 
 export const nodePriority = v.union(v.literal("p0"), v.literal("p1"), v.literal("p2"));
 
+/** 自定义属性的类型（像 Notion 的属性类型），见 convex/properties.ts */
+export const propertyType = v.union(
+  v.literal("text"),
+  v.literal("number"),
+  v.literal("select"),
+  v.literal("multi_select"),
+  v.literal("status"),
+  v.literal("person"),
+  v.literal("date"),
+  v.literal("checkbox"),
+  v.literal("url"),
+);
+
+/** 选项（单选 / 多选 / 状态）。状态的选项分三组：todo 未开始 / doing 进行中 / done 完成 */
+export const propertyOption = v.object({
+  id: v.string(),
+  name: v.string(),
+  group: v.optional(v.union(v.literal("todo"), v.literal("doing"), v.literal("done"))),
+});
+
 export const linkKind = v.union(v.literal("depends_on"), v.literal("serves"));
 
 export const graphView = v.union(
@@ -57,6 +77,18 @@ export default defineSchema({
    * API token（为阶段 4 的 MCP 服务器预留）。只存 SHA-256 哈希，明文只在签发时返回一次。
    * 用 token 调用时解析成与网页登录完全相同的 Viewer，权限仍只看 memberships（见 lib/access.ts）。
    */
+  // 自定义属性（任务表的列，像 Notion 的属性）。每个属性属于一个空间：只有这个空间的成员看得到，只能填在这个空间的任务上
+  properties: defineTable({
+    workspaceId: v.id("workspaces"),
+    name: v.string(),
+    type: propertyType,
+    options: v.optional(v.array(propertyOption)),
+    sortKey: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    deletedAt: v.optional(v.number()),
+  }).index("by_workspace", ["workspaceId", "sortKey"]),
+
   apiTokens: defineTable({
     userId: v.string(),
     name: v.string(),
@@ -105,6 +137,10 @@ export default defineSchema({
     deletedAt: v.optional(v.number()),
     // 阶段 5：Notion 重复导入去重
     notionPageId: v.optional(v.string()),
+    // 领域（多选，对应 Notion 的 Area）：type = area 的节点 id。没设过时按树推算（最近的 area 祖先），见 convex/areas.ts
+    areaIds: v.optional(v.array(v.id("nodes"))),
+    // 自定义属性的值：{ 属性 id: 值 }。只能是本空间的属性（convex/properties.ts）
+    props: v.optional(v.record(v.string(), v.any())),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

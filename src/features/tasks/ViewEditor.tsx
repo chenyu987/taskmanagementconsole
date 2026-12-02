@@ -5,10 +5,12 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { AI_ASSIGNEE, PRIORITIES, STATUS_ORDER, type GroupBy, type Person, type SortKey, type Task } from "./model";
 import { statusLabel } from "./TasksView";
+import { GROUPABLE, isPropKey, orderedStatus, propIdOf, propKey, type PropDefs, type PropertyDef } from "./properties";
 import {
   FIELD_OPS,
   NO_VALUE,
   isGroup,
+  opsFor,
   type FilterField,
   type FilterGroup,
   type FilterOp,
@@ -26,6 +28,7 @@ export function ViewEditor({
   tasks,
   people,
   workspaces,
+  properties = [],
   onChange,
   onDelete,
   onClose,
@@ -34,6 +37,8 @@ export function ViewEditor({
   tasks: Task[];
   people: Person[];
   workspaces: { _id: string; name: string }[];
+  /** 自定义属性：也能用来筛选、排序、分组 */
+  properties?: PropertyDef[];
   onChange: (v: SavedView) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -49,15 +54,36 @@ export function ViewEditor({
   const choices = useMemo(() => {
     const uniq = (refs: ({ _id: string; title: string } | null)[]) =>
       [...new Map(refs.filter((r): r is { _id: string; title: string } => !!r).map((r) => [r._id, r.title])).entries()].map(([value, label]) => ({ value, label }));
+    const personChoices = [...people.filter((p) => !p.pending).map((p) => ({ value: p.userId, label: p.name })), { value: AI_ASSIGNEE, label: "AI" }];
+    const propChoices = Object.fromEntries(
+      properties.flatMap((p) => {
+        if (p.type === "select" || p.type === "multi_select") return [[propKey(p._id), p.options.map((o) => ({ value: o.id, label: o.name }))]];
+        if (p.type === "status") return [[propKey(p._id), orderedStatus(p.options).map((o) => ({ value: o.id, label: o.name }))]];
+        if (p.type === "person") return [[propKey(p._id), personChoices]];
+        if (p.type === "checkbox")
+          return [
+            [
+              propKey(p._id),
+              [
+                { value: "true", label: tGlobal`已勾选` },
+                { value: "false", label: tGlobal`未勾选` },
+              ],
+            ],
+          ];
+        return [];
+      }),
+    );
     return {
+      ...propChoices,
       status: STATUS_ORDER.map((s) => ({ value: s, label: statusLabel(s) })),
       assignee: [...people.map((p) => ({ value: p.userId, label: p.name })), { value: AI_ASSIGNEE, label: "AI" }],
       workspace: workspaces.map((w) => ({ value: w._id, label: w.name })),
-      area: uniq(tasks.map((x) => x.area)),
+      area: uniq(tasks.flatMap((x) => x.areas)),
       priority: PRIORITIES.map((p) => ({ value: p, label: p.toUpperCase() })),
       project: uniq(tasks.map((x) => x.project)),
     } as Partial<Record<FilterField, { value: string; label: string }[]>>;
-  }, [people, workspaces, tasks]);
+  }, [people, workspaces, tasks, properties]);
+  const defs: PropDefs = useMemo(() => new Map(properties.map((p) => [p._id, p])), [properties]);
 
   const set = (patch: Partial<SavedView>) => onChange({ ...view, ...patch });
   const pill = (on: boolean) =>
@@ -95,18 +121,20 @@ export function ViewEditor({
         </Section>
 
         <Section title={<Trans>筛选</Trans>}>
-          <GroupEditor group={view.filter} depth={0} choices={choices} onChange={(filter) => set({ filter })} />
+          <GroupEditor group={view.filter} depth={0} choices={choices} defs={defs} onChange={(filter) => set({ filter })} />
         </Section>
 
         <Section title={<Trans>排序</Trans>}>
-          <SortEditor sort={view.sort} onChange={(sort) => set({ sort })} />
+          <SortEditor sort={view.sort} defs={defs} onChange={(sort) => set({ sort })} />
         </Section>
 
         <Section title={<Trans>分组</Trans>}>
           <Select
             value={view.group}
             ariaLabel={t`分组`}
-            options={GROUPS.map((g) => ({ value: g, label: groupLabel(g) }))}
+            options={[...GROUPS, ...properties.filter((p) => GROUPABLE.has(p.type)).map((p) => propKey(p._id))]
+              .concat(isPropKey(view.group) && !defs.has(propIdOf(view.group)) ? [view.group] : [])
+              .map((g) => ({ value: g, label: groupLabel(g, defs) }))}
             onChange={(g) => set({ group: g as GroupBy })}
           />
         </Section>
@@ -122,7 +150,7 @@ export function ViewEditor({
 }
 
 const GROUPS: GroupBy[] = ["assignee", "status", "workspace", "priority", "project", "none"];
-const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "title", "recent", "manual"];
+const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "estimate", "actual", "title", "recent", "manual"];
 const FIELDS = Object.keys(FIELD_OPS) as FilterField[];
 
 function Section({ title, children }: { title: ReactNode; children: ReactNode }) {
@@ -173,12 +201,14 @@ function GroupEditor({
   group,
   depth,
   choices,
+  defs,
   onChange,
   onRemove,
 }: {
   group: FilterGroup;
   depth: number;
   choices: Partial<Record<FilterField, { value: string; label: string }[]>>;
+  defs: PropDefs;
   onChange: (g: FilterGroup) => void;
   onRemove?: () => void;
 }) {
@@ -210,9 +240,9 @@ function GroupEditor({
       </div>
       {group.rules.map((r, i) =>
         isGroup(r) ? (
-          <GroupEditor key={i} group={r} depth={depth + 1} choices={choices} onChange={(g) => setRule(i, g)} onRemove={() => setRule(i, null)} />
+          <GroupEditor key={i} group={r} depth={depth + 1} choices={choices} defs={defs} onChange={(g) => setRule(i, g)} onRemove={() => setRule(i, null)} />
         ) : (
-          <RuleEditor key={i} rule={r} choices={choices} onChange={(x) => setRule(i, x)} onRemove={() => setRule(i, null)} />
+          <RuleEditor key={i} rule={r} choices={choices} defs={defs} onChange={(x) => setRule(i, x)} onRemove={() => setRule(i, null)} />
         ),
       )}
       <div className="flex gap-1">
@@ -242,16 +272,20 @@ function GroupEditor({
 function RuleEditor({
   rule,
   choices,
+  defs,
   onChange,
   onRemove,
 }: {
   rule: FilterRule;
   choices: Partial<Record<FilterField, { value: string; label: string }[]>>;
+  defs: PropDefs;
   onChange: (r: FilterRule) => void;
   onRemove: () => void;
 }) {
   const { t } = useLingui();
-  const ops = FIELD_OPS[rule.field];
+  const ops = opsFor(rule.field, defs);
+  const def = isPropKey(rule.field) ? defs.get(propIdOf(rule.field)) : undefined;
+  const fields: FilterField[] = [...FIELDS, ...[...defs.values()].map((p) => propKey(p._id))];
   const opts = choices[rule.field];
   const input = "h-8 min-w-0 flex-1 rounded-sm border border-line bg-raised px-2 text-sm text-ink outline-none focus:border-ink-3";
   let value: ReactNode = null;
@@ -266,7 +300,7 @@ function RuleEditor({
           className="min-w-0 flex-1"
         />
       );
-    } else if (rule.field === "dueDate" || rule.field === "startDate") {
+    } else if (rule.field === "dueDate" || rule.field === "startDate" || def?.type === "date") {
       const today = rule.value === "today";
       value = (
         <div className="flex min-w-0 flex-1 gap-1">
@@ -284,9 +318,9 @@ function RuleEditor({
           )}
         </div>
       );
-    } else if (rule.field === "openDeps") {
+    } else if (rule.field === "openDeps" || def?.type === "number") {
       value = (
-        <input type="number" min={0} value={rule.value ?? ""} aria-label={t`值`} onChange={(e) => onChange({ ...rule, value: e.target.value || undefined })} className={input} />
+        <input type="number" min={def ? undefined : 0} value={rule.value ?? ""} aria-label={t`值`} onChange={(e) => onChange({ ...rule, value: e.target.value || undefined })} className={input} />
       );
     } else {
       value = <input value={rule.value ?? ""} aria-label={t`值`} onChange={(e) => onChange({ ...rule, value: e.target.value || undefined })} className={input} />;
@@ -297,16 +331,17 @@ function RuleEditor({
       <Select
         value={rule.field}
         ariaLabel={t`字段`}
-        options={FIELDS.map((f) => ({ value: f, label: fieldLabel(f) }))}
+        // 属性被删了：条件不生效，下拉里留着它的位置（显示「已删除的属性」）
+        options={(fields.includes(rule.field) ? fields : [rule.field, ...fields]).map((f) => ({ value: f, label: fieldLabel(f, defs) }))}
         onChange={(f) => {
           const field = f as FilterField;
-          onChange({ field, op: FIELD_OPS[field][0] });
+          onChange({ field, op: opsFor(field, defs)[0] ?? "is" });
         }}
       />
       <Select
         value={rule.op}
         ariaLabel={t`条件`}
-        options={ops.map((o) => ({ value: o, label: opLabel(o, rule.field) }))}
+        options={ops.map((o) => ({ value: o, label: opLabel(o, rule.field, def) }))}
         onChange={(o) => onChange({ ...rule, op: o as FilterOp })}
       />
       {value ?? <span className="flex-1" />}
@@ -317,10 +352,11 @@ function RuleEditor({
   );
 }
 
-function SortEditor({ sort, onChange }: { sort: SortRule[]; onChange: (s: SortRule[]) => void }) {
+function SortEditor({ sort, defs, onChange }: { sort: SortRule[]; defs: PropDefs; onChange: (s: SortRule[]) => void }) {
   const { t } = useLingui();
   const setAt = (i: number, r: SortRule | null) => onChange(r ? sort.map((x, j) => (j === i ? r : x)) : sort.filter((_, j) => j !== i));
-  const unused = SORT_KEYS.filter((k) => !sort.some((s) => s.key === k));
+  const keys: SortKey[] = [...SORT_KEYS, ...[...defs.values()].map((p) => propKey(p._id))];
+  const unused = keys.filter((k) => !sort.some((s) => s.key === k));
   return (
     <div className="space-y-2">
       {sort.length === 0 && (
@@ -333,7 +369,7 @@ function SortEditor({ sort, onChange }: { sort: SortRule[]; onChange: (s: SortRu
           <Select
             value={s.key}
             ariaLabel={t`排序字段`}
-            options={[s.key, ...unused].map((k) => ({ value: k, label: sortLabel(k) }))}
+            options={[s.key, ...unused].map((k) => ({ value: k, label: sortLabel(k, defs) }))}
             onChange={(k) => setAt(i, { ...s, key: k as SortKey })}
             className="min-w-0 flex-1"
           />
@@ -361,7 +397,13 @@ function SortEditor({ sort, onChange }: { sort: SortRule[]; onChange: (s: SortRu
   );
 }
 
-export function fieldLabel(f: FilterField) {
+/** 自定义属性的名字；属性被删了（或在别的空间看不到）显示「已删除的属性」 */
+function propName(k: string, defs?: PropDefs) {
+  return defs?.get(k.slice(2))?.name ?? tGlobal`已删除的属性`;
+}
+
+export function fieldLabel(f: FilterField, defs?: PropDefs) {
+  if (isPropKey(f)) return propName(f, defs);
   switch (f) {
     case "status":
       return tGlobal`状态`;
@@ -386,12 +428,12 @@ export function fieldLabel(f: FilterField) {
   }
 }
 
-function opLabel(o: FilterOp, field: FilterField) {
+function opLabel(o: FilterOp, field: FilterField, def?: PropertyDef) {
   switch (o) {
     case "is":
-      return field === "openDeps" ? tGlobal`等于` : tGlobal`是`;
+      return field === "openDeps" || def?.type === "number" ? tGlobal`等于` : def?.type === "multi_select" ? tGlobal`包含` : tGlobal`是`;
     case "isNot":
-      return tGlobal`不是`;
+      return def?.type === "multi_select" ? tGlobal`不包含` : tGlobal`不是`;
     case "isEmpty":
       return tGlobal`为空`;
     case "isNotEmpty":
@@ -408,10 +450,13 @@ function opLabel(o: FilterOp, field: FilterField) {
       return tGlobal`等于`;
     case "gt":
       return tGlobal`大于`;
+    case "lt":
+      return tGlobal`小于`;
   }
 }
 
-export function sortLabel(k: SortKey) {
+export function sortLabel(k: SortKey, defs?: PropDefs) {
+  if (isPropKey(k)) return propName(k, defs);
   switch (k) {
     case "status":
       return tGlobal`状态`;
@@ -427,10 +472,15 @@ export function sortLabel(k: SortKey) {
       return tGlobal`最近完成 / 新建`;
     case "manual":
       return tGlobal`手动顺序`;
+    case "estimate":
+      return tGlobal`预估工时`;
+    case "actual":
+      return tGlobal`实际工时`;
   }
 }
 
-export function groupLabel(g: GroupBy) {
+export function groupLabel(g: GroupBy, defs?: PropDefs) {
+  if (isPropKey(g)) return propName(g, defs);
   switch (g) {
     case "assignee":
       return tGlobal`负责人`;

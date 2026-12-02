@@ -168,7 +168,7 @@ export default function OutlinePreview() {
       zoomId={zoomId}
       onZoom={setZoomId}
       actions={actions}
-      onBack={() => {}}
+      onBack={() => window.location.assign("?preview=today")}
       renderNote={(node, close) => (
         <NoteDrawer title={node.title} onClose={close}>
           <Suspense fallback={null}>

@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { assertWorkspace, canAccessWorkspace, redactNode } from "./lib/access";
 import { authedQuery } from "./lib/functions";
+import { areasOf } from "./areas";
 import { INVITE_PREFIX } from "./nodes";
 
 /**
@@ -49,6 +50,9 @@ export const list = authedQuery({
             if (!project && a.type === "project") project = { _id: a._id, title: a.title };
             if (!area && a.type === "area") area = { _id: a._id, title: a.title };
           }
+
+          // 领域（多选）：明确设过的 areaIds（只给读者看得到的），没设过就是推算出的祖先领域
+          const areas = await areasOf(ctx, ctx.viewer, n, area, get);
 
           // 上一层 / 下一层：直接父节点和直接子节点，只给读者看得到的（父节点已经过 redactNode 裁剪）
           let parent: TreeRef | null = null;
@@ -105,7 +109,11 @@ export const list = authedQuery({
             hasNote: !!n.noteText,
             createdAt: n.createdAt,
             project,
-            area,
+            // area = 第一个领域（兼容旧字段），areas = 全部
+            area: areas[0] ?? null,
+            areas,
+            // 自定义属性的值（属性都属于任务所在的空间，读得到任务就读得到这些）
+            props: (n.props ?? {}) as Record<string, unknown>,
             // 同一状态里的先后顺序（对应 Notion 的手动顺序；导入时按 Notion 视图的顺序生成）
             sortKey: n.sortKey,
             parent,

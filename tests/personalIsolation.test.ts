@@ -268,6 +268,35 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     expectNoPrivateData(rows, privateIds);
   });
 
+  test("areas：cxuq 看不到私人领域；LYC 给 EverHarvest 任务加的私人领域 cxuq 看不到、改领域时也不会冲掉", async () => {
+    const { lyc, cxuq, ids, privateIds } = await tableSetup();
+    const privateArea = await lyc.mutation(api.nodes.create, { parentId: ids.personalRoot, title: `健康 ${SECRET}`, type: "area" });
+    const teamArea = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "客服", type: "area" });
+    const hidden = [...privateIds, privateArea];
+
+    const opts = await cxuq.query(api.areas.options, {});
+    expect(opts.map((o) => o._id).sort()).toEqual([ids.teamRoot, teamArea].sort());
+    expectNoPrivateData(opts, hidden);
+
+    await lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [privateArea, teamArea] });
+    const lycRow = (await lyc.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
+    expect(lycRow.areas.map((a) => a._id)).toEqual([privateArea, teamArea]);
+    const row = (await cxuq.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
+    expect(row.areas.map((a) => a._id)).toEqual([teamArea]);
+    expectNoPrivateData(row, hidden);
+    expectNoPrivateData(await cxuq.query(api.exportData.all, {}), hidden);
+    const history = await cxuq.query(api.activity.forNode, { nodeId: ids.teamChild });
+    expectNoPrivateData(history, hidden);
+
+    // cxuq 去掉「客服」、加上 EverHarvest：私人领域留着
+    await cxuq.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [ids.teamRoot] });
+    const after = (await lyc.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
+    expect(after.areas.map((a) => a._id)).toEqual([privateArea, ids.teamRoot]);
+    // cxuq 不能用私人领域，也不能把非领域节点当领域
+    await expectError(cxuq.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [privateArea] }), "NOT_FOUND");
+    await expectError(lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [ids.personalChild] }), "INVALID_AREA");
+  });
+
   test("exportData.all：cxuq 的导出只有 EverHarvest，不含私人节点、连线、评论、变更记录、坐标", async () => {
     const { t, lyc, cxuq, ids, personalTask, privateIds } = await tableSetup();
     // 私人节点上挂评论 / 变更记录 / 坐标，都带哨兵
@@ -319,6 +348,30 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     await cxuq.mutation(api.savedViews.save, { views: [{ id: "c1", name: "cxuq 的视图" }] });
     expect(await lyc.query(api.savedViews.get, {})).toEqual([{ id: "v1", name: `私人视图 ${SECRET}` }]);
     await expect(lyc.mutation(api.savedViews.save, { views: ["x".repeat(70_000)] })).rejects.toThrow(/TOO_LONG/);
+  });
+
+  test("savedViews.widths：列宽每人一份，和命名视图互不覆盖", async () => {
+    const { lyc, cxuq } = await tableSetup();
+    await lyc.mutation(api.savedViews.save, { views: [{ id: "v1", name: "私人视图" }] });
+    await lyc.mutation(api.savedViews.saveWidths, { widths: { title: 520, notes: 5, depth: 9999 } });
+    expect(await lyc.query(api.savedViews.widths, {})).toEqual({ title: 520, notes: 40, depth: 1200 });
+    expect(await lyc.query(api.savedViews.get, {})).toEqual([{ id: "v1", name: "私人视图" }]);
+    expect(await cxuq.query(api.savedViews.widths, {})).toEqual({});
+    await lyc.mutation(api.savedViews.save, { views: [] });
+    expect(await lyc.query(api.savedViews.widths, {})).toEqual({ title: 520, notes: 40, depth: 1200 });
+  });
+
+  test("savedViews.layouts：列显示设置每人一份，和列宽 / 命名视图互不覆盖", async () => {
+    const { lyc, cxuq } = await tableSetup();
+    await lyc.mutation(api.savedViews.saveWidths, { widths: { title: 520 } });
+    const layouts = { all: { hidden: ["notes"], frozen: "title", calc: { estimate: "sum" } }, [`saved:${SECRET}`]: { hidden: ["depth"] } };
+    await lyc.mutation(api.savedViews.saveLayouts, { layouts });
+    expect(await lyc.query(api.savedViews.layouts, {})).toEqual(layouts);
+    expect(await lyc.query(api.savedViews.widths, {})).toEqual({ title: 520 });
+    const seen = await cxuq.query(api.savedViews.layouts, {});
+    expect(seen).toEqual({});
+    expectNoPrivateData(seen, []);
+    await expect(lyc.mutation(api.savedViews.saveLayouts, { layouts: { x: "y".repeat(70_000) } })).rejects.toThrow(/TOO_LONG/);
   });
 
   test("links：cxuq 不能连到私人任务，也不能删跨空间的连线", async () => {
@@ -414,5 +467,44 @@ describe("长笔记（notes.getSnapshot / latestVersion / getSteps，prosemirror
     // EverHarvest 的笔记 cxuq 能读，里面没有私人内容
     await lyc.mutation(api.notes.submitSnapshot, { id: ids.teamChild, version: 1, content: content.replace(`私人笔记 ${SECRET}`, "团队笔记") });
     expectNoPrivateData(await cxuq.query(api.notes.getSnapshot, { id: ids.teamChild }), [ids.personalChild, ids.personalRoot]);
+  });
+});
+
+describe("自定义属性（properties.list / setValue，tasks.list 的 props，savedViews.names）", () => {
+  test("cxuq 看不到私人空间的属性（名字和值），也改不了；变更记录里也没有", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    await lyc.mutation(api.nodes.update, { nodeId: ids.personalChild, status: "pending" });
+    await lyc.mutation(api.nodes.update, { nodeId: ids.teamChild, status: "pending" });
+    const secret = await lyc.mutation(api.properties.create, { workspaceId: ids.personalWs, name: `心情 ${SECRET}`, type: "text" });
+    await lyc.mutation(api.properties.setValue, { nodeId: ids.personalChild, propertyId: secret, value: `不开心 ${SECRET}` });
+    const team = await lyc.mutation(api.properties.create, { workspaceId: ids.teamWs, name: "渠道", type: "text" });
+    await lyc.mutation(api.properties.setValue, { nodeId: ids.teamChild, propertyId: team, value: "小红书" });
+
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild, secret];
+    const props = await cxuq.query(api.properties.list, {});
+    expect(props.map((p) => p._id)).toEqual([team]);
+    expectNoPrivateData(props, privateIds);
+    const rows = await cxuq.query(api.tasks.list, {});
+    expect(rows.find((r) => r._id === ids.teamChild)!.props).toEqual({ [team]: "小红书" });
+    expectNoPrivateData(rows, privateIds);
+    expectNoPrivateData(await cxuq.query(api.exportData.all, {}), privateIds);
+    expectNoPrivateData(await cxuq.query(api.activity.recent, { since: 0 }), privateIds);
+
+    await expect(cxuq.mutation(api.properties.update, { propertyId: secret, name: "x" })).rejects.toThrow(/NOT_FOUND/);
+    await expect(cxuq.mutation(api.properties.remove, { propertyId: secret })).rejects.toThrow(/NOT_FOUND/);
+    await expect(cxuq.mutation(api.properties.duplicate, { propertyId: secret, name: "x" })).rejects.toThrow(/NOT_FOUND/);
+    await expect(cxuq.mutation(api.properties.create, { workspaceId: ids.personalWs, name: "x", type: "text" })).rejects.toThrow(/NOT_FOUND/);
+    await expect(cxuq.mutation(api.properties.setValue, { nodeId: ids.teamChild, propertyId: secret, value: "x" })).rejects.toThrow(/NOT_FOUND/);
+    // cxuq 能用 EverHarvest 的属性，变更记录里显示属性名
+    await cxuq.mutation(api.properties.setValue, { nodeId: ids.teamChild, propertyId: team, value: "抖音" });
+    const history = await cxuq.query(api.activity.forNode, { nodeId: ids.teamChild });
+    expect(history.find((h) => h.action === "prop_set")).toMatchObject({ property: "渠道" });
+  });
+
+  test("内置属性的显示名每人一份", async () => {
+    const { lyc, cxuq } = await setup();
+    await lyc.mutation(api.savedViews.saveNames, { names: { status: "进度", title: " " } });
+    expect(await lyc.query(api.savedViews.names, {})).toEqual({ status: "进度" });
+    expect(await cxuq.query(api.savedViews.names, {})).toEqual({});
   });
 });
