@@ -24,7 +24,7 @@ export default function MembersPreview() {
       selectedId={selected}
       onSelect={setSelected}
       members={MEMBERS[selected]}
-      onBack={() => {}}
+      onBack={() => window.location.assign("?preview=today")}
       onInvite={async () => null}
       onRemove={async () => null}
       onSetRole={async () => null}

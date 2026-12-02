@@ -16,6 +16,6 @@ const WORKSPACES = [
 export default function ActivityPreview() {
   const [range, setRange] = useState<Range>("yesterday");
   return (
-    <ActivityView items={sampleActivity()} people={PEOPLE} workspaces={WORKSPACES} range={range} onRange={setRange} onBack={() => undefined} />
+    <ActivityView items={sampleActivity()} people={PEOPLE} workspaces={WORKSPACES} range={range} onRange={setRange} onBack={() => window.location.assign("?preview=today")} />
   );
 }
