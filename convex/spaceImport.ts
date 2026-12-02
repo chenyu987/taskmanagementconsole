@@ -1,7 +1,7 @@
 import { generateKeyBetween } from "fractional-indexing";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, type MutationCtx } from "./_generated/server";
 import { normalizeEmail } from "./lib/email";
 import { refreshRollups } from "./lib/rollup";
 import { positionUnder } from "./lib/tree";
@@ -105,6 +105,45 @@ export const importSpace = internalMutation({
 
     if (levelNames) await writeLevelNames(ctx, userId, workspaceId, levelNames);
     return { workspaceId, rootNodeId: byKey.get(root.key)!._id, nodes: byKey.size, links: links.length };
+  },
+});
+
+/** 找这个人自己的、叫这个名字的空间（命令行用） */
+async function ownSpace(ctx: MutationCtx, rawEmail: string, spaceName: string) {
+  const email = normalizeEmail(rawEmail);
+  const mine = await ctx.db
+    .query("memberships")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .collect();
+  for (const m of mine) {
+    const ws = m.userId ? await ctx.db.get(m.workspaceId) : null;
+    if (ws?.name === spaceName.trim()) return ws;
+  }
+  throw new ConvexError({ code: "NOT_FOUND" });
+}
+
+/**
+ * 把一个空间里某些类型的节点改成另一个类型（空间根不动）。只能在命令行运行（internal）：
+ *
+ *   npx convex run --prod spaceImport:retype '{"email":"…","spaceName":"…","from":["project","note"],"to":"task"}'
+ *
+ * LYC 2026-12-03：导入「人生系统」时替他标成「项目 / 笔记」的节点改成任务，任务表里各层才齐。
+ */
+export const retype = internalMutation({
+  args: { email: v.string(), spaceName: v.string(), from: v.array(v.string()), to: v.string() },
+  handler: async (ctx, { email, spaceName, from, to }) => {
+    const ws = await ownSpace(ctx, email, spaceName);
+    const nodes = await ctx.db
+      .query("nodes")
+      .withIndex("by_workspace_path", (q) => q.eq("workspaceId", ws._id))
+      .collect();
+    let changed = 0;
+    for (const n of nodes) {
+      if (n._id === ws.rootNodeId || n.deletedAt !== undefined || !from.includes(n.type)) continue;
+      await ctx.db.patch(n._id, { type: to, updatedAt: Date.now() });
+      changed++;
+    }
+    return { changed };
   },
 });
 

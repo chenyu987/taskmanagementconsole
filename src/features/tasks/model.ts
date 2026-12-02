@@ -11,7 +11,7 @@ export type Priority = "p0" | "p1" | "p2";
 
 export type Ref = { linkId?: string; _id: string; title: string; status?: Status };
 /** 树上的相邻节点（上一层 / 下一层），可能是项目、领域等没有状态的节点 */
-export type TreeRef = { _id: string; title: string; type: string; status?: Status };
+export type TreeRef = { _id: string; title: string; type: string; status?: Status; /** 「同时服务于」连线的 id（只有 alsoParents / alsoChildren 有，用来删掉） */ linkId?: string };
 /** 「上一层」选择器的候选节点 */
 export type NodeOption = { _id: string; title: string; type: string; depth: number; ancestorIds: string[] };
 
@@ -30,6 +30,8 @@ export type Task = {
   completedAt?: number;
   estimatedHours?: number;
   actualHours?: number;
+  /** 已写入日历（Notion 的 Logged） */
+  logged?: boolean;
   notes?: string;
   /** 有长笔记（convex/notes.ts） */
   hasNote?: boolean;
@@ -45,6 +47,9 @@ export type Task = {
   parent: TreeRef | null;
   /** 下一层：直接子节点 */
   children: TreeRef[];
+  /** 「同时服务于」：指向这个任务的（另外的上一层）、这个任务指向的（另外的下一层）。旧的离线快照里没有 */
+  alsoParents?: TreeRef[];
+  alsoChildren?: TreeRef[];
   /** 层级：在读者看得到的树里是第几层（空间根 = 0） */
   depth: number;
   dependsOn: Ref[];
@@ -69,11 +74,11 @@ export type GroupBy = "assignee" | "status" | "workspace" | "priority" | "projec
 /** manual = 手动顺序（sortKey），对应 Notion 里没有排序条件时的行顺序 */
 export type SortKey = "status" | "priority" | "dueDate" | "startDate" | "title" | "recent" | "manual" | "estimate" | "actual" | PropKey;
 
-export type ViewKind = "table" | "board";
+export type ViewKind = "table" | "board" | "timeline" | "calendar";
 
 /** 预设视图筛选时要知道的：今天（浏览器本地日期 YYYY-MM-DD）和我是谁 */
 export type PresetEnv = { today: string; me?: string };
-export type PresetId = "all" | "today" | "board" | "ai" | "done" | "deps";
+export type PresetId = "all" | "today" | "board" | "timeline" | "calendar" | "ai" | "done" | "unlogged" | "deps";
 
 export type Preset = {
   id: PresetId;
@@ -87,13 +92,17 @@ export type Preset = {
 
 const open = (t: Task) => t.status !== "done" && t.status !== "cancelled";
 
-/** 对照 LYC 的 Notion Tasks 复刻的视图（时间线、待写日历在阶段 3 / 6） */
+/** 对照 LYC 的 Notion Tasks 复刻的视图（时间线、日历、待写日历是 2026-12-03 加的） */
 export const PRESETS: Preset[] = [
   // 和 Notion「Default view」一样：按负责人分组，只按状态排（In Progress → Blocked → Pending → Done → Backlog），同状态保持手动顺序
   { id: "all", kind: "table", filter: () => true, sort: ["status", "manual"], group: "assignee" },
   // 今天要做（和今日视图 convex/today.ts 同样的规则，LYC 2026-12-03：任务表做首页，看今天要做什么是其中一个视图）
   { id: "today", kind: "table", filter: (t, env) => isTodayTask(t, env), sort: ["dueDate", "status", "priority"], group: "none" },
   { id: "board", kind: "board", filter: open, sort: ["priority", "dueDate"], group: "assignee", subGroup: "status" },
+  // 时间线（甘特图，LYC 2026-12-03）：没完成的任务按开始日排，没排期的在最后
+  { id: "timeline", kind: "timeline", filter: open, sort: ["startDate", "dueDate"], group: "none" },
+  // 日历（阶段 6）：全部任务按截止日放进月历，同一天里按状态、优先级排
+  { id: "calendar", kind: "calendar", filter: () => true, sort: ["status", "priority"], group: "none" },
   { id: "ai", kind: "table", filter: (t) => t.assigneeId === AI_ASSIGNEE && open(t), sort: ["priority", "dueDate"], group: "none" },
   {
     id: "done",
@@ -102,6 +111,8 @@ export const PRESETS: Preset[] = [
     sort: ["recent"],
     group: "none",
   },
+  // 待写日历（Notion 的「📅 待写日历」）：做完了、还没写进日历（Logged）的
+  { id: "unlogged", kind: "table", filter: (t) => t.status === "done" && !t.logged, sort: ["recent"], group: "none" },
   {
     id: "deps",
     kind: "table",
@@ -266,4 +277,40 @@ export function relativeDate(date: string, today: string): RelativeDate {
 /** 显示名：邮箱 @ 前面的部分 */
 export function personName(email: string): string {
   return email.split("@")[0];
+}
+
+/** 子任务：上一层也是任务表里的任务（不算「同时服务于」） */
+export function isSubItem(task: Pick<Task, "parent">, taskIds: ReadonlySet<string>): boolean {
+  return !!task.parent && taskIds.has(task.parent._id);
+}
+
+export type NestedRow<T> = { task: T; level: number; kids: number };
+
+/**
+ * 嵌套显示（LYC 2026-12-03，像 Notion 的「Sub-items：嵌套」）：rows 是已经筛选、排序好的行，
+ * 上一层也在 rows 里的行挪到上一层下面（保持原来的先后），只有展开了的才把下面的列出来。
+ * 上一层不在这批行里（被筛掉了、在别的组）的就留在最外层。
+ */
+export function nestRows<T extends Pick<Task, "_id" | "parent">>(rows: readonly T[], expanded: ReadonlySet<string>): NestedRow<T>[] {
+  const ids = new Set(rows.map((r) => r._id));
+  const kids = new Map<string, T[]>();
+  const roots: T[] = [];
+  for (const r of rows) {
+    if (r.parent && ids.has(r.parent._id) && r.parent._id !== r._id) {
+      const list = kids.get(r.parent._id);
+      if (list) list.push(r);
+      else kids.set(r.parent._id, [r]);
+    } else roots.push(r);
+  }
+  const out: NestedRow<T>[] = [];
+  const seen = new Set<string>();
+  const walk = (r: T, level: number) => {
+    if (seen.has(r._id)) return;
+    seen.add(r._id);
+    const children = kids.get(r._id) ?? [];
+    out.push({ task: r, level, kids: children.length });
+    if (expanded.has(r._id)) for (const c of children) walk(c, level + 1);
+  };
+  for (const r of roots) walk(r, 0);
+  return out;
 }

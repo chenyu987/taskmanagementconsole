@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +30,12 @@ export function memberErrorText(code: string | undefined, action: "invite" | "re
       return action === "invite"
         ? tGlobal`要先把这个人加进挂在本空间下面的空间（例如 EverHarvest），才能加进这里。`
         : tGlobal`这个人还在上层空间里，要先从上层空间移除。`;
+    case "LAST_SPACE":
+      return tGlobal`至少要留一个空间。`;
+    case "CONTAINS_WORKSPACE":
+      return tGlobal`这个空间下面还挂着别的空间，要先删除或挪走那个空间。`;
+    case "PARENT_DELETED":
+      return tGlobal`它原来挂在一个已删除的空间下面，要先恢复那个空间。`;
     case "LAST_OWNER":
       return tGlobal`每个空间至少要留一个所有者。`;
     case "FORBIDDEN":
@@ -53,6 +59,9 @@ export function MembersView({
   onSetRole,
   onCreateSpace,
   onRenameSpace,
+  onDeleteSpace,
+  deletedSpaces,
+  onRestoreSpace,
   onBack,
 }: {
   workspaces: WorkspaceItem[];
@@ -65,6 +74,11 @@ export function MembersView({
   /** 新建空间（成功后由外面选中新空间），返回错误文字或 null */
   onCreateSpace: (name: string) => Promise<string | null>;
   onRenameSpace: (name: string) => Promise<string | null>;
+  /** 删除选中的空间（软删除，所有者才有）；不传就没有这个按钮 */
+  onDeleteSpace?: () => Promise<string | null>;
+  /** 自己删掉的空间，可以恢复 */
+  deletedSpaces?: { _id: string; name: string; deletedAt: number }[];
+  onRestoreSpace?: (id: string) => Promise<string | null>;
   onBack?: () => void;
 }) {
   const { t } = useLingui();
@@ -78,6 +92,8 @@ export function MembersView({
   /** 正在输入的新空间名 / 新名字（null = 没在编辑） */
   const [newSpace, setNewSpace] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  /** 正在确认删除哪个空间 */
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   const createSpace = async (e: FormEvent) => {
     e.preventDefault();
@@ -329,6 +345,78 @@ export function MembersView({
           </ul>
         )}
       </section>
+
+      {isOwner && onDeleteSpace && ws && (
+        <section className="mt-12 border-t border-line pt-6">
+          {confirmDelete === ws._id ? (
+            <div className="space-y-3">
+              <p className="text-sm text-ink-2">
+                <Trans>
+                  删除「{ws.name}」？里面的全部内容会一起进回收站，所有成员都看不到了。之后可以在下面「已删除的空间」里恢复。
+                </Trans>
+              </p>
+              <div className="flex gap-4 text-sm">
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={async () => {
+                    const name = ws.name;
+                    if (await run(onDeleteSpace, t`已删除空间「${name}」。`)) setConfirmDelete(null);
+                  }}
+                  className="font-medium text-danger transition-opacity duration-150 hover:opacity-80 disabled:opacity-50"
+                >
+                  <Trans>删除空间</Trans>
+                </button>
+                <button type="button" onClick={() => setConfirmDelete(null)} className="text-ink-3 transition-colors duration-150 hover:text-ink">
+                  <Trans>取消</Trans>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmDelete(ws._id);
+                setError(null);
+                setNotice(null);
+              }}
+              className="flex items-center gap-1.5 text-sm text-ink-3 transition-colors duration-150 hover:text-danger"
+            >
+              <Trash2 size={14} />
+              <Trans>删除这个空间…</Trans>
+            </button>
+          )}
+        </section>
+      )}
+
+      {deletedSpaces && deletedSpaces.length > 0 && onRestoreSpace && (
+        <section className="mt-10">
+          <h2 className="text-sm font-medium text-ink-2">
+            <Trans>已删除的空间</Trans>
+          </h2>
+          <ul className="mt-2">
+            {deletedSpaces.map((d) => (
+              <li key={d._id} className="-mx-2 flex items-center justify-between gap-4 rounded-md px-2 py-2.5 transition-colors duration-150 hover:bg-fill">
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] text-ink-2">{d.name}</p>
+                  <p className="text-xs text-ink-3">
+                    <Trans>删除于 {new Date(d.deletedAt).toLocaleDateString()}</Trans>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => void run(() => onRestoreSpace(d._id), t`已恢复空间「${d.name}」。`)}
+                  className="flex shrink-0 items-center gap-1 text-sm text-ink-2 transition-colors duration-150 hover:text-ink disabled:opacity-50"
+                >
+                  <RotateCcw size={14} />
+                  <Trans>恢复</Trans>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }

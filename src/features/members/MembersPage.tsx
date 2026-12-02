@@ -7,7 +7,7 @@ import { MembersView, memberErrorText } from "./MembersView";
 
 /** 空间与成员（真数据）。路由：#/members */
 export function MembersPage({ onBack }: { onBack: () => void }) {
-  const me = useQuery(api.viewer.me);
+  const me = useQuery(api.viewer.me, {});
   const [picked, setPicked] = useState<string | null>(null);
   const selectedId = picked ?? me?.workspaces[0]?._id ?? null;
   const members = useQuery(
@@ -19,6 +19,9 @@ export function MembersPage({ onBack }: { onBack: () => void }) {
   const setRole = useMutation(api.members.setRole);
   const createSpace = useMutation(api.workspaces.create);
   const renameSpace = useMutation(api.workspaces.rename);
+  const deleteSpace = useMutation(api.workspaces.remove);
+  const restoreSpace = useMutation(api.workspaces.restore);
+  const deletedSpaces = useQuery(api.workspaces.deleted, {});
 
   const attempt = async (fn: () => Promise<unknown>, action: "invite" | "remove" | "role" | "space") => {
     try {
@@ -56,6 +59,19 @@ export function MembersPage({ onBack }: { onBack: () => void }) {
       }
       onRenameSpace={(name) =>
         attempt(() => renameSpace({ workspaceId: selectedId as Id<"workspaces">, name }), "space")
+      }
+      onDeleteSpace={() =>
+        attempt(async () => {
+          await deleteSpace({ workspaceId: selectedId as Id<"workspaces"> });
+          setPicked(null);
+        }, "space")
+      }
+      deletedSpaces={deletedSpaces}
+      onRestoreSpace={(id) =>
+        attempt(async () => {
+          await restoreSpace({ workspaceId: id as Id<"workspaces"> });
+          setPicked(id);
+        }, "space")
       }
     />
   );

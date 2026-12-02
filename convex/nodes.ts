@@ -100,7 +100,7 @@ async function isWorkspaceRoot(ctx: QueryCtx, node: Doc<"nodes">) {
 }
 
 /** 子树里所有节点（含回收站里的，含挂在下面的其他工作区）。只在服务端内部用于批量改写。 */
-async function subtree(ctx: QueryCtx, node: Doc<"nodes">) {
+export async function subtree(ctx: QueryCtx, node: Doc<"nodes">) {
   const result: Doc<"nodes">[] = [];
   for (const ws of await ctx.db.query("workspaces").collect()) {
     const rows = await ctx.db
@@ -199,6 +199,7 @@ export const update = authedMutation({
     dueDate: clearable(v.string()),
     estimatedHours: clearable(v.number()),
     actualHours: clearable(v.number()),
+    logged: v.optional(v.boolean()),
     collapsed: v.optional(v.boolean()),
     assigneeId: clearable(v.string()),
     notes: clearable(v.string()),

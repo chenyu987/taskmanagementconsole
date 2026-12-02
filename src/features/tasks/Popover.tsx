@@ -44,7 +44,9 @@ export function Popover({
   const marker = useRef<HTMLSpanElement>(null);
   const [pos, setPos] = useState<CSSProperties | null>(null);
   useEffect(() => {
-    const onDown = (e: MouseEvent) => {
+    // 用 pointerdown（捕获阶段）：思维导图 / 树状图的画布（React Flow）在 pointerdown 上 preventDefault，
+    // 浏览器就不再发 mousedown，点画布时菜单收不回去
+    const onDown = (e: PointerEvent) => {
       const target = e.target as Node;
       // 点在菜单里，或点在打开它的那个按钮上（按钮自己会切换开关）都不算「点外面」
       if (ref.current?.contains(target) || marker.current?.parentElement?.contains(target)) return;
@@ -57,10 +59,10 @@ export function Popover({
       }
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("pointerdown", onDown, true);
       document.removeEventListener("keydown", onKey);
     };
   }, [onClose]);

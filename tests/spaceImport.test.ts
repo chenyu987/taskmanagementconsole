@@ -88,3 +88,18 @@ describe("spaceImport.clearStatuses + 任务表里没有状态的任务", () => 
     await expectError(t.mutation(internal.spaceImport.clearStatuses, { email: LYC.email, spaceName: "没有这个" }), "NOT_FOUND");
   });
 });
+
+describe("spaceImport.retype", () => {
+  test("把这个空间里项目改成任务：任务表里多出来；空间根和别的空间不动", async () => {
+    const { t, lyc } = await setup();
+    const res = await t.mutation(internal.spaceImport.importSpace, TREE);
+    await t.mutation(internal.spaceImport.clearStatuses, { email: LYC.email, spaceName: "分层" });
+    const before = (await lyc.query(api.tasks.list, {})).filter((x) => x.workspaceId !== res.workspaceId);
+    expect(await t.mutation(internal.spaceImport.retype, { email: LYC.email, spaceName: "分层", from: ["project", "vision"], to: "task" })).toEqual({ changed: 1 });
+    const tasks = await lyc.query(api.tasks.list, {});
+    expect(tasks.filter((x) => x.workspaceId === res.workspaceId).map((x) => x.title).sort()).toEqual(["睡眠", "精力", "运动"]);
+    expect(tasks.filter((x) => x.workspaceId !== res.workspaceId)).toEqual(before);
+    const outline = await lyc.query(api.nodes.outline, {});
+    expect(outline.nodes.find((n) => n._id === res.rootNodeId)!.type).toBe("vision");
+  });
+});

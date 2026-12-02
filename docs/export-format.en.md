@@ -22,7 +22,7 @@
   "workspaces": [{ "_id", "name", "rootNodeId", "createdAt",
                    "members": [{ "userId" /* null if not signed up */, "email", "name", "role" }] }],
   "nodes":      [{ "_id", "workspaceId", "parentId", "sortKey", "title", "type", "status", "assigneeId",
-                   "priority", "startDate", "dueDate", "estimatedHours", "actualHours",
+                   "priority", "startDate", "dueDate", "estimatedHours", "actualHours", "logged",
                    "startedAt", "completedAt", "notes", "noteText", "noteDoc", "collapsed", "notionPageId", "areaIds",
                    "props", "createdAt", "updatedAt" }],
   "properties": [{ "_id", "workspaceId", "name", "type", "options", "sortKey", "createdAt", "deletedAt" }],

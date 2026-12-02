@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { PRESETS, applyPreset, isTodayTask, groupTasks, relativeDate, sortTasks, type Task } from "../src/features/tasks/model";
+import { PRESETS, applyPreset, isSubItem, isTodayTask, groupTasks, nestRows, relativeDate, sortTasks, type Task } from "../src/features/tasks/model";
 
 const base = (p: Partial<Task> & Pick<Task, "_id" | "status">): Task => ({
   title: p._id,
@@ -71,5 +71,36 @@ describe("isTodayTask（任务表「今天要做」）", () => {
     expect(isTodayTask({ ...base, status: "pending", startDate: "2026-12-05" }, env)).toBe(false);
     expect(isTodayTask({ ...base, status: "cancelled", dueDate: "2026-12-01" }, env)).toBe(false);
     expect(isTodayTask({ ...base }, env)).toBe(false);
+  });
+});
+
+describe("子任务：嵌套 / 只看上层", () => {
+  const ref = (id: string) => ({ _id: id, title: id, type: "task" });
+  const r = (id: string, parent?: string) => ({ _id: id, parent: parent ? ref(parent) : null });
+  // a 下面有 b、c；b 下面有 d；e 的上一层 x 不在这批行里
+  const rows = [r("b", "a"), r("a"), r("d", "b"), r("e", "x"), r("c", "a")];
+
+  test("没展开：只列最外层，带子任务数", () => {
+    expect(nestRows(rows, new Set()).map((n) => [n.task._id, n.level, n.kids])).toEqual([
+      ["a", 0, 2],
+      ["e", 0, 0],
+    ]);
+  });
+
+  test("展开后子任务按原来的先后排在上一层下面，一层层缩进", () => {
+    expect(nestRows(rows, new Set(["a", "b"])).map((n) => [n.task._id, n.level])).toEqual([
+      ["a", 0],
+      ["b", 1],
+      ["d", 2],
+      ["c", 1],
+      ["e", 0],
+    ]);
+  });
+
+  test("isSubItem：上一层是任务表里的任务才算子任务", () => {
+    const ids = new Set(["a", "b"]);
+    expect(isSubItem(r("b", "a"), ids)).toBe(true);
+    expect(isSubItem(r("e", "x"), ids)).toBe(false);
+    expect(isSubItem(r("a"), ids)).toBe(false);
   });
 });

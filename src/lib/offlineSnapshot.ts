@@ -2,6 +2,7 @@ import { clearUndoHistory } from "./undoHistory";
 import type { Person, Task } from "@/features/tasks/model";
 import type { TodayData } from "@/features/today/TodayView";
 import { clearNotes } from "./noteCache";
+import { clearEdits } from "./offlineEdits";
 
 /**
  * 离线快照（PWA）：在线时把今日视图和任务表最近一次的数据存在这台设备的 localStorage，
@@ -47,8 +48,9 @@ export function saveSnapshot(userId: string, part: Partial<Omit<Snapshot, "userI
 }
 
 export function clearSnapshot() {
-  // 笔记的离线副本、任务表的撤销记录也一起清
+  // 笔记的离线副本、离线改的任务字段、任务表的撤销记录也一起清
   clearNotes();
+  clearEdits();
   clearUndoHistory();
   try {
     localStorage.removeItem(KEY);

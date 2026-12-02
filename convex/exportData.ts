@@ -75,6 +75,7 @@ export const all = authedQuery({
         dueDate: r.dueDate ?? null,
         estimatedHours: r.estimatedHours ?? null,
         actualHours: r.actualHours ?? null,
+        logged: r.logged ?? false,
         startedAt: r.startedAt ?? null,
         completedAt: r.completedAt ?? null,
         notes: r.notes ?? null,

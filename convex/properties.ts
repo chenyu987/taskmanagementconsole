@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { assertNode, assertWorkspace, type Viewer } from "./lib/access";
-import { logActivity, MERGE_WINDOW_MS } from "./lib/activity";
+import { logActivity, MERGE_WINDOW_MS, sameActor } from "./lib/activity";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { AI_ASSIGNEE } from "./nodes";
 import { propertyOption, propertyType } from "./schema";
@@ -255,7 +255,7 @@ export const setValue = authedMutation({
       .order("desc")
       .first();
     const c = last?.changes as { propertyId?: string } | undefined;
-    if (last && last.action === "prop_set" && last.actorId === ctx.viewer.userId && c?.propertyId === propertyId && now - last.at < MERGE_WINDOW_MS) {
+    if (last && last.action === "prop_set" && sameActor(last, ctx.viewer) && c?.propertyId === propertyId && now - last.at < MERGE_WINDOW_MS) {
       await ctx.db.patch(last._id, { at: now, title: node.title });
     } else {
       await logActivity(ctx, ctx.viewer, node, "prop_set", { propertyId }, now);

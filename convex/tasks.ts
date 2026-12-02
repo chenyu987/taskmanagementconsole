@@ -15,7 +15,7 @@ import { INVITE_PREFIX } from "./nodes";
 const STATUSES = ["in_progress", "blocked", "pending", "done", "backlog", "cancelled"] as const;
 
 type Ref = { _id: Id<"nodes">; title: string; status?: Doc<"nodes">["status"] };
-type TreeRef = { _id: Id<"nodes">; title: string; type: string; status?: Doc<"nodes">["status"] };
+type TreeRef = { _id: Id<"nodes">; title: string; type: string; status?: Doc<"nodes">["status"]; linkId?: Id<"nodeLinks"> };
 
 export const list = authedQuery({
   args: {},
@@ -85,6 +85,25 @@ export const list = authedQuery({
             children.push({ _id: k._id, title: k.title, type: k.type, status: k.status });
           }
 
+          // 「同时服务于」也算上一层 / 下一层（LYC 2026-12-03：树状图里几项一起汇到同一个节点，表里也要看得出来）：
+          // 指向我的（from → 我）是另外的上一层，我指向的（我 → to）是另外的下一层。另一端看不到的不返回（权限规则 5）
+          const alsoParents: TreeRef[] = [];
+          for (const l of await ctx.db
+            .query("nodeLinks")
+            .withIndex("by_to", (q) => q.eq("toId", n._id).eq("kind", "serves"))
+            .collect()) {
+            const from = await get(l.fromId);
+            if (visible(from)) alsoParents.push({ _id: from._id, title: from.title, type: from.type, status: from.status, linkId: l._id });
+          }
+          const alsoChildren: TreeRef[] = [];
+          for (const l of await ctx.db
+            .query("nodeLinks")
+            .withIndex("by_from", (q) => q.eq("fromId", n._id).eq("kind", "serves"))
+            .collect()) {
+            const to = await get(l.toId);
+            if (visible(to)) alsoChildren.push({ _id: to._id, title: to.title, type: to.type, status: to.status, linkId: l._id });
+          }
+
           const out = await ctx.db
             .query("nodeLinks")
             .withIndex("by_from", (q) => q.eq("fromId", n._id).eq("kind", "depends_on"))
@@ -118,6 +137,7 @@ export const list = authedQuery({
             completedAt: n.completedAt,
             estimatedHours: n.estimatedHours,
             actualHours: n.actualHours,
+            logged: n.logged,
             notes: n.notes,
             // 有长笔记：表格标题后面显示笔记图标（只给布尔值，正文要打开详情走 notes.getSnapshot）
             hasNote: !!n.noteText,
@@ -132,6 +152,8 @@ export const list = authedQuery({
             sortKey: n.sortKey,
             parent,
             children,
+            alsoParents,
+            alsoChildren,
             // 层级：在读者看得到的树里是第几层（工作区根 = 0）。用 redactNode 之后的 depth，不泄露上面的私人层数
             depth: r.depth,
             dependsOn,

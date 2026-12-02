@@ -27,6 +27,8 @@ export type ActivityItem = {
   to?: NodeRef | null;
   parent?: NodeRef | null;
   other?: NodeRef;
+  /** 连线种类：serves =「同时服务于」（上下层），不写 = 依赖 */
+  linkKind?: string;
   body?: string;
   /** 改了哪个自定义属性（属性名） */
   property?: string;
@@ -193,12 +195,19 @@ export function Entry({
       break;
     case "link_add": {
       const other = <Title node={item.other} />;
-      sentence = <Trans>{who} 让 {what} 依赖 {other}</Trans>;
+      // serves：what 是上一层，other 是下一层
+      sentence =
+        item.linkKind === "serves" ? <Trans>{who} 把 {other} 也挂到了 {what} 下面</Trans> : <Trans>{who} 让 {what} 依赖 {other}</Trans>;
       break;
     }
     case "link_remove": {
       const other = <Title node={item.other} />;
-      sentence = <Trans>{who} 去掉了 {what} 对 {other} 的依赖</Trans>;
+      sentence =
+        item.linkKind === "serves" ? (
+          <Trans>{who} 去掉了 {what} 和 {other} 的上下层连线</Trans>
+        ) : (
+          <Trans>{who} 去掉了 {what} 对 {other} 的依赖</Trans>
+        );
       break;
     }
     case "area_add": {
@@ -259,6 +268,8 @@ function fieldLabel(f: string) {
       return tGlobal`实际工时`;
     case "notes":
       return tGlobal`备注`;
+    case "logged":
+      return tGlobal`已写入日历`;
     default:
       return f;
   }
@@ -267,6 +278,7 @@ function fieldLabel(f: string) {
 function fieldValue(f: string, v: unknown, people: Map<string, string>): string {
   if (v === null || v === undefined || v === "") return "—";
   if (f === "status") return statusLabel(v as Status);
+  if (f === "logged") return v ? tGlobal`是` : tGlobal`否`;
   if (f === "assigneeId") return v === AI_ASSIGNEE ? "AI" : (people.get(String(v)) ?? "—");
   if (f === "priority" && PRIORITIES.includes(v as never)) return String(v).toUpperCase();
   if ((f === "startDate" || f === "dueDate") && typeof v === "string") return `${+v.slice(5, 7)}/${+v.slice(8, 10)}`;

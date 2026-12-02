@@ -228,3 +228,13 @@ describe("自定义属性（筛选 / 排序 / 分组 / 计算 / 列顺序）", (
     });
   });
 });
+
+test("normalizeLayouts：子任务显示方式、删掉的预设视图", () => {
+  expect(
+    normalizeLayouts({
+      all: { subItems: "nested" },
+      done: { subItems: "bogus" },
+      "*": { removedPresets: ["ai", "ai", 3, "deps"] },
+    }),
+  ).toEqual({ all: { subItems: "nested" }, done: {}, "*": { removedPresets: ["ai", "deps"] } });
+});

@@ -132,6 +132,39 @@ describe("cxuq 碰不到私人空间", () => {
     });
     expectNoPrivateData({ title: team.title }, [ids.personalRoot, ids.personalChild]);
   });
+  test("/mcp（HTTP 入口）：cxuq 的 token 调每个读类工具都拿不到私人内容，私人节点 NOT_FOUND", async () => {
+    const { t, ids } = await setup();
+    const { token } = await t.action(internal.apiTokens.issue, { email: CXUQ.email, name: "mcp" });
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild];
+    const call = async (name: string, args: Record<string, unknown>) => {
+      const res = await t.fetch("/mcp", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+      });
+      return (await res.json()).result as { isError?: boolean; content: { text: string }[] };
+    };
+    for (const [name, args] of [
+      ["list_spaces", {}],
+      ["list_tasks", { include_done: true, limit: 500 }],
+      ["today", { date: "2026-12-03" }],
+      ["get_node", { id: ids.teamRoot }],
+      ["search", { query: SECRET }],
+      ["search", { query: "健康" }],
+      ["get_node", { id: ids.teamChild }],
+    ] as const) {
+      const r = await call(name, args);
+      expect(r.isError, name).toBeFalsy();
+      expectNoPrivateData(JSON.parse(r.content[0].text), privateIds);
+      expect(r.content[0].text).not.toContain(SECRET);
+    }
+    for (const id of [ids.personalRoot, ids.personalChild]) {
+      const r = await call("get_node", { id });
+      expect(r.isError).toBe(true);
+      expect(r.content[0].text).toMatch(/NOT_FOUND/);
+      expect(r.content[0].text).not.toContain(SECRET);
+    }
+  });
 });
 
 describe("你本人能看到完整的树", () => {
@@ -435,6 +468,42 @@ describe("今日视图（today.get）", () => {
   });
 });
 
+describe("全文搜索（search.nodes）", () => {
+  test("cxuq 搜私人标题和私人笔记里的词都搜不到；EverHarvest 任务的面包屑不带私人祖先", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const sub = await lyc.mutation(api.nodes.create, { parentId: ids.teamChild, title: "雪票 子任务", type: "task" });
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild];
+    for (const q of [SECRET, "健康", "人生", "雪票"]) {
+      const r = await cxuq.query(api.search.nodes, { q });
+      expectNoPrivateData(r, privateIds);
+      expect(JSON.stringify(r)).not.toContain(SECRET);
+    }
+    const team = await cxuq.query(api.search.nodes, { q: "雪票" });
+    expect(team.map((x) => x._id).sort()).toEqual([ids.teamChild, sub].sort());
+    expect(team.find((x) => x._id === sub)!.crumbs).toEqual(["雪票采购"]);
+    // LYC 同一个接口能搜到私人标题和私人笔记
+    const mine = await lyc.query(api.search.nodes, { q: "健康" });
+    expect(mine.map((x) => x._id)).toContain(ids.personalChild);
+    // 回收站里的不返回
+    await lyc.mutation(api.nodes.remove, { nodeId: sub });
+    expect((await lyc.query(api.search.nodes, { q: "子任务" })).map((x) => x._id)).not.toContain(sub);
+  });
+});
+
+describe("已删除的空间（workspaces.deleted / restore）", () => {
+  test("cxuq 看不到 LYC 删掉的私人空间，也恢复不了；EverHarvest 被删后他也看不到这个列表", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const { workspaceId, rootNodeId } = await lyc.mutation(api.workspaces.create, { name: `家里 ${SECRET}` });
+    await lyc.mutation(api.workspaces.remove, { workspaceId });
+    await lyc.mutation(api.workspaces.remove, { workspaceId: ids.teamWs });
+    const theirs = await cxuq.query(api.workspaces.deleted, {});
+    expect(theirs).toEqual([]);
+    expectNoPrivateData(theirs, [workspaceId, rootNodeId, ids.personalWs]);
+    await expectError(cxuq.mutation(api.workspaces.restore, { workspaceId }), "NOT_FOUND");
+    await expectError(cxuq.mutation(api.workspaces.restore, { workspaceId: ids.teamWs }), "NOT_FOUND");
+  });
+});
+
 describe("未登录和非成员", () => {
   test("未登录调用任何函数都抛 UNAUTHENTICATED", async () => {
     const { t, ids } = await setup();
@@ -557,6 +626,26 @@ describe("图的坐标（graph.layouts / saveLayouts / clearLayouts）", () => {
     expect((await lyc.query(api.graph.links, {})).map((l) => l._id).sort()).toEqual([cross, dep, teamLink].sort());
     await expectError(cxuq.mutation(api.links.addServes, { fromId: ids.teamChild, toId: ids.personalChild }), "NOT_FOUND");
     await expectError(cxuq.mutation(api.links.remove, { linkId: cross }), "NOT_FOUND");
+  });
+
+  test("tasks.list 的上一层 / 下一层（「同时服务于」）：另一端是私人节点时 cxuq 看不到", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild];
+    await lyc.mutation(api.links.addServes, { fromId: ids.personalChild, toId: ids.teamChild });
+    const team = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "团队任务" });
+    await lyc.mutation(api.nodes.update, { nodeId: team, type: "task" });
+    await lyc.mutation(api.links.addServes, { fromId: ids.teamChild, toId: team });
+    await lyc.mutation(api.links.addServes, { fromId: team, toId: ids.personalChild });
+
+    const rows = await cxuq.query(api.tasks.list, {});
+    const child = rows.find((r) => r._id === ids.teamChild)!;
+    expect(child.alsoParents).toEqual([]);
+    expect(child.alsoChildren.map((c) => c._id)).toEqual([team]);
+    expect(rows.find((r) => r._id === team)!.alsoChildren).toEqual([]);
+    expectNoPrivateData(rows, privateIds);
+
+    const mine = (await lyc.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
+    expect(mine.alsoParents.map((p) => p._id)).toEqual([ids.personalChild]);
   });
 
   test("graph.style：每人一份，cxuq 读不到 LYC 的样式；不认识的值被拒绝", async () => {

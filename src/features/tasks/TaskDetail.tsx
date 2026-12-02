@@ -4,6 +4,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { ActivityItem } from "@/features/activity/ActivityView";
 import type { Person, Task } from "./model";
+import type { DetailPanel } from "./TasksView";
 import { TaskDetailView } from "./TaskDetailView";
 
 // 编辑器（BlockNote，约 370KB gzip）打开详情时才加载，不拖慢首页
@@ -14,9 +15,11 @@ export function TaskDetail({
   task,
   people,
   wsName,
+  panel,
   onClose,
 }: {
   task: Task;
+  panel?: DetailPanel;
   people: Person[];
   wsName: Record<string, string>;
   onClose: () => void;
@@ -33,6 +36,7 @@ export function TaskDetail({
       history={history}
       people={people}
       wsName={wsName}
+      panel={panel}
       onClose={onClose}
       // key：换任务时重建编辑器，不把上一篇笔记的同步状态带过去
       note={

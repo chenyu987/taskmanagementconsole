@@ -8,6 +8,8 @@ import { Home } from "@/features/home/Home";
 import { MembersPage } from "@/features/members/MembersPage";
 import { OutlinePage } from "@/features/outline/OutlinePage";
 import { TasksPage } from "@/features/tasks/TasksPage";
+import { SearchPalette } from "@/features/search/SearchPalette";
+import { OfflineSync } from "@/features/offline/OfflineSync";
 import { LocaleSync } from "@/lib/LocaleSync";
 import { OfflineApp } from "@/features/offline/OfflineApp";
 import { loadSnapshot } from "@/lib/offlineSnapshot";
@@ -38,6 +40,8 @@ export default function App() {
       <Authenticated>
         <LocaleSync />
         <ClaimInvites />
+        <SearchPalette />
+        <OfflineSync />
         {route === "/members" ? (
           <MembersPage onBack={() => navigate("/")} />
         ) : route === "/activity" ? (
@@ -81,7 +85,7 @@ export default function App() {
 function ClaimInvites() {
   const claim = useMutation(api.memberships.claimInvites);
   useEffect(() => {
-    void claim();
+    void claim({});
   }, [claim]);
   return null;
 }

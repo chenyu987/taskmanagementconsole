@@ -9,8 +9,8 @@ export function ActivityPage({ onBack }: { onBack: () => void }) {
   // 起点在切换范围时算一次（不随时间变化，避免订阅参数一直变）
   const since = useMemo(() => rangeStart(range), [range]);
   const items = useQuery(api.activity.recent, { since }) as ActivityItem[] | undefined;
-  const people = useQuery(api.tasks.people);
-  const me = useQuery(api.viewer.me);
+  const people = useQuery(api.tasks.people, {});
+  const me = useQuery(api.viewer.me, {});
   return (
     <ActivityView
       items={items}

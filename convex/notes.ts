@@ -3,7 +3,7 @@ import { components } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { assertNode, errors, getViewer } from "./lib/access";
-import { MERGE_WINDOW_MS, logActivity } from "./lib/activity";
+import { MERGE_WINDOW_MS, logActivity, sameActor } from "./lib/activity";
 import { noteTextFromJson } from "./lib/noteText";
 
 /**
@@ -40,7 +40,7 @@ async function onSnapshot(ctx: MutationCtx, id: string, snapshot: string) {
     .withIndex("by_node_at", (q) => q.eq("nodeId", node._id))
     .order("desc")
     .first();
-  if (last && last.action === "note" && last.actorId === viewer.userId && now - last.at < MERGE_WINDOW_MS) {
+  if (last && last.action === "note" && sameActor(last, viewer) && now - last.at < MERGE_WINDOW_MS) {
     await ctx.db.patch(last._id, { at: now, title: node.title });
   } else {
     await logActivity(ctx, viewer, node, "note", undefined, now);

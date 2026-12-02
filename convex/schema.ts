@@ -53,6 +53,8 @@ export default defineSchema({
     rootNodeId: v.optional(v.id("nodes")),
     createdBy: v.string(),
     createdAt: v.number(),
+    // 删除空间（软删除，workspaces.remove）：空间里的节点打上同一个 deletedAt；所有人的 Viewer 里都不再有它
+    deletedAt: v.optional(v.number()),
   }),
 
   /**
@@ -123,6 +125,8 @@ export default defineSchema({
     priority: v.optional(nodePriority),
     estimatedHours: v.optional(v.number()),
     actualHours: v.optional(v.number()),
+    // 已写入日历（对应 Notion 的 Logged：做完的事记进 Google Calendar 了没有；阶段 6）
+    logged: v.optional(v.boolean()),
     // 以下两个时间戳只由服务端写，见 convex/lib/status.ts
     startedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),

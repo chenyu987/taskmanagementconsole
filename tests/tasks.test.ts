@@ -33,6 +33,28 @@ describe("tasks / links", () => {
     expect(rows.find((r) => r._id === a)!.dependsOn).toEqual([]);
   });
 
+  test("好几个上一层 / 下一层：一条「同时服务于」连线两头都看得到，删掉后两头都没了", async () => {
+    const { lyc, ids } = await setup();
+    const p1 = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "P1", type: "task", status: "pending" });
+    const p2 = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "P2", type: "task", status: "pending" });
+    const c = await lyc.mutation(api.nodes.create, { parentId: p1, title: "C", type: "task", status: "pending" });
+    // P2 也是 C 的上一层（C 的主上一层还是 P1）
+    const link = await lyc.mutation(api.links.addServes, { fromId: p2, toId: c });
+    let rows = await lyc.query(api.tasks.list, {});
+    const rc = rows.find((r) => r._id === c)!;
+    expect(rc.parent?._id).toBe(p1);
+    expect(rc.alsoParents).toEqual([expect.objectContaining({ _id: p2, linkId: link })]);
+    expect(rows.find((r) => r._id === p2)!.alsoChildren).toEqual([expect.objectContaining({ _id: c, linkId: link })]);
+    // 变更记录写成「挂到下面」，不是「依赖」
+    const log = await lyc.query(api.activity.forNode, { nodeId: p2 });
+    expect(log[0]).toMatchObject({ action: "link_add", linkKind: "serves" });
+
+    await lyc.mutation(api.links.remove, { linkId: link });
+    rows = await lyc.query(api.tasks.list, {});
+    expect(rows.find((r) => r._id === c)!.alsoParents).toEqual([]);
+    expect(rows.find((r) => r._id === p2)!.alsoChildren).toEqual([]);
+  });
+
   test("上一层 / 下一层 / 层级，以及改上一层（移动）", async () => {
     const { lyc, ids } = await setup();
     const project = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "雪季", type: "project" });

@@ -2,13 +2,13 @@
  * 图的样式设置（阶段 2 第三步）：每个人自己的，存在 viewPrefs（view = "graphStyle"，convex/graph.ts 的 style / saveStyle），
  * 思维导图、树状图、依赖图共用一套。
  * - colorBy：节点按什么着色。默认不着色（DESIGN.md：一套灰 + 一个主色）；按状态用已有的状态色；
- *   按类型 / 空间用图专用的标记色 mark-1…6（index.css，浅色 / 深色各一套）。
+ *   按类型 / 空间 / 负责人用图专用的标记色 mark-1…6（index.css，浅色 / 深色各一套）。没有负责人的不着色。
  * - shape：节点形状。edge：连线画法。
  * - treeDir：树状图往哪边长。down = 根在最上面（默认）；up = 根在最下面，第 1 层在它上面，一层层往上（像手绘的分层图）。
  */
 import type { OutlineNode } from "../outline/tree";
 
-export type ColorBy = "none" | "status" | "type" | "workspace";
+export type ColorBy = "none" | "status" | "type" | "workspace" | "assignee";
 export type Shape = "rounded" | "pill" | "plain";
 export type EdgeStyle = "curve" | "step" | "straight";
 export type TreeDir = "down" | "up";
@@ -16,7 +16,7 @@ export type GraphStyle = { colorBy: ColorBy; shape: Shape; edge: EdgeStyle; tree
 
 export const DEFAULT_STYLE: GraphStyle = { colorBy: "none", shape: "rounded", edge: "curve", treeDir: "down" };
 
-export const COLOR_BY: readonly ColorBy[] = ["none", "status", "type", "workspace"];
+export const COLOR_BY: readonly ColorBy[] = ["none", "status", "type", "workspace", "assignee"];
 export const SHAPES: readonly Shape[] = ["rounded", "pill", "plain"];
 export const EDGES: readonly EdgeStyle[] = ["curve", "step", "straight"];
 export const TREE_DIRS: readonly TreeDir[] = ["down", "up"];
@@ -52,7 +52,12 @@ function hash(s: string): number {
  * 节点的颜色（CSS 变量），不着色返回 null。
  * spaces：图上空间的顺序（按出现顺序），同一张图里不同空间颜色不撞。
  */
-export function nodeColor(n: OutlineNode, style: GraphStyle, spaces: readonly string[]): string | null {
+export function nodeColor(
+  n: OutlineNode,
+  style: GraphStyle,
+  spaces: readonly string[],
+  assignees: readonly string[] = [],
+): string | null {
   switch (style.colorBy) {
     case "none":
       return null;
@@ -79,7 +84,17 @@ export function nodeColor(n: OutlineNode, style: GraphStyle, spaces: readonly st
       const i = spaces.indexOf(n.workspaceId);
       return `var(--color-mark-${((i < 0 ? hash(n.workspaceId) : i) % MARKS) + 1})`;
     }
+    case "assignee": {
+      if (!n.assigneeId) return null;
+      const i = assignees.indexOf(n.assigneeId);
+      return `var(--color-mark-${((i < 0 ? hash(n.assigneeId) : i) % MARKS) + 1})`;
+    }
   }
+}
+
+/** 图上负责人的顺序（按 id 排序，几张图里同一个人同一个颜色） */
+export function assigneeOrder(nodes: readonly OutlineNode[]): string[] {
+  return [...new Set(nodes.flatMap((n) => (n.assigneeId ? [n.assigneeId] : [])))].sort();
 }
 
 /** 图上空间的出现顺序 */
