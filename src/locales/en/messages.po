@@ -506,21 +506,47 @@ msgstr "Property name"
 msgid "属性建在哪个空间（只有这个空间的成员看得到）"
 msgstr "Which space the property belongs to (only its members can see it)"
 
+#. placeholder {0}: columnLabel(col)
+#: src/features/tasks/TasksView.tsx
+msgid "已修改「{0}」的计算"
+msgstr "Changed the calculation for “{0}”"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已修改「{name}」的选项"
+msgstr "Changed the options of “{name}”"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已修改分组"
+msgstr "Changed grouping"
+
+#. placeholder {0}: columnLabel(col)
+#: src/features/tasks/TasksView.tsx
+msgid "已冻结到「{0}」"
+msgstr "Froze up to “{0}”"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已创建「{base}」的副本"
+msgstr "Duplicated “{base}”"
+
 #: src/features/outline/OutlineView.tsx
 msgid "已删除「{deletedTitle}」"
 msgstr "Deleted “{deletedTitle}”"
 
 #: src/features/tasks/TasksView.tsx
-msgid "已删除属性「{propUndoName}」"
-msgstr "Deleted property “{propUndoName}”"
+msgid "已删除「{label}」（数据还在，可从隐藏的列里加回）"
+msgstr "Deleted “{label}” (data is kept; bring it back from hidden columns)"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已删除属性「{label}」"
+msgstr "Deleted property “{label}”"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "已删除的属性"
 msgstr "Deleted property"
 
 #: src/features/tasks/TasksView.tsx
-msgid "已删除视图「{undoName}」"
-msgstr "Deleted view “{undoName}”"
+msgid "已删除视图「{name}」"
+msgstr "Deleted view “{name}”"
 
 #: src/features/members/MembersView.tsx
 msgid "已加入"
@@ -530,6 +556,14 @@ msgstr "Joined"
 #: src/features/tasks/ViewEditor.tsx
 msgid "已勾选"
 msgstr "Checked"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已取消冻结"
+msgstr "Unfroze columns"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已取消分组"
+msgstr "Removed grouping"
 
 #: src/features/notes/NoteEditor.tsx
 msgid "已同步离线时写的内容。"
@@ -548,9 +582,43 @@ msgstr "% filled"
 msgid "已完成"
 msgstr "Done"
 
+#: src/features/tasks/TasksView.tsx
+msgid "已恢复默认排序和分组"
+msgstr "Restored default sort and grouping"
+
+#. placeholder {0}: columnLabel(col)
+#: src/features/tasks/TasksView.tsx
+msgid "已按「{0}」排序"
+msgstr "Sorted by “{0}”"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已插入属性"
+msgstr "Inserted a property"
+
+#. placeholder {0}: v || COLUMN_META[col].label()
+#: src/features/tasks/TasksView.tsx
+msgid "已改名为「{0}」"
+msgstr "Renamed to “{0}”"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已改名为「{v}」"
+msgstr "Renamed to “{v}”"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已显示隐藏的列"
+msgstr "Showed hidden columns"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已更改「{name}」的类型"
+msgstr "Changed the type of “{name}”"
+
 #: src/features/auth/SignIn.tsx
 msgid "已经设置过密码？去登录"
 msgstr "Already set a password? Sign in"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已调整列顺序"
+msgstr "Reordered columns"
 
 #: src/features/members/MembersView.tsx
 msgid "已邀请 {target}。请对方打开登录页，点「收到邀请、第一次来？设置密码」，用这个邮箱设密码。"
@@ -559,6 +627,11 @@ msgstr "Invited {target}. Ask them to open the sign-in page, tap “Invited and 
 #: src/features/members/MembersView.tsx
 msgid "已邀请，等对方注册"
 msgstr "Invited, waiting for them to sign up"
+
+#. placeholder {0}: columnLabel(col)
+#: src/features/tasks/TasksView.tsx
+msgid "已隐藏「{0}」"
+msgstr "Hid “{0}”"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "布局"
@@ -694,6 +767,16 @@ msgstr "Search tasks to wait on"
 #: src/features/tasks/TasksView.tsx
 msgid "撤销"
 msgstr "Undo"
+
+#. placeholder {0}: undoStack.at(-1)!.label
+#: src/features/tasks/TasksView.tsx
+msgid "撤销：{0}"
+msgstr "Undo: {0}"
+
+#. placeholder {0}: undoStack.at(-1)!.label
+#: src/features/tasks/TasksView.tsx
+msgid "撤销：{0}（⌘Z）"
+msgstr "Undo: {0} (⌘Z)"
 
 #: src/features/auth/SignIn.tsx
 msgid "收到邀请、第一次来？设置密码"

@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Eye, EyeOff, FileText, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Eye, EyeOff, FileText, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -97,6 +97,12 @@ export type TasksActions = {
 export type AreaOption = { _id: string; title: string; workspaceId: string };
 
 export type Workspace = { _id: string; name: string };
+
+/** 一笔可以撤销的操作 */
+type UndoEntry = { id: number; label: string; revert: () => void };
+let undoSeq = 0;
+/** layouts 里不属于任何视图的键：所有视图都不显示的列（删除的内置属性） */
+const ALL_VIEWS = "*";
 
 export function statusLabel(s: Status) {
   switch (s) {
@@ -457,14 +463,72 @@ export function TasksView({
     setActive(`saved:${copy.id}`);
   };
 
-  const setLayout = (patch: Partial<ViewLayout>) => {
-    const next: ViewLayout = { ...layout, ...patch };
+  /**
+   * 撤销（像 Notion 的 ⌘Z）：表头上的每个操作都记一笔「怎么改回去」，最多记 30 笔。
+   * 工具栏有撤销按钮，⌘Z / Ctrl+Z（不在输入框里时）也行；刚做完的操作下面会弹出提示和「撤销」。
+   */
+  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+  const [toast, setToast] = useState<UndoEntry | null>(null);
+  const pushUndo = (label: string, revert: () => void) => {
+    const entry = { id: ++undoSeq, label, revert };
+    setUndoStack((st) => [...st.slice(-29), entry]);
+    setToast(entry);
+  };
+  const undoLast = () => {
+    const last = undoStack.at(-1);
+    if (!last) return;
+    setUndoStack((st) => st.slice(0, -1));
+    setToast(null);
+    last.revert();
+  };
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(id);
+  }, [toast]);
+  // 每次渲染都重新挂一次（undoLast 拿的是最新的撤销记录），开销很小
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+      const el = e.target as HTMLElement | null;
+      // 输入框里的 ⌘Z 留给输入框自己
+      if (el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+      e.preventDefault();
+      undoLast();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
+
+  /** 存整份 layouts；带 label 时记一笔撤销（改回这次之前的整份设置） */
+  const saveAllLayouts = (next: Layouts, label?: string) => {
+    if (!onSaveLayouts) return;
+    const prev = allLayouts;
+    onSaveLayouts(next);
+    if (label) pushUndo(label, () => onSaveLayouts(prev));
+  };
+  const cleanLayout = (l: ViewLayout): ViewLayout => {
+    const next: ViewLayout = { ...l };
     // 去掉 undefined / 空的字段，存进数据库的设置保持干净
     for (const k of Object.keys(next) as (keyof ViewLayout)[]) {
       const value = next[k];
       if (value === undefined || (Array.isArray(value) && value.length === 0) || (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0)) delete next[k];
     }
-    onSaveLayouts?.({ ...allLayouts, [viewKey]: next });
+    return next;
+  };
+  const setLayout = (patch: Partial<ViewLayout>, label?: string) => saveAllLayouts({ ...allLayouts, [viewKey]: cleanLayout({ ...layout, ...patch }) }, label);
+  /** 改命名视图本身（排序 / 分组），记一笔撤销 */
+  const changeView = (v: SavedView, label: string) => {
+    const prev = views;
+    saveView(v);
+    pushUndo(label, () => onSaveViews?.(prev));
+  };
+  // 删除内置属性 = 在所有视图里都不显示（数据还在），记在 layouts 的 "*" 里；「已隐藏」里可以加回来
+  const removedBuiltins = allLayouts[ALL_VIEWS]?.hidden ?? [];
+  const hiddenHere = [...new Set([...(layout.hidden ?? []), ...removedBuiltins])].filter((c) => allColumns.includes(c));
+  const showColumns = (cols: ColumnId[]) => {
+    const keep = (l: ViewLayout | undefined) => cleanLayout({ ...l, hidden: (l?.hidden ?? []).filter((c) => !cols.includes(c)) });
+    saveAllLayouts({ ...allLayouts, [viewKey]: keep(layout), [ALL_VIEWS]: keep(allLayouts[ALL_VIEWS]) }, t`已显示隐藏的列`);
   };
   // 「完成」列按最近完成排（recent 本身是新的在前），升序 = 早的在前，所以方向反过来
   const flip = (col: ColumnId, dir: "asc" | "desc") => (col === "done" ? (dir === "asc" ? "desc" : "asc") : dir);
@@ -491,8 +555,9 @@ export function TasksView({
       const key = colSort(col);
       if (!key) return;
       const sort = sortFirst(currentSort, key, flip(col, dir));
-      if (saved) saveView({ ...saved, sort });
-      else setLayout({ sort });
+      const label = t`已按「${columnLabel(col)}」排序`;
+      if (saved) changeView({ ...saved, sort }, label);
+      else setLayout({ sort }, label);
     },
     canSort: (col) => !!colSort(col),
     canFilter: (col) => !!colFilter(col),
@@ -516,43 +581,57 @@ export function TasksView({
       setEditing(true);
     },
     setGroup: (g) => {
-      if (saved) saveView({ ...saved, group: g });
-      else setLayout({ group: g });
+      const label = g === "none" ? t`已取消分组` : t`已修改分组`;
+      if (saved) changeView({ ...saved, group: g }, label);
+      else setLayout({ group: g }, label);
     },
     calc: (col) => layout.calc?.[col],
     setCalc: (col, fn) => {
       const calc = { ...layout.calc };
       if (fn) calc[col] = fn;
       else delete calc[col];
-      setLayout({ calc });
+      setLayout({ calc }, t`已修改「${columnLabel(col)}」的计算`);
     },
-    freeze: (col) => setLayout({ frozen: col ?? undefined }),
-    hide: (col) => setLayout({ hidden: [...(layout.hidden ?? []), col], frozen: layout.frozen === col ? undefined : layout.frozen }),
+    freeze: (col) => setLayout({ frozen: col ?? undefined }, col ? t`已冻结到「${columnLabel(col)}」` : t`已取消冻结`),
+    hide: (col) =>
+      setLayout({ hidden: [...(layout.hidden ?? []), col], frozen: layout.frozen === col ? undefined : layout.frozen }, t`已隐藏「${columnLabel(col)}」`),
+    move: (from, to, side) => {
+      if (from === to || from === "title") return;
+      setLayout({ order: insertColumn(allColumns, layout.order, to, from, side) }, t`已调整列顺序`);
+    },
     label: columnLabel,
     rename: (col, name) => {
       const v = name.trim().slice(0, 60);
       if (isPropKey(col)) {
-        const { updateProperty } = actions;
-        if (v && updateProperty) run(() => updateProperty(propIdOf(col), { name: v }));
+        if (v) updateProp(propIdOf(col), { name: v }, t`已改名为「${v}」`);
         return;
       }
       if (!onSaveColumnNames) return;
+      const prev = names;
       const next = { ...names };
       // 改回默认名字（或清空）= 不存
       if (!v || v === COLUMN_META[col].label()) delete next[col];
       else next[col] = v;
       onSaveColumnNames(next);
+      pushUndo(t`已改名为「${v || COLUMN_META[col].label()}」`, () => onSaveColumnNames(prev));
     },
     canRename: (col) => (isPropKey(col) ? !!actions.updateProperty : !!onSaveColumnNames),
     def: (col) => (isPropKey(col) ? defs.get(propIdOf(col)) : undefined),
-    updateProperty: actions.updateProperty && ((id, patch) => run(() => actions.updateProperty!(id, patch))),
+    updateProperty: actions.updateProperty && ((id, patch) => {
+      const name = defs.get(id)?.name ?? "";
+      updateProp(id, patch, patch.type ? t`已更改「${name}」的类型` : t`已修改「${name}」的选项`);
+    }),
     insertSpaces: actions.createProperty ? workspaces.filter((w) => !space || w._id === space) : [],
     insert: (anchor, side, workspaceId, type) => {
       const { createProperty } = actions;
       if (!createProperty) return;
       run(async () => {
         const id = await createProperty(workspaceId, typeLabel(type), type);
-        setLayout({ order: insertColumn(allColumns, layout.order, anchor, propKey(id), side) });
+        onSaveLayouts?.({ ...allLayouts, [viewKey]: cleanLayout({ ...layout, order: insertColumn(allColumns, layout.order, anchor, propKey(id), side) }) });
+        pushUndo(t`已插入属性`, () => {
+          onSaveLayouts?.(allLayouts);
+          if (actions.removeProperty) run(() => actions.removeProperty!(id));
+        });
       });
     },
     duplicate: actions.duplicateProperty
@@ -562,51 +641,69 @@ export function TasksView({
           const base = def.name;
           run(async () => {
             const id = await actions.duplicateProperty!(def._id, t`${base} 副本`.slice(0, 60));
-            setLayout({ order: insertColumn(allColumns, layout.order, col, propKey(id), "right") });
+            onSaveLayouts?.({ ...allLayouts, [viewKey]: cleanLayout({ ...layout, order: insertColumn(allColumns, layout.order, col, propKey(id), "right") }) });
+            pushUndo(t`已创建「${base}」的副本`, () => {
+              onSaveLayouts?.(allLayouts);
+              if (actions.removeProperty) run(() => actions.removeProperty!(id));
+            });
           });
         }
       : undefined,
-    remove: actions.removeProperty
-      ? (col) => {
-          const def = isPropKey(col) ? defs.get(propIdOf(col)) : undefined;
-          if (!def) return;
-          run(async () => {
-            await actions.removeProperty!(def._id);
-            setPropUndo(def);
-          });
-        }
-      : undefined,
+    remove: (col) => {
+      if (col === "title") return;
+      const label = columnLabel(col);
+      if (!isPropKey(col)) {
+        // 内置属性：数据在任务的字段上，删除 = 所有视图都不显示
+        const all = allLayouts[ALL_VIEWS];
+        saveAllLayouts(
+          {
+            ...allLayouts,
+            [viewKey]: cleanLayout({ ...layout, frozen: layout.frozen === col ? undefined : layout.frozen }),
+            [ALL_VIEWS]: cleanLayout({ ...all, hidden: [...(all?.hidden ?? []), col] }),
+          },
+          t`已删除「${label}」（数据还在，可从隐藏的列里加回）`,
+        );
+        return;
+      }
+      const def = defs.get(propIdOf(col));
+      const { removeProperty, restoreProperty } = actions;
+      if (!def || !removeProperty) return;
+      run(async () => {
+        await removeProperty(def._id);
+        pushUndo(t`已删除属性「${label}」`, () => restoreProperty && run(() => restoreProperty(def._id)));
+      });
+    },
+    canRemove: (col) => col !== "title" && (!isPropKey(col) || !!actions.removeProperty),
   };
-  // 删除属性后几秒内可以撤销（值都还在）
-  const [propUndo, setPropUndo] = useState<PropertyDef | null>(null);
-  useEffect(() => {
-    if (!propUndo) return;
-    const id = setTimeout(() => setPropUndo(null), 6000);
-    return () => clearTimeout(id);
-  }, [propUndo]);
-  const propUndoName = propUndo?.name ?? "";
-  // 删除后几秒内可以撤销（放回原来的位置）
-  const [undo, setUndo] = useState<{ view: SavedView; index: number; wasActive: boolean } | null>(null);
+  /** 改自定义属性（名字 / 类型 / 选项），记一笔撤销：把改到的字段改回原来的值 */
+  function updateProp(id: string, patch: { name?: string; type?: PropertyType; options?: PropOption[] }, label: string) {
+    const { updateProperty } = actions;
+    const def = defs.get(id);
+    if (!updateProperty || !def) return;
+    const back: { name?: string; type?: PropertyType; options?: PropOption[] } = {};
+    if (patch.name !== undefined) back.name = def.name;
+    if (patch.type !== undefined || patch.options !== undefined) {
+      if (patch.type !== undefined) back.type = def.type;
+      back.options = def.options;
+    }
+    run(() => updateProperty(id, patch));
+    pushUndo(label, () => run(() => updateProperty(id, back)));
+  }
+  // 删除视图后可以撤销（放回原来的位置）
   const deleteView = (id: string) => {
     const index = views.findIndex((x) => x.id === id);
     if (index < 0) return;
+    const prev = views;
+    const wasActive = active === `saved:${id}`;
+    const name = views[index].name || t`未命名视图`;
     onSaveViews?.(views.filter((x) => x.id !== id));
-    setUndo({ view: views[index], index, wasActive: active === `saved:${id}` });
     setEditing(false);
-    if (active === `saved:${id}`) setActive("all");
+    if (wasActive) setActive("all");
+    pushUndo(t`已删除视图「${name}」`, () => {
+      onSaveViews?.(prev);
+      if (wasActive) setActive(`saved:${id}`);
+    });
   };
-  const undoName = undo?.view.name || t`未命名视图`;
-  const undoDelete = () => {
-    if (!undo) return;
-    onSaveViews?.([...views.slice(0, undo.index), undo.view, ...views.slice(undo.index)]);
-    if (undo.wasActive) setActive(`saved:${undo.view.id}`);
-    setUndo(null);
-  };
-  useEffect(() => {
-    if (!undo) return;
-    const id = setTimeout(() => setUndo(null), 6000);
-    return () => clearTimeout(id);
-  }, [undo]);
 
   useEffect(() => {
     if (!error) return;
@@ -635,7 +732,7 @@ export function TasksView({
     cols,
     areaOptions: areaOptions ?? [],
     defs,
-    grid: makeGrid(cols, layout, tableWidth * 0.7, orderColumns(allColumns, layout.order)),
+    grid: makeGrid(cols, { ...layout, hidden: hiddenHere }, tableWidth * 0.7, orderColumns(allColumns, layout.order)),
     layout,
     view: viewActions,
   };
@@ -711,7 +808,7 @@ export function TasksView({
             {!saved && onSaveLayouts && (layout.sort || layout.group) && (
               <button
                 type="button"
-                onClick={() => setLayout({ sort: undefined, group: undefined })}
+                onClick={() => setLayout({ sort: undefined, group: undefined }, t`已恢复默认排序和分组`)}
                 aria-label={t`恢复默认排序和分组`}
                 title={t`恢复默认排序和分组`}
                 className={ICON_BTN}
@@ -719,9 +816,12 @@ export function TasksView({
                 <RotateCcw size={14} />
               </button>
             )}
-            {kind === "table" && onSaveLayouts && (layout.hidden ?? []).some((c) => allColumns.includes(c)) && (
-              <HiddenColumns hidden={layout.hidden!.filter((c) => allColumns.includes(c))} label={columnLabel} onShow={(cols) => setLayout({ hidden: (layout.hidden ?? []).filter((c) => !cols.includes(c)) })} />
+            {undoStack.length > 0 && (
+              <button type="button" onClick={undoLast} aria-label={t`撤销：${undoStack.at(-1)!.label}`} title={t`撤销：${undoStack.at(-1)!.label}（⌘Z）`} className={ICON_BTN}>
+                <Undo2 size={14} />
+              </button>
             )}
+            {kind === "table" && onSaveLayouts && hiddenHere.length > 0 && <HiddenColumns hidden={hiddenHere} label={columnLabel} onShow={showColumns} />}
             {saved && onSaveViews && (
               <button type="button" onClick={() => setEditing(true)} aria-label={t`编辑视图`} title={t`编辑视图`} className={ICON_BTN}>
                 <SlidersHorizontal size={14} />
@@ -775,36 +875,17 @@ export function TasksView({
           {error}
         </div>
       )}
-      {propUndo && !error && (
+      {toast && !error && (
         <div
           role="status"
-          className="fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-md bg-ink px-4 py-2.5 text-sm text-canvas shadow-pop"
+          className="fixed bottom-6 left-1/2 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 rounded-md bg-ink px-4 py-2.5 text-sm text-canvas shadow-pop"
         >
-          <Trans>已删除属性「{propUndoName}」</Trans>
-          {actions.restoreProperty && (
-            <button
-              type="button"
-              onClick={() => {
-                const id = propUndo._id;
-                setPropUndo(null);
-                run(() => actions.restoreProperty!(id));
-              }}
-              className="font-medium underline-offset-2 hover:underline"
-            >
+          <span className="min-w-0 truncate">{toast.label}</span>
+          {undoStack.at(-1)?.id === toast.id && (
+            <button type="button" onClick={undoLast} className="shrink-0 font-medium underline-offset-2 hover:underline">
               <Trans>撤销</Trans>
             </button>
           )}
-        </div>
-      )}
-      {undo && !error && !propUndo && (
-        <div
-          role="status"
-          className="fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-md bg-ink px-4 py-2.5 text-sm text-canvas shadow-pop"
-        >
-          <Trans>已删除视图「{undoName}」</Trans>
-          <button type="button" onClick={undoDelete} className="font-medium underline-offset-2 hover:underline">
-            <Trans>撤销</Trans>
-          </button>
         </div>
       )}
     </main>
@@ -1050,9 +1131,16 @@ function columnIcon(ctx: Ctx, col: ColumnId): { icon: LucideIcon; right?: boolea
   return { icon: def ? TYPE_ICON[def.type] : Text, right: def?.type === "number" };
 }
 
-/** 表头一格：点名字弹出列菜单（像 Notion），右边缘拖动改列宽 */
+/** 拖动表头换列顺序时 dataTransfer 里的类型 */
+const COLUMN_DRAG = "application/x-lifeos-column";
+
+/** 表头一格：点名字弹出列菜单（像 Notion），拖动名字换列顺序，右边缘拖动改列宽 */
 function Head({ ctx, col }: { ctx: Ctx; col: ColumnId }) {
   const [menu, setMenu] = useState(false);
+  const [dropSide, setDropSide] = useState<"left" | "right" | null>(null);
+  const view = ctx.view;
+  // 标题列固定在最左边，不能拖
+  const draggable = !!view && col !== "title";
   const { icon: Icon, right } = columnIcon(ctx, col);
   const label = ctx.view?.label(col) ?? (isPropKey(col) ? (ctx.defs.get(propIdOf(col))?.name ?? "") : COLUMN_META[col].label());
   const sticky = ctx.grid.sticky(col);
@@ -1063,15 +1151,42 @@ function Head({ ctx, col }: { ctx: Ctx; col: ColumnId }) {
       // 菜单打开时整格提到最上层，不被下面行里冻结的格子盖住
       className={cn("relative flex min-w-0", sticky?.className, menu && "z-30")}
       style={sticky?.style}
+      onDragOver={(e) => {
+        if (!view || !e.dataTransfer.types.includes(COLUMN_DRAG)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        const r = e.currentTarget.getBoundingClientRect();
+        setDropSide(col === "title" || e.clientX > r.left + r.width / 2 ? "right" : "left");
+      }}
+      onDragLeave={() => setDropSide(null)}
+      onDrop={(e) => {
+        const from = e.dataTransfer.getData(COLUMN_DRAG) as ColumnId;
+        const side = dropSide;
+        setDropSide(null);
+        if (view && from && side && from !== col) {
+          e.preventDefault();
+          view.move(from, col, side);
+        }
+      }}
     >
+      {/* 放下的位置：一条竖线 */}
+      {dropSide && <span aria-hidden className={cn("pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-accent", dropSide === "left" ? "-left-px" : "-right-px")} />}
       <button
         type="button"
+        draggable={draggable}
+        onDragStart={(e) => {
+          e.dataTransfer.setData(COLUMN_DRAG, col);
+          e.dataTransfer.effectAllowed = "move";
+          setMenu(false);
+        }}
+        title={draggable ? ctx.view?.label(col) : undefined}
         disabled={!ctx.view}
         aria-haspopup="menu"
         aria-expanded={menu}
         onClick={() => setMenu((m) => !m)}
         className={cn(
           "flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1.5 text-xs font-normal text-ink-3 transition-colors duration-150 enabled:hover:bg-fill enabled:hover:text-ink-2",
+          draggable && "cursor-grab active:cursor-grabbing",
           right && "justify-end",
           menu && "bg-fill text-ink-2",
         )}
@@ -1113,7 +1228,10 @@ type ViewActions = {
   insertSpaces: Workspace[];
   insert: (anchor: ColumnId, side: "left" | "right", workspaceId: string, type: PropertyType) => void;
   duplicate?: (col: ColumnId) => void;
-  remove?: (col: ColumnId) => void;
+  remove: (col: ColumnId) => void;
+  canRemove: (col: ColumnId) => boolean;
+  /** 拖动表头换顺序：把 from 放到 to 的左边 / 右边 */
+  move: (from: ColumnId, to: ColumnId, side: "left" | "right") => void;
 };
 
 function calcLabel(fn: CalcFn) {
@@ -1393,8 +1511,8 @@ function ColumnMenu({ ctx, view, col, onClose }: { ctx: Ctx; view: ViewActions; 
           <Trans>创建属性副本</Trans>
         </button>
       )}
-      {def && view.remove && (
-        <button type="button" role="menuitem" className={cn(item, "hover:text-danger")} onClick={run(() => view.remove!(col))}>
+      {view.canRemove(col) && (
+        <button type="button" role="menuitem" className={cn(item, "hover:text-danger")} onClick={run(() => view.remove(col))}>
           <Trash2 className={icon} />
           <Trans>删除属性</Trans>
         </button>
