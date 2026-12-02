@@ -83,7 +83,10 @@ export type TasksActions = {
   /** 新建任务，返回新任务的 id（用来接着填自定义属性）；parentId 不传 = 建在空间根下面 */
   create: (workspaceId: string, title: string, patch: TaskPatch, parentId?: string) => Promise<string | null | void>;
   addDependency: (fromId: string, toId: string) => Promise<void>;
+  /** 删掉一条连线（依赖或「同时服务于」，convex/links.ts 的 remove） */
   removeDependency: (linkId: string) => Promise<void>;
+  /** 加一条「同时服务于」：from 成为 to 的另一个上一层（to 是 from 的另一个下一层）；不传就不能加 */
+  addServes?: (fromId: string, toId: string) => Promise<void>;
   /** 改「上一层」= 把任务（连同子孙）移到另一个节点下面，只能在同一个空间里 */
   move: (id: string, parentId: string) => Promise<void>;
   /** 「上一层」的候选节点（任务所在空间里的全部节点） */
@@ -2327,9 +2330,9 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
       </>,
     ],
     children: [
-      cn(cell, "gap-1 overflow-hidden"),
+      cn(cell, "min-w-0"),
       <>
-      <Children task={task} />
+      <ChildrenCell ctx={ctx} task={task} />
       </>,
     ],
     depth: [
@@ -2467,6 +2470,7 @@ function TaskProperties({ ctx, task, columns }: { ctx: Ctx; task: Task; columns:
 function DetailChildren({ ctx, task }: { ctx: Ctx; task: Task }) {
   const { t } = useLingui();
   const [draft, setDraft] = useState("");
+  const [linking, setLinking] = useState(false);
   const inTable = new Set(ctx.tasks.map((x) => x._id));
   const all = [...task.children.map((c) => ({ ...c, serves: false })), ...(task.alsoChildren ?? []).map((c) => ({ ...c, serves: true }))];
   const add = () => {
@@ -2520,6 +2524,19 @@ function DetailChildren({ ctx, task }: { ctx: Ctx; task: Task }) {
         placeholder={t`+ 加子任务`}
         className="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-xs text-ink outline-none placeholder:text-ink-3"
       />
+      {ctx.actions.addServes && (
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={linking}
+            onClick={() => setLinking((v) => !v)}
+            className="rounded-sm px-1.5 py-0.5 text-xs text-ink-3 transition-colors duration-150 hover:bg-line/60 hover:text-ink"
+          >
+            <Trans>连已有的…</Trans>
+          </button>
+          {linking && <LinkPicker ctx={ctx} task={task} side="child" onClose={() => setLinking(false)} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -3256,13 +3273,17 @@ function Deps({ ctx, task }: { ctx: Ctx; task: Task }) {
 }
 
 /** 上一层：直接父节点。点开可以换到同一个空间里的任意节点下面（连同子孙一起移动） */
-function ParentPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
+/**
+ * 上一层 / 下一层的选择器（LYC 2026-12-03：一个节点可以有好几个上一层、好几个下一层）。
+ * 一个节点只有一个「主上一层」（决定它在大纲里的位置、层级、进度往哪里汇总、属于哪个空间）；
+ * 另外的上一层 / 下一层都是「同时服务于」连线：一条连线两头都看得到（A 加了 B 做下一层，B 的上一层里自动有 A），不用连两次。
+ * 候选只在同一个空间里（不会把私人节点连进 EverHarvest）。
+ */
+function LinkPicker({ ctx, task, side, onClose }: { ctx: Ctx; task: Task; side: "parent" | "child"; onClose: () => void }) {
   const { t } = useLingui();
-  const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [options, setOptions] = useState<NodeOption[] | null>(null);
   useEffect(() => {
-    if (!open) return;
     let alive = true;
     ctx.actions.parentOptions(task.workspaceId).then(
       (o) => alive && setOptions(o),
@@ -3271,16 +3292,121 @@ function ParentPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
     return () => {
       alive = false;
     };
-  }, [open, ctx.actions, task.workspaceId]);
-  // 不能挂到自己或自己的子孙下面
+  }, [ctx.actions, task.workspaceId]);
+  const canLink = !!ctx.actions.addServes;
+  const extras = (side === "parent" ? task.alsoParents : task.alsoChildren) ?? [];
+  const linked = new Set([
+    task._id,
+    ...extras.map((x) => x._id),
+    ...(side === "parent" ? (task.parent ? [task.parent._id] : []) : task.children.map((c) => c._id)),
+  ]);
+  const self = options?.find((o) => o._id === task._id);
+  // 上一层不能是自己的子孙，下一层不能是自己的祖先（不然树和图上会绕回来）
   const candidates = (options ?? [])
-    .filter((o) => o._id !== task._id && !o.ancestorIds.includes(task._id))
+    .filter((o) => !linked.has(o._id))
+    .filter((o) => (side === "parent" ? !o.ancestorIds.includes(task._id) : !self?.ancestorIds.includes(o._id)))
     .filter((o) => o.title.toLowerCase().includes(q.toLowerCase()))
     .slice(0, 30);
-  const close = () => {
-    setOpen(false);
-    setQ("");
+  const link = (otherId: string) => {
+    const add = ctx.actions.addServes!;
+    ctx.run(() => (side === "parent" ? add(otherId, task._id) : add(task._id, otherId)));
   };
+  const unlink = (linkId: string) => ctx.run(() => ctx.actions.removeDependency(linkId));
+  const move = (parentId: string) => {
+    onClose();
+    if (parentId !== task.parent?._id) ctx.run(() => ctx.actions.move(task._id, parentId));
+  };
+  const current = (title: string, badge: ReactNode, onRemove?: () => void, key?: string) => (
+    <div key={key} className="flex min-h-7 items-center gap-2 rounded-sm px-2 text-sm text-ink">
+      <span className="min-w-0 flex-1 truncate">{title}</span>
+      {badge}
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={t`去掉「${title}」`}
+          title={t`去掉`}
+          className="grid size-5 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-danger"
+        >
+          <X size={12} />
+        </button>
+      )}
+    </div>
+  );
+  const mainBadge = <span className="shrink-0 text-xs text-ink-3">{side === "parent" ? t`主` : t`子节点`}</span>;
+  return (
+    <Popover onClose={onClose} wide>
+      <p className="px-2 pb-1 pt-0.5 text-xs text-ink-3">{side === "parent" ? <Trans>上一层</Trans> : <Trans>下一层</Trans>}</p>
+      {side === "parent"
+        ? task.parent && current(task.parent.title, mainBadge)
+        : task.children.map((c) => current(c.title, mainBadge, undefined, c._id))}
+      {extras.map((x) =>
+        current(
+          x.title,
+          <span className="shrink-0 text-xs text-ink-3">
+            <Trans>同时服务于</Trans>
+          </span>,
+          x.linkId ? () => unlink(x.linkId!) : undefined,
+          `s:${x._id}`,
+        ),
+      )}
+      {!task.parent && side === "parent" && extras.length === 0 && (
+        <p className="px-2 py-1 text-xs text-ink-3">
+          <Trans>还没有</Trans>
+        </p>
+      )}
+      <div className="my-1 h-px bg-line" />
+      <input
+        autoFocus
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder={side === "parent" ? t`搜索，加一个上一层` : t`搜索，加一个下一层`}
+        className="mb-1 w-full rounded-sm bg-fill px-2 py-1 text-sm text-ink outline-none placeholder:text-ink-3"
+      />
+      {options === null ? (
+        <p className="px-2 py-1 text-xs text-ink-3">
+          <Trans>正在加载…</Trans>
+        </p>
+      ) : candidates.length === 0 ? (
+        <p className="px-2 py-1 text-xs text-ink-3">
+          <Trans>没有找到</Trans>
+        </p>
+      ) : (
+        candidates.map((c) => (
+          <div key={c._id} className="group/opt flex items-center gap-1">
+            <button
+              type="button"
+              role="menuitem"
+              className={cn(MENU_ITEM, "min-w-0 flex-1")}
+              // 有「同时服务于」时点一下是加一个；没有（只读示例等）就是换主上一层
+              onClick={() => (canLink ? link(c._id) : side === "parent" ? move(c._id) : undefined)}
+            >
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className="shrink-0 font-mono text-xs text-ink-3">{c.depth}</span>
+                <span className="truncate">{c.title}</span>
+              </span>
+              {canLink && <Plus size={12} className="shrink-0 text-ink-3" />}
+            </button>
+            {side === "parent" && canLink && (
+              <button
+                type="button"
+                onClick={() => move(c._id)}
+                title={t`移到这下面（换主上一层，连同下面的一起移动）`}
+                className="shrink-0 rounded-sm px-1.5 py-1 text-xs text-ink-3 opacity-0 transition-opacity duration-150 hover:bg-fill hover:text-ink focus-visible:opacity-100 group-hover/opt:opacity-100"
+              >
+                <Trans>移到这下面</Trans>
+              </button>
+            )}
+          </div>
+        ))
+      )}
+    </Popover>
+  );
+}
+
+function ParentPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
   return (
     <div className="relative w-full min-w-0">
       <button
@@ -3292,7 +3418,7 @@ function ParentPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
         className="flex h-7 w-full min-w-0 items-center rounded-sm text-left text-sm text-ink-2 transition-colors duration-150 hover:text-ink"
       >
         {task.parent || task.alsoParents?.length ? (
-          // 真正的父节点在前；「同时服务于」指向这个任务的几项接在后面，颜色淡一点（点开换的只是真正的父节点）
+          // 主上一层在前；「同时服务于」的几项接在后面，颜色淡一点
           <span className="truncate">
             {task.parent?.title}
             {task.alsoParents?.length ? (
@@ -3306,45 +3432,7 @@ function ParentPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
           <span className="text-ink-3 opacity-0 group-hover/row:opacity-100">—</span>
         )}
       </button>
-      {open && (
-        <Popover onClose={close}>
-          <input
-            autoFocus
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t`搜索要挂到哪个节点下面`}
-            className="mb-1 w-full rounded-sm bg-fill px-2 py-1 text-sm text-ink outline-none placeholder:text-ink-3"
-          />
-          {options === null ? (
-            <p className="px-2 py-1 text-xs text-ink-3">
-              <Trans>正在加载…</Trans>
-            </p>
-          ) : candidates.length === 0 ? (
-            <p className="px-2 py-1 text-xs text-ink-3">
-              <Trans>没有找到</Trans>
-            </p>
-          ) : (
-            candidates.map((c) => (
-              <button
-                key={c._id}
-                type="button"
-                role="menuitem"
-                className={MENU_ITEM}
-                onClick={() => {
-                  close();
-                  if (c._id !== task.parent?._id) ctx.run(() => ctx.actions.move(task._id, c._id));
-                }}
-              >
-                <span className="flex min-w-0 items-baseline gap-2">
-                  <span className="shrink-0 font-mono text-xs text-ink-3">{c.depth}</span>
-                  <span className="truncate">{c.title}</span>
-                </span>
-                {c._id === task.parent?._id && <Check size={12} className="shrink-0" />}
-              </button>
-            ))
-          )}
-        </Popover>
-      )}
+      {open && <LinkPicker ctx={ctx} task={task} side="parent" onClose={() => setOpen(false)} />}
     </div>
   );
 }
@@ -3376,6 +3464,27 @@ function Children({ task }: { task: Task }) {
       })}
       {more > 0 && <span className="shrink-0 font-mono text-xs text-ink-3">+{more}</span>}
     </>
+  );
+}
+
+/** 表格里的「下一层」：点一下弹出选择器，可以加 / 去掉「同时服务于」的下一层 */
+function ChildrenCell({ ctx, task }: { ctx: Ctx; task: Task }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const empty = task.children.length === 0 && !task.alsoChildren?.length;
+  return (
+    <div className="relative w-full min-w-0">
+      <button
+        type="button"
+        aria-label={t`下一层`}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-7 w-full min-w-0 items-center gap-1 overflow-hidden rounded-sm text-left"
+      >
+        {empty ? <span className="text-sm text-ink-3 opacity-0 group-hover/row:opacity-100">—</span> : <Children task={task} />}
+      </button>
+      {open && <LinkPicker ctx={ctx} task={task} side="child" onClose={() => setOpen(false)} />}
+    </div>
   );
 }
 

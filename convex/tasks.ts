@@ -15,7 +15,7 @@ import { INVITE_PREFIX } from "./nodes";
 const STATUSES = ["in_progress", "blocked", "pending", "done", "backlog", "cancelled"] as const;
 
 type Ref = { _id: Id<"nodes">; title: string; status?: Doc<"nodes">["status"] };
-type TreeRef = { _id: Id<"nodes">; title: string; type: string; status?: Doc<"nodes">["status"] };
+type TreeRef = { _id: Id<"nodes">; title: string; type: string; status?: Doc<"nodes">["status"]; linkId?: Id<"nodeLinks"> };
 
 export const list = authedQuery({
   args: {},
@@ -93,7 +93,7 @@ export const list = authedQuery({
             .withIndex("by_to", (q) => q.eq("toId", n._id).eq("kind", "serves"))
             .collect()) {
             const from = await get(l.fromId);
-            if (visible(from)) alsoParents.push({ _id: from._id, title: from.title, type: from.type, status: from.status });
+            if (visible(from)) alsoParents.push({ _id: from._id, title: from.title, type: from.type, status: from.status, linkId: l._id });
           }
           const alsoChildren: TreeRef[] = [];
           for (const l of await ctx.db
@@ -101,7 +101,7 @@ export const list = authedQuery({
             .withIndex("by_from", (q) => q.eq("fromId", n._id).eq("kind", "serves"))
             .collect()) {
             const to = await get(l.toId);
-            if (visible(to)) alsoChildren.push({ _id: to._id, title: to.title, type: to.type, status: to.status });
+            if (visible(to)) alsoChildren.push({ _id: to._id, title: to.title, type: to.type, status: to.status, linkId: l._id });
           }
 
           const out = await ctx.db

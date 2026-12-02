@@ -11,7 +11,7 @@ export type Priority = "p0" | "p1" | "p2";
 
 export type Ref = { linkId?: string; _id: string; title: string; status?: Status };
 /** 树上的相邻节点（上一层 / 下一层），可能是项目、领域等没有状态的节点 */
-export type TreeRef = { _id: string; title: string; type: string; status?: Status };
+export type TreeRef = { _id: string; title: string; type: string; status?: Status; /** 「同时服务于」连线的 id（只有 alsoParents / alsoChildren 有，用来删掉） */ linkId?: string };
 /** 「上一层」选择器的候选节点 */
 export type NodeOption = { _id: string; title: string; type: string; depth: number; ancestorIds: string[] };
 

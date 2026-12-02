@@ -27,6 +27,8 @@ export type ActivityItem = {
   to?: NodeRef | null;
   parent?: NodeRef | null;
   other?: NodeRef;
+  /** 连线种类：serves =「同时服务于」（上下层），不写 = 依赖 */
+  linkKind?: string;
   body?: string;
   /** 改了哪个自定义属性（属性名） */
   property?: string;
@@ -193,12 +195,19 @@ export function Entry({
       break;
     case "link_add": {
       const other = <Title node={item.other} />;
-      sentence = <Trans>{who} 让 {what} 依赖 {other}</Trans>;
+      // serves：what 是上一层，other 是下一层
+      sentence =
+        item.linkKind === "serves" ? <Trans>{who} 把 {other} 也挂到了 {what} 下面</Trans> : <Trans>{who} 让 {what} 依赖 {other}</Trans>;
       break;
     }
     case "link_remove": {
       const other = <Title node={item.other} />;
-      sentence = <Trans>{who} 去掉了 {what} 对 {other} 的依赖</Trans>;
+      sentence =
+        item.linkKind === "serves" ? (
+          <Trans>{who} 去掉了 {what} 和 {other} 的上下层连线</Trans>
+        ) : (
+          <Trans>{who} 去掉了 {what} 对 {other} 的依赖</Trans>
+        );
       break;
     }
     case "area_add": {

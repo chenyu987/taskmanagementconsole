@@ -68,6 +68,10 @@ msgid "{who} 删除了 {what}"
 msgstr "{who} deleted {what}"
 
 #: src/features/activity/ActivityView.tsx
+msgid "{who} 去掉了 {what} 和 {other} 的上下层连线"
+msgstr "{who} removed the parent–child link between {what} and {other}"
+
+#: src/features/activity/ActivityView.tsx
 msgid "{who} 去掉了 {what} 对 {other} 的依赖"
 msgstr "{who} removed {what}'s dependency on {other}"
 
@@ -78,6 +82,10 @@ msgstr "{who} removed area {other} from {what}"
 #: src/features/activity/ActivityView.tsx
 msgid "{who} 恢复了 {what}"
 msgstr "{who} restored {what}"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 把 {other} 也挂到了 {what} 下面"
+msgstr "{who} also put {other} under {what}"
 
 #: src/features/activity/ActivityView.tsx
 msgid "{who} 把 {what} 移到了 {to} 下面"
@@ -204,6 +212,10 @@ msgstr "None"
 #: src/features/tasks/ViewEditor.tsx
 msgid "为空"
 msgstr "is empty"
+
+#: src/features/tasks/TasksView.tsx
+msgid "主"
+msgstr "Main"
 
 #: src/features/tasks/TasksView.tsx
 msgid "人员"
@@ -462,6 +474,14 @@ msgid "去任务列表安排"
 msgstr "Plan in Tasks"
 
 #: src/features/tasks/TasksView.tsx
+msgid "去掉"
+msgstr "Remove"
+
+#: src/features/tasks/TasksView.tsx
+msgid "去掉「{title}」"
+msgstr "Remove “{title}”"
+
+#: src/features/tasks/TasksView.tsx
 msgid "去掉依赖"
 msgstr "Remove dependency"
 
@@ -533,6 +553,7 @@ msgid "只能选领域类型的节点。"
 msgstr "Only area nodes can be used as areas."
 
 #: src/features/graph/DepsView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "同时服务于"
 msgstr "Also serves"
 
@@ -617,6 +638,10 @@ msgstr "Subtasks: nested"
 #: src/features/tasks/TasksView.tsx
 msgid "子任务：平铺"
 msgstr "Subtasks: flat"
+
+#: src/features/tasks/TasksView.tsx
+msgid "子节点"
+msgstr "Child"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "字段"
@@ -986,6 +1011,14 @@ msgid "排序字段"
 msgstr "Sort field"
 
 #: src/features/tasks/TasksView.tsx
+msgid "搜索，加一个上一层"
+msgstr "Search to add a parent"
+
+#: src/features/tasks/TasksView.tsx
+msgid "搜索，加一个下一层"
+msgstr "Search to add a child"
+
+#: src/features/tasks/TasksView.tsx
 msgid "搜索或新建选项"
 msgstr "Search or create an option"
 
@@ -1000,10 +1033,6 @@ msgstr "Search or create an area"
 #: src/features/tasks/TasksView.tsx
 msgid "搜索或新建领域…"
 msgstr "Search or create an area…"
-
-#: src/features/tasks/TasksView.tsx
-msgid "搜索要挂到哪个节点下面"
-msgstr "Search for a new parent"
 
 #: src/features/tasks/TasksView.tsx
 msgid "搜索要等的任务"
@@ -1395,6 +1424,14 @@ msgstr "This note changed while you were offline, so what you wrote offline was 
 msgid "离线编辑：改动先存在这台设备上，联网后打开这篇笔记会自动同步。"
 msgstr "Editing offline: changes are kept on this device and sync automatically the next time you open this note online."
 
+#: src/features/tasks/TasksView.tsx
+msgid "移到这下面"
+msgstr "Move here"
+
+#: src/features/tasks/TasksView.tsx
+msgid "移到这下面（换主上一层，连同下面的一起移动）"
+msgstr "Move under this (changes the main parent; everything below moves too)"
+
 #: src/features/members/MembersView.tsx
 msgid "移除"
 msgstr "Remove"
@@ -1598,6 +1635,10 @@ msgstr "Back to Today"
 msgid "还有 {waiting} 个前置任务没完成"
 msgstr "{waiting} prerequisite tasks not done yet"
 
+#: src/features/tasks/TasksView.tsx
+msgid "还没有"
+msgstr "None yet"
+
 #: src/features/graph/DepsView.tsx
 msgid "还没有依赖。"
 msgstr "No dependencies yet."
@@ -1671,6 +1712,10 @@ msgstr "Delete them too"
 #: src/features/outline/OutlineView.tsx
 msgid "连同下面的内容一起删除"
 msgstr "Delete with everything under it"
+
+#: src/features/tasks/TasksView.tsx
+msgid "连已有的…"
+msgstr "Link existing…"
 
 #: src/features/graph/StyleMenu.tsx
 msgid "连线"

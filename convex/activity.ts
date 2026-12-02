@@ -36,6 +36,8 @@ async function present(ctx: QueryCtx, viewer: Viewer, row: Row) {
     to?: Ref;
     parent?: Ref;
     other?: NonNullable<Ref>;
+    /** 连线的种类（depends_on / serves），旧记录没有 = depends_on */
+    linkKind?: string;
     body?: string;
     property?: string;
   } = {};
@@ -43,6 +45,7 @@ async function present(ctx: QueryCtx, viewer: Viewer, row: Row) {
     const o = await other(changes.otherId);
     if (!o) return null;
     detail = { other: o };
+    if (row.action.startsWith("link_") && changes.kind === "serves") detail.linkKind = "serves";
   } else if (row.action === "move") {
     detail = { from: await other(changes.fromParentId), to: await other(changes.toParentId) };
   } else if (row.action === "create") {

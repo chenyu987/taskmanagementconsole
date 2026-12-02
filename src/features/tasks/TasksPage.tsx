@@ -43,6 +43,7 @@ export function TasksPage() {
     store.setQuery(api.tasks.list, {}, cur.map((r) => (r._id === nodeId ? { ...r, areas, area: areas[0] ?? null } : r)));
   });
   const removeDependency = useMutation(api.links.remove);
+  const addServes = useMutation(api.links.addServes);
 
   // 自定义属性（convex/properties.ts）：填值立刻显示（乐观更新）
   const properties = useQuery(api.properties.list);
@@ -132,6 +133,9 @@ export function TasksPage() {
       removeDependency: async (linkId) => {
         await removeDependency({ linkId: linkId as Id<"nodeLinks"> });
       },
+      addServes: async (fromId, toId) => {
+        await addServes({ fromId: fromId as Id<"nodes">, toId: toId as Id<"nodes"> });
+      },
       move: async (id, parentId) => {
         await move({ nodeId: id as Id<"nodes">, parentId: parentId as Id<"nodes"> });
       },
@@ -162,7 +166,7 @@ export function TasksPage() {
         await restoreProperty({ propertyId: id as Id<"properties"> });
       },
     }),
-    [update, create, addDependency, removeDependency, move, convex, workspaces, setAreas, setProp, createProperty, updateProperty, duplicateProperty, removeProperty, restoreProperty, t],
+    [update, create, addDependency, removeDependency, addServes, move, convex, workspaces, setAreas, setProp, createProperty, updateProperty, duplicateProperty, removeProperty, restoreProperty, t],
   );
 
   return (

@@ -146,8 +146,8 @@ function derive(base: Seed[], deps: { id: string; from: string; to: string }[], 
       parentId: parent?._id,
       parent: parent ? treeRef(parent) : null,
       children: [...nodes.values()].filter((n) => n.parentId === t._id).map(treeRef),
-      alsoParents: serves.filter(([, to]) => to === t._id).flatMap(([from]) => (nodes.has(from) ? [treeRef(nodes.get(from)!)] : [])),
-      alsoChildren: serves.filter(([from]) => from === t._id).flatMap(([, to]) => (nodes.has(to) ? [treeRef(nodes.get(to)!)] : [])),
+      alsoParents: serves.filter(([, to]) => to === t._id).flatMap(([from, to]) => (nodes.has(from) ? [{ ...treeRef(nodes.get(from)!), linkId: `${from}>${to}` }] : [])),
+      alsoChildren: serves.filter(([from]) => from === t._id).flatMap(([from, to]) => (nodes.has(to) ? [{ ...treeRef(nodes.get(to)!), linkId: `${from}>${to}` }] : [])),
       depth: anc.length,
       dependsOn,
       blocking,
@@ -157,7 +157,8 @@ function derive(base: Seed[], deps: { id: string; from: string; to: string }[], 
 }
 
 export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }) {
-  const [{ plain, serves }] = useState(data);
+  const [{ plain }] = useState(data);
+  const [serves, setServes] = useState<readonly [string, string][]>(data.serves ?? []);
   const [rows, setRows] = useState<Seed[]>(data.seed.map((s, i) => ({ ...s, createdAt: i })));
   // 详情抽屉的评论（内存里），先放一条示例
   const [comments, setComments] = useState<Record<string, Comment[]>>(() => ({
@@ -228,6 +229,10 @@ export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }
     },
     removeDependency: async (linkId) => {
       setDeps((ds) => ds.filter((d) => d.id !== linkId));
+      setServes((ss) => ss.filter(([from, to]) => `${from}>${to}` !== linkId));
+    },
+    addServes: async (from, to) => {
+      setServes((ss) => (from === to || ss.some(([f, t]) => f === from && t === to) ? ss : [...ss, [from, to]]));
     },
     move: async (id, parentId) => {
       setRows((rs) => rs.map((r) => (r._id === id ? { ...r, parentId, project: undefined } : r)));

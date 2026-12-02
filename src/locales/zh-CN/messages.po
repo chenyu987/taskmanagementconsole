@@ -68,6 +68,10 @@ msgid "{who} 删除了 {what}"
 msgstr "{who} 删除了 {what}"
 
 #: src/features/activity/ActivityView.tsx
+msgid "{who} 去掉了 {what} 和 {other} 的上下层连线"
+msgstr "{who} 去掉了 {what} 和 {other} 的上下层连线"
+
+#: src/features/activity/ActivityView.tsx
 msgid "{who} 去掉了 {what} 对 {other} 的依赖"
 msgstr "{who} 去掉了 {what} 对 {other} 的依赖"
 
@@ -78,6 +82,10 @@ msgstr "{who} 去掉了 {what} 的领域 {other}"
 #: src/features/activity/ActivityView.tsx
 msgid "{who} 恢复了 {what}"
 msgstr "{who} 恢复了 {what}"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 把 {other} 也挂到了 {what} 下面"
+msgstr "{who} 把 {other} 也挂到了 {what} 下面"
 
 #: src/features/activity/ActivityView.tsx
 msgid "{who} 把 {what} 移到了 {to} 下面"
@@ -204,6 +212,10 @@ msgstr "不计算"
 #: src/features/tasks/ViewEditor.tsx
 msgid "为空"
 msgstr "为空"
+
+#: src/features/tasks/TasksView.tsx
+msgid "主"
+msgstr "主"
 
 #: src/features/tasks/TasksView.tsx
 msgid "人员"
@@ -462,6 +474,14 @@ msgid "去任务列表安排"
 msgstr "去任务列表安排"
 
 #: src/features/tasks/TasksView.tsx
+msgid "去掉"
+msgstr "去掉"
+
+#: src/features/tasks/TasksView.tsx
+msgid "去掉「{title}」"
+msgstr "去掉「{title}」"
+
+#: src/features/tasks/TasksView.tsx
 msgid "去掉依赖"
 msgstr "去掉依赖"
 
@@ -533,6 +553,7 @@ msgid "只能选领域类型的节点。"
 msgstr "只能选领域类型的节点。"
 
 #: src/features/graph/DepsView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "同时服务于"
 msgstr "同时服务于"
 
@@ -617,6 +638,10 @@ msgstr "子任务：嵌套显示"
 #: src/features/tasks/TasksView.tsx
 msgid "子任务：平铺"
 msgstr "子任务：平铺"
+
+#: src/features/tasks/TasksView.tsx
+msgid "子节点"
+msgstr "子节点"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "字段"
@@ -986,6 +1011,14 @@ msgid "排序字段"
 msgstr "排序字段"
 
 #: src/features/tasks/TasksView.tsx
+msgid "搜索，加一个上一层"
+msgstr "搜索，加一个上一层"
+
+#: src/features/tasks/TasksView.tsx
+msgid "搜索，加一个下一层"
+msgstr "搜索，加一个下一层"
+
+#: src/features/tasks/TasksView.tsx
 msgid "搜索或新建选项"
 msgstr "搜索或新建选项"
 
@@ -1000,10 +1033,6 @@ msgstr "搜索或新建领域"
 #: src/features/tasks/TasksView.tsx
 msgid "搜索或新建领域…"
 msgstr "搜索或新建领域…"
-
-#: src/features/tasks/TasksView.tsx
-msgid "搜索要挂到哪个节点下面"
-msgstr "搜索要挂到哪个节点下面"
 
 #: src/features/tasks/TasksView.tsx
 msgid "搜索要等的任务"
@@ -1395,6 +1424,14 @@ msgstr "离线期间这篇笔记被改过，离线时写的内容接在了最后
 msgid "离线编辑：改动先存在这台设备上，联网后打开这篇笔记会自动同步。"
 msgstr "离线编辑：改动先存在这台设备上，联网后打开这篇笔记会自动同步。"
 
+#: src/features/tasks/TasksView.tsx
+msgid "移到这下面"
+msgstr "移到这下面"
+
+#: src/features/tasks/TasksView.tsx
+msgid "移到这下面（换主上一层，连同下面的一起移动）"
+msgstr "移到这下面（换主上一层，连同下面的一起移动）"
+
 #: src/features/members/MembersView.tsx
 msgid "移除"
 msgstr "移除"
@@ -1598,6 +1635,10 @@ msgstr "返回今天"
 msgid "还有 {waiting} 个前置任务没完成"
 msgstr "还有 {waiting} 个前置任务没完成"
 
+#: src/features/tasks/TasksView.tsx
+msgid "还没有"
+msgstr "还没有"
+
 #: src/features/graph/DepsView.tsx
 msgid "还没有依赖。"
 msgstr "还没有依赖。"
@@ -1671,6 +1712,10 @@ msgstr "连同下面一起删除"
 #: src/features/outline/OutlineView.tsx
 msgid "连同下面的内容一起删除"
 msgstr "连同下面的内容一起删除"
+
+#: src/features/tasks/TasksView.tsx
+msgid "连已有的…"
+msgstr "连已有的…"
 
 #: src/features/graph/StyleMenu.tsx
 msgid "连线"
