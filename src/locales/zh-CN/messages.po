@@ -469,6 +469,10 @@ msgstr "折叠"
 msgid "折叠 / 展开"
 msgstr "折叠 / 展开"
 
+#: src/features/tasks/TasksView.tsx
+msgid "拖动调整列宽，双击恢复默认"
+msgstr "拖动调整列宽，双击恢复默认"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "指定日期"
 msgstr "指定日期"
@@ -703,6 +707,10 @@ msgstr "登录"
 msgid "登录失败，请重试"
 msgstr "登录失败，请重试"
 
+#: src/features/outline/OutlineView.tsx
+msgid "目标"
+msgstr "目标"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "看板"
 msgstr "看板"
@@ -834,6 +842,10 @@ msgstr "请稍候…"
 #: src/features/today/TodayView.tsx
 msgid "请让空间的所有者用你的登录邮箱邀请你。"
 msgstr "请让空间的所有者用你的登录邮箱邀请你。"
+
+#: src/features/tasks/TasksView.tsx
+msgid "调整列宽"
+msgstr "调整列宽"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx

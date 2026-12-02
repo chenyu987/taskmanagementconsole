@@ -178,6 +178,8 @@ export function TasksView({
   renderDetail,
   savedViews,
   onSaveViews,
+  columnWidths,
+  onSaveColumnWidths,
 }: {
   tasks: Task[] | undefined;
   people: Person[];
@@ -190,8 +192,12 @@ export function TasksView({
   /** 自己存的命名视图（convex/savedViews.ts）；不传就只有预设视图 */
   savedViews?: SavedView[];
   onSaveViews?: (views: SavedView[]) => void;
+  /** 列宽（convex/savedViews.ts 的 widths）；不传就用默认宽度，拖动只在这次打开时有效 */
+  columnWidths?: ColumnWidths;
+  onSaveColumnWidths?: (widths: Record<string, number>) => void;
 }) {
   const { t } = useLingui();
+  const cols = useColumnWidths(columnWidths, onSaveColumnWidths);
   const [active, setActive] = useState<string>(loadActive);
   const [editing, setEditing] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -251,6 +257,7 @@ export function TasksView({
     multiSpace: workspaces.length > 1,
     defaults: saved ? viewDefaults(saved) : presetDefaults(presetId),
     open: renderDetail ? setOpenId : undefined,
+    cols,
   };
 
   const rows = useMemo(
@@ -403,6 +410,8 @@ type Ctx = {
   defaults: TaskPatch;
   /** 打开任务详情（没有详情抽屉时为空） */
   open?: (id: string) => void;
+  /** 列宽 */
+  cols: Columns;
 };
 
 function presetDefaults(id: PresetId): TaskPatch {
@@ -432,18 +441,133 @@ function groupTitle(ctx: Ctx, by: GroupBy, key: string, sample: Task): ReactNode
  * Depends On、开始、完成、截止、Priority、Project；之后是本系统多出来的上一层 / 下一层 / 层级和备注。
  * 列宽固定，标题列最宽；放不下时横向滚动（像 Notion）。
  */
-const COLS = "26rem 6.5rem 7.5rem 8rem 4rem 4rem 12rem 5.5rem 5.5rem 5.5rem 4rem 10rem 10rem 12rem 3.5rem 14rem";
+/** 表格的列（顺序对齐 Notion 的 Default view）和默认宽度（像素）。宽度可以拖动表头右边缘调整，按人保存（convex/savedViews.ts） */
+const COLUMNS = [
+  ["title", 416],
+  ["assignee", 104],
+  ["status", 120],
+  ["area", 128],
+  ["estimate", 64],
+  ["actual", 64],
+  ["deps", 192],
+  ["start", 88],
+  ["done", 88],
+  ["due", 88],
+  ["priority", 64],
+  ["project", 160],
+  ["parent", 160],
+  ["children", 192],
+  ["depth", 56],
+  ["notes", 224],
+] as const;
+export type ColumnId = (typeof COLUMNS)[number][0];
+export type ColumnWidths = Partial<Record<string, number>>;
+const MIN_COL = 40;
+const MAX_COL = 1200;
+const clampWidth = (w: number) => Math.round(Math.min(MAX_COL, Math.max(MIN_COL, w)));
+
+/** 列宽：服务器存的 + 这次会话里拖过的（null = 恢复默认）。拖动时只改本地，松手才保存。 */
+function useColumnWidths(saved: ColumnWidths | undefined, onSave: ((w: Record<string, number>) => void) | undefined) {
+  const [local, setLocal] = useState<Record<string, number | null>>({});
+  const width = (id: ColumnId) => {
+    const l = local[id];
+    if (l === null) return COLUMNS.find((c) => c[0] === id)![1];
+    return l ?? saved?.[id] ?? COLUMNS.find((c) => c[0] === id)![1];
+  };
+  const template = COLUMNS.map(([id]) => `${width(id)}px`).join(" ");
+  const set = (id: ColumnId, w: number | null) => setLocal((cur) => ({ ...cur, [id]: w === null ? null : clampWidth(w) }));
+  const commit = (id: ColumnId, w: number | null) => {
+    set(id, w);
+    if (!onSave) return;
+    const next: Record<string, number> = {};
+    for (const [k, v] of Object.entries({ ...saved, ...local, [id]: w === null ? null : clampWidth(w) })) {
+      if (typeof v === "number") next[k] = v;
+    }
+    onSave(next);
+  };
+  return { template, width, set, commit };
+}
+type Columns = ReturnType<typeof useColumnWidths>;
 
 /** 表头前的小图标，和 Notion 的属性类型图标一样表示「这是什么类型的列」 */
-function Head({ icon: Icon, children, right }: { icon: LucideIcon; children: ReactNode; right?: boolean }) {
+function Head({
+  icon: Icon,
+  children,
+  right,
+  col,
+  cols,
+}: {
+  icon: LucideIcon;
+  children: ReactNode;
+  right?: boolean;
+  col: ColumnId;
+  cols: Columns;
+}) {
   return (
     <span
       role="columnheader"
-      className={cn("flex items-center gap-1.5 px-2 py-1.5 text-xs font-normal text-ink-3", right && "justify-end")}
+      className={cn("relative flex min-w-0 items-center gap-1.5 px-2 py-1.5 text-xs font-normal text-ink-3", right && "justify-end")}
     >
       <Icon size={12} className="shrink-0" />
       <span className="truncate">{children}</span>
+      <ResizeHandle col={col} cols={cols} />
     </span>
+  );
+}
+
+/**
+ * 表头右边缘的拖动条（像 Notion）：拖动改列宽，松手保存；双击恢复默认宽度。
+ * 键盘：聚焦后左右方向键每次 16px。
+ */
+function ResizeHandle({ col, cols }: { col: ColumnId; cols: Columns }) {
+  const { t } = useLingui();
+  const drag = useRef<{ x: number; w: number } | null>(null);
+  const [active, setActive] = useState(false);
+  const step = 16;
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t`调整列宽`}
+      aria-valuenow={cols.width(col)}
+      aria-valuemin={MIN_COL}
+      aria-valuemax={MAX_COL}
+      tabIndex={0}
+      title={t`拖动调整列宽，双击恢复默认`}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, w: cols.width(col) };
+        setActive(true);
+      }}
+      onPointerMove={(e) => {
+        if (drag.current) cols.set(col, drag.current.w + e.clientX - drag.current.x);
+      }}
+      onPointerUp={(e) => {
+        if (!drag.current) return;
+        const w = drag.current.w + e.clientX - drag.current.x;
+        drag.current = null;
+        setActive(false);
+        cols.commit(col, w);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setActive(false);
+      }}
+      onDoubleClick={() => cols.commit(col, null)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          cols.commit(col, cols.width(col) + (e.key === "ArrowRight" ? step : -step));
+        }
+      }}
+      className={cn(
+        "absolute inset-y-1 -right-1 z-10 w-2 cursor-col-resize touch-none rounded-sm outline-none",
+        "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2 after:transition-colors after:duration-150",
+        "hover:after:bg-ink-3 focus-visible:after:bg-accent",
+        active && "after:bg-accent",
+      )}
+    />
   );
 }
 
@@ -472,7 +596,7 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
     <div className="-mx-2 overflow-x-auto pb-6">
       <div role="table" className="min-w-max">
         {/* 不分组时表头只在最上面；分组时每组下面各有一行表头（像 Notion） */}
-        {(group === "none" || groups.length === 0) && <HeaderRow />}
+        {(group === "none" || groups.length === 0) && <HeaderRow cols={ctx.cols} />}
         {groups.map((g) => {
           const shut = collapsed.has(g.key);
           return (
@@ -492,7 +616,7 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
                   <span className="font-mono text-xs text-ink-3">{g.tasks.length}</span>
                 </button>
               )}
-              {!shut && group !== "none" && <HeaderRow />}
+              {!shut && group !== "none" && <HeaderRow cols={ctx.cols} />}
               {!shut && g.tasks.map((task) => <TaskRow key={task._id} ctx={ctx} task={task} />)}
               {!shut && <AddRow ctx={ctx} group={group} groupKey={g.key} />}
             </div>
@@ -512,25 +636,25 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
 }
 
 /** 一行表头（列名 + 类型图标） */
-function HeaderRow() {
+function HeaderRow({ cols }: { cols: Columns }) {
   return (
-    <div role="row" className="grid border-b border-line" style={{ gridTemplateColumns: COLS }}>
-      <Head icon={Text}><Trans>标题</Trans></Head>
-      <Head icon={CircleDot}><Trans>负责人</Trans></Head>
-      <Head icon={Loader}><Trans>状态</Trans></Head>
-      <Head icon={CircleDot}><Trans>领域</Trans></Head>
-      <Head icon={Hash} right><Trans>预估</Trans></Head>
-      <Head icon={Hash} right><Trans>实际</Trans></Head>
-      <Head icon={ArrowUpRight}><Trans>依赖</Trans></Head>
-      <Head icon={Calendar}><Trans>开始</Trans></Head>
-      <Head icon={Calendar}><Trans>完成</Trans></Head>
-      <Head icon={Calendar}><Trans>截止</Trans></Head>
-      <Head icon={CircleDot}><Trans>优先级</Trans></Head>
-      <Head icon={ArrowUpRight}><Trans>项目</Trans></Head>
-      <Head icon={ArrowUpRight}><Trans>上一层</Trans></Head>
-      <Head icon={ArrowUpRight}><Trans>下一层</Trans></Head>
-      <Head icon={Hash} right><Trans>层级</Trans></Head>
-      <Head icon={Text}><Trans>备注</Trans></Head>
+    <div role="row" className="grid border-b border-line" style={{ gridTemplateColumns: cols.template }}>
+      <Head col="title" cols={cols} icon={Text}><Trans>标题</Trans></Head>
+      <Head col="assignee" cols={cols} icon={CircleDot}><Trans>负责人</Trans></Head>
+      <Head col="status" cols={cols} icon={Loader}><Trans>状态</Trans></Head>
+      <Head col="area" cols={cols} icon={CircleDot}><Trans>领域</Trans></Head>
+      <Head col="estimate" cols={cols} icon={Hash} right><Trans>预估</Trans></Head>
+      <Head col="actual" cols={cols} icon={Hash} right><Trans>实际</Trans></Head>
+      <Head col="deps" cols={cols} icon={ArrowUpRight}><Trans>依赖</Trans></Head>
+      <Head col="start" cols={cols} icon={Calendar}><Trans>开始</Trans></Head>
+      <Head col="done" cols={cols} icon={Calendar}><Trans>完成</Trans></Head>
+      <Head col="due" cols={cols} icon={Calendar}><Trans>截止</Trans></Head>
+      <Head col="priority" cols={cols} icon={CircleDot}><Trans>优先级</Trans></Head>
+      <Head col="project" cols={cols} icon={ArrowUpRight}><Trans>项目</Trans></Head>
+      <Head col="parent" cols={cols} icon={ArrowUpRight}><Trans>上一层</Trans></Head>
+      <Head col="children" cols={cols} icon={ArrowUpRight}><Trans>下一层</Trans></Head>
+      <Head col="depth" cols={cols} icon={Hash} right><Trans>层级</Trans></Head>
+      <Head col="notes" cols={cols} icon={Text}><Trans>备注</Trans></Head>
     </div>
   );
 }
@@ -606,7 +730,7 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
     <div
       role="row"
       className="group/row grid border-b border-line/70 transition-colors duration-150 hover:bg-fill"
-      style={{ gridTemplateColumns: COLS }}
+      style={{ gridTemplateColumns: ctx.cols.template }}
     >
       <div role="cell" className={cell}>
         <TextCell

@@ -39,6 +39,12 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
     store.setQuery(api.savedViews.get, {}, views);
   });
 
+  // 列宽：拖动表头边缘，松手后存到服务器（每人一份，所有表格视图共用）
+  const columnWidths = useQuery(api.savedViews.widths);
+  const saveWidths = useMutation(api.savedViews.saveWidths).withOptimisticUpdate((store, { widths }) => {
+    store.setQuery(api.savedViews.widths, {}, widths);
+  });
+
   const actions: TasksActions = useMemo(
     () => ({
       update: async (id, patch) => {
@@ -88,6 +94,8 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       )}
       savedViews={savedViews}
       onSaveViews={(views) => void saveViews({ views })}
+      columnWidths={columnWidths}
+      onSaveColumnWidths={(widths) => void saveWidths({ widths })}
     />
   );
 }

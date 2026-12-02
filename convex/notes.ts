@@ -14,7 +14,7 @@ import { noteTextFromJson } from "./lib/noteText";
  * checkRead / checkWrite 必须走 lib/access：当前用户是节点所在工作区的成员才能读写，
  * 否则一律 NOT_FOUND（和其他接口一样，不能用 id 试探私人节点是否存在）。回收站里的节点视为不存在。
  */
-const sync = new ProsemirrorSync<Id<"nodes">>(components.prosemirrorSync);
+export const sync = new ProsemirrorSync<Id<"nodes">>(components.prosemirrorSync);
 
 async function check(ctx: QueryCtx, id: string) {
   const nodeId = ctx.db.normalizeId("nodes", id);
