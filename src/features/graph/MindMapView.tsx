@@ -777,6 +777,7 @@ function servesEdges(
 ): Edge[] {
   if (!links?.length || !positions) return [];
   const shown = new Set(items.map((it) => it.id));
+  const parentOf = new Map(items.map((it) => [it.id, it.parentId]));
   const center = (id: string) => {
     const p = positions.get(id);
     const s = sizes.get(id);
@@ -792,15 +793,21 @@ function servesEdges(
     const vertical = Math.abs(b.y - a.y) > Math.max(a.h, b.h) && (tree || Math.abs(b.y - a.y) > Math.abs(b.x - a.x) / 2);
     const rightward = b.x >= a.x;
     const upward = b.y < a.y;
+    // 树状图里和目标的父节点在同一层（几项一起汇到同一个节点，像手绘图里底层四项都指向上一层）：
+    // 画得和父子连线一样（实线、没有箭头），几条线平等地汇过去
+    const parent = parentOf.get(l.toId);
+    const pp = parent ? positions.get(parent) : undefined;
+    const fp = positions.get(l.fromId);
+    const converge = tree && vertical && pp !== undefined && fp !== undefined && Math.abs(pp.y - fp.y) < 1;
     out.push({
       id: `s:${l._id}`,
       source: l.fromId,
       target: l.toId,
       sourceHandle: vertical ? (upward ? "t-s" : "b-s") : rightward ? "r-s" : "l-s",
       targetHandle: vertical ? (upward ? "b-t" : "t-t") : rightward ? "l-t" : "r-t",
-      className: "lifeos-serves",
+      className: converge ? undefined : "lifeos-serves",
       type: edgeType(style),
-      markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
+      markerEnd: converge ? undefined : { type: MarkerType.ArrowClosed, width: 14, height: 14 },
       selectable: false,
       focusable: false,
     });
