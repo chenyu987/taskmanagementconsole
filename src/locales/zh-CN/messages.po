@@ -13,6 +13,10 @@ msgid "（无标题）"
 msgstr "（无标题）"
 
 #: src/features/tasks/TasksView.tsx
+msgid "{base} 副本"
+msgstr "{base} 副本"
+
+#: src/features/tasks/TasksView.tsx
 msgid "{days} 天前"
 msgstr "{days} 天前"
 
@@ -224,6 +228,10 @@ msgstr "关闭"
 msgid "内容太长了。"
 msgstr "内容太长了。"
 
+#: src/features/tasks/TasksView.tsx
+msgid "再点一次：改名、复制、删除"
+msgstr "再点一次：改名、复制、删除"
+
 #: src/features/activity/ActivityView.tsx
 msgid "最近 7 天"
 msgstr "最近 7 天"
@@ -268,6 +276,10 @@ msgstr "删除条件"
 #: src/features/tasks/ViewEditor.tsx
 msgid "删除条件组"
 msgstr "删除条件组"
+
+#: src/features/tasks/TasksView.tsx
+msgid "删除视图"
+msgstr "删除视图"
 
 #: src/features/outline/OutlineView.tsx
 msgid "删除这一行"
@@ -327,6 +339,10 @@ msgstr "只有所有者能管理成员。"
 msgid "备注"
 msgstr "备注"
 
+#: src/features/tasks/TasksView.tsx
+msgid "复制视图"
+msgstr "复制视图"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "大于"
 msgstr "大于"
@@ -377,6 +393,10 @@ msgstr "展开"
 #: src/features/outline/OutlineView.tsx
 msgid "已删除「{deletedTitle}」"
 msgstr "已删除「{deletedTitle}」"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已删除视图「{undoName}」"
+msgstr "已删除视图「{undoName}」"
 
 #: src/features/members/MembersView.tsx
 msgid "已加入"
@@ -502,6 +522,7 @@ msgid "搜索要等的任务"
 msgstr "搜索要等的任务"
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "撤销"
 msgstr "撤销"
 
@@ -722,6 +743,10 @@ msgstr "视图"
 #: src/features/tasks/ViewEditor.tsx
 msgid "视图名字"
 msgstr "视图名字"
+
+#: src/features/tasks/TasksView.tsx
+msgid "视图名称"
+msgstr "视图名称"
 
 #: src/features/offline/OfflineApp.tsx
 msgid "离线中 · 显示的是 {time} 的数据；笔记可以接着写，其他内容联网后才能改"

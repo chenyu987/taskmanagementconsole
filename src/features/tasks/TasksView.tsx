@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, CircleDot, FileText, Hash, Loader, PanelRightOpen, Plus, SlidersHorizontal, Text, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, CircleDot, Copy, FileText, Hash, Loader, PanelRightOpen, Plus, SlidersHorizontal, Text, Trash2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -227,11 +227,35 @@ export function TasksView({
     setActive(`saved:${v.id}`);
     setEditing(true);
   };
-  const deleteView = (id: string) => {
-    onSaveViews?.(views.filter((x) => x.id !== id));
-    setEditing(false);
-    setActive("all");
+  const duplicateView = (v: SavedView) => {
+    const base = v.name || t`未命名视图`;
+    const copy = { ...structuredClone(v), id: newView("").id, name: t`${base} 副本`.slice(0, 60) };
+    const i = views.findIndex((x) => x.id === v.id);
+    onSaveViews?.([...views.slice(0, i + 1), copy, ...views.slice(i + 1)]);
+    setActive(`saved:${copy.id}`);
   };
+  // 删除后几秒内可以撤销（放回原来的位置）
+  const [undo, setUndo] = useState<{ view: SavedView; index: number; wasActive: boolean } | null>(null);
+  const deleteView = (id: string) => {
+    const index = views.findIndex((x) => x.id === id);
+    if (index < 0) return;
+    onSaveViews?.(views.filter((x) => x.id !== id));
+    setUndo({ view: views[index], index, wasActive: active === `saved:${id}` });
+    setEditing(false);
+    if (active === `saved:${id}`) setActive("all");
+  };
+  const undoName = undo?.view.name || t`未命名视图`;
+  const undoDelete = () => {
+    if (!undo) return;
+    onSaveViews?.([...views.slice(0, undo.index), undo.view, ...views.slice(undo.index)]);
+    if (undo.wasActive) setActive(`saved:${undo.view.id}`);
+    setUndo(null);
+  };
+  useEffect(() => {
+    if (!undo) return;
+    const id = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(id);
+  }, [undo]);
 
   useEffect(() => {
     if (!error) return;
@@ -295,18 +319,23 @@ export function TasksView({
             </button>
           ))}
           {views.map((v) => (
-            <button
+            <ViewTab
               key={v.id}
-              type="button"
-              aria-pressed={saved?.id === v.id}
-              onClick={() => setActive(`saved:${v.id}`)}
-              className={cn(
-                "max-w-40 truncate rounded-sm px-2.5 py-1 text-sm transition-colors duration-150",
-                saved?.id === v.id ? "bg-fill text-ink" : "text-ink-3 hover:text-ink",
-              )}
-            >
-              {v.name || t`未命名视图`}
-            </button>
+              view={v}
+              active={saved?.id === v.id}
+              onSelect={() => setActive(`saved:${v.id}`)}
+              actions={
+                onSaveViews && {
+                  rename: (name) => saveView({ ...v, name }),
+                  edit: () => {
+                    setActive(`saved:${v.id}`);
+                    setEditing(true);
+                  },
+                  duplicate: () => duplicateView(v),
+                  remove: () => deleteView(v.id),
+                }
+              }
+            />
           ))}
           {onSaveViews && (
             <button
@@ -388,6 +417,17 @@ export function TasksView({
           className="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-md bg-ink px-4 py-2.5 text-sm text-canvas shadow-pop"
         >
           {error}
+        </div>
+      )}
+      {undo && !error && (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-4 rounded-md bg-ink px-4 py-2.5 text-sm text-canvas shadow-pop"
+        >
+          <Trans>已删除视图「{undoName}」</Trans>
+          <button type="button" onClick={undoDelete} className="font-medium underline-offset-2 hover:underline">
+            <Trans>撤销</Trans>
+          </button>
         </div>
       )}
     </main>
@@ -1013,6 +1053,102 @@ function Picker({
               {o.value === value && <Check size={12} />}
             </button>
           ))}
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+type ViewTabActions = {
+  rename: (name: string) => void;
+  edit: () => void;
+  duplicate: () => void;
+  remove: () => void;
+};
+
+/**
+ * 命名视图的标签。像 Notion：点已选中的标签（或右键）弹出菜单，可以改名、编辑、复制、删除。
+ */
+function ViewTab({
+  view,
+  active,
+  onSelect,
+  actions,
+}: {
+  view: SavedView;
+  active: boolean;
+  onSelect: () => void;
+  actions?: ViewTabActions | false;
+}) {
+  const { t } = useLingui();
+  const [menu, setMenu] = useState(false);
+  const [name, setName] = useState(view.name);
+  const close = () => {
+    const next = name.trim().slice(0, 60);
+    if (actions && next && next !== view.name) actions.rename(next);
+    setMenu(false);
+  };
+  const open = () => {
+    setName(view.name);
+    setMenu(true);
+  };
+  const run = (fn: () => void) => () => {
+    setMenu(false);
+    fn();
+  };
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-pressed={active}
+        aria-haspopup={actions ? "menu" : undefined}
+        aria-expanded={actions ? menu : undefined}
+        title={actions && active ? t`再点一次：改名、复制、删除` : undefined}
+        onClick={() => {
+          if (!active) onSelect();
+          else if (actions && menu) close();
+          else if (actions) open();
+        }}
+        onContextMenu={(e) => {
+          if (!actions) return;
+          e.preventDefault();
+          onSelect();
+          open();
+        }}
+        className={cn(
+          "inline-flex max-w-40 items-center gap-1 rounded-sm px-2.5 py-1 text-sm transition-colors duration-150",
+          active ? "bg-fill text-ink" : "text-ink-3 hover:text-ink",
+        )}
+      >
+        <span className="truncate">{view.name || t`未命名视图`}</span>
+        {active && actions && <ChevronDown size={12} className="shrink-0 text-ink-3" />}
+      </button>
+      {menu && actions && (
+        <Popover onClose={close}>
+          <input
+            autoFocus
+            value={name}
+            aria-label={t`视图名称`}
+            onChange={(e) => setName(e.target.value.slice(0, 60))}
+            onFocus={(e) => e.target.select()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") close();
+            }}
+            className="mb-1 w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink outline-none focus:border-accent"
+          />
+          <button type="button" role="menuitem" className={MENU_ITEM} onClick={run(actions.edit)}>
+            <Trans>编辑视图</Trans>
+            <SlidersHorizontal size={12} className="text-ink-3" />
+          </button>
+          <button type="button" role="menuitem" className={MENU_ITEM} onClick={run(actions.duplicate)}>
+            <Trans>复制视图</Trans>
+            <Copy size={12} className="text-ink-3" />
+          </button>
+          <div className="my-1 h-px bg-line" />
+          <button type="button" role="menuitem" className={cn(MENU_ITEM, "hover:text-danger")} onClick={run(actions.remove)}>
+            <Trans>删除视图</Trans>
+            <Trash2 size={12} />
+          </button>
         </Popover>
       )}
     </div>

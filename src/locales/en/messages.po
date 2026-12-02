@@ -13,6 +13,10 @@ msgid "（无标题）"
 msgstr "(untitled)"
 
 #: src/features/tasks/TasksView.tsx
+msgid "{base} 副本"
+msgstr "{base} copy"
+
+#: src/features/tasks/TasksView.tsx
 msgid "{days} 天前"
 msgstr "{days}d ago"
 
@@ -224,6 +228,10 @@ msgstr "Close"
 msgid "内容太长了。"
 msgstr "That's too long."
 
+#: src/features/tasks/TasksView.tsx
+msgid "再点一次：改名、复制、删除"
+msgstr "Click again to rename, duplicate or delete"
+
 #: src/features/activity/ActivityView.tsx
 msgid "最近 7 天"
 msgstr "Last 7 days"
@@ -268,6 +276,10 @@ msgstr "Remove condition"
 #: src/features/tasks/ViewEditor.tsx
 msgid "删除条件组"
 msgstr "Remove group"
+
+#: src/features/tasks/TasksView.tsx
+msgid "删除视图"
+msgstr "Delete view"
 
 #: src/features/outline/OutlineView.tsx
 msgid "删除这一行"
@@ -327,6 +339,10 @@ msgstr "Only owners can manage members."
 msgid "备注"
 msgstr "Notes"
 
+#: src/features/tasks/TasksView.tsx
+msgid "复制视图"
+msgstr "Duplicate view"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "大于"
 msgstr "greater than"
@@ -377,6 +393,10 @@ msgstr "Expand"
 #: src/features/outline/OutlineView.tsx
 msgid "已删除「{deletedTitle}」"
 msgstr "Deleted “{deletedTitle}”"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已删除视图「{undoName}」"
+msgstr "Deleted view “{undoName}”"
 
 #: src/features/members/MembersView.tsx
 msgid "已加入"
@@ -502,6 +522,7 @@ msgid "搜索要等的任务"
 msgstr "Search tasks to wait on"
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "撤销"
 msgstr "Undo"
 
@@ -721,6 +742,10 @@ msgstr "Views"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "视图名字"
+msgstr "View name"
+
+#: src/features/tasks/TasksView.tsx
+msgid "视图名称"
 msgstr "View name"
 
 #: src/features/offline/OfflineApp.tsx
