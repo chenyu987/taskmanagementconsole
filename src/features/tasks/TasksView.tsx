@@ -2814,10 +2814,12 @@ function Deps({ ctx, task }: { ctx: Ctx; task: Task }) {
     .slice(0, 8);
   return (
     <>
+      {/* 依赖多了放不下时只裁掉标签，后面的「+」一直留在格子里 */}
+      <div className="flex min-w-0 items-center gap-1 overflow-hidden" title={task.dependsOn.map((d) => d.title).join("\n") || undefined}>
       {task.dependsOn.map((d) => {
         const done = d.status === "done" || d.status === "cancelled";
         return (
-          <span key={d._id} className="group/dep inline-flex max-w-40 items-center gap-1 rounded-sm bg-fill px-1.5 py-0.5 text-xs text-ink-2">
+          <span key={d._id} className="group/dep inline-flex max-w-40 shrink-0 items-center gap-1 rounded-sm bg-fill px-1.5 py-0.5 text-xs text-ink-2">
             {!done && <span className="size-1.5 shrink-0 rounded-full bg-warning" />}
             <span className="truncate">{d.title}</span>
             <button
@@ -2831,7 +2833,8 @@ function Deps({ ctx, task }: { ctx: Ctx; task: Task }) {
           </span>
         );
       })}
-      <div className="relative">
+      </div>
+      <div className="relative shrink-0">
         <button
           type="button"
           aria-label={t`加依赖`}
