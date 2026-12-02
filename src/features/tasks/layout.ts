@@ -1,5 +1,6 @@
 import { dateString, type GroupBy, type SortKey, type Task } from "./model";
-import type { FilterField, SortRule } from "./views";
+import { isPropKey, propIdOf, readProp, type PropDefs, type PropKey } from "./properties";
+import { isGroupBy, isSortKey, type FilterField, type SortRule } from "./views";
 
 /**
  * 表格每个视图自己的显示设置（像 Notion 表头菜单里的那些）：隐藏哪些列、冻结到哪一列、每列底部的计算；
@@ -25,11 +26,15 @@ export const COLUMN_IDS = [
   "depth",
   "notes",
 ] as const;
-export type ColumnId = (typeof COLUMN_IDS)[number];
+export type BuiltinColumn = (typeof COLUMN_IDS)[number];
+/** 列：内置的，或自定义属性 "p:<属性 id>" */
+export type ColumnId = BuiltinColumn | PropKey;
 
 export type CalcFn = "count" | "filled" | "empty" | "percentFilled" | "sum" | "avg" | "min" | "max";
 
 export type ViewLayout = {
+  /** 列的顺序（在左侧 / 右侧插入属性时记下）；没列出的列按默认顺序排在后面 */
+  order?: ColumnId[];
   hidden?: ColumnId[];
   /** 从第一列冻结到这一列（横向滚动时固定在左边） */
   frozen?: ColumnId;
@@ -41,7 +46,7 @@ export type ViewLayout = {
 export type Layouts = Record<string, ViewLayout>;
 
 /** 每列对应的排序键 / 筛选字段 / 分组（没有的列表头菜单里就不出现那一项） */
-export const COLUMN_SORT: Partial<Record<ColumnId, SortKey>> = {
+export const COLUMN_SORT: Partial<Record<BuiltinColumn, SortKey>> = {
   title: "title",
   status: "status",
   estimate: "estimate",
@@ -51,7 +56,7 @@ export const COLUMN_SORT: Partial<Record<ColumnId, SortKey>> = {
   due: "dueDate",
   priority: "priority",
 };
-export const COLUMN_FILTER: Partial<Record<ColumnId, FilterField>> = {
+export const COLUMN_FILTER: Partial<Record<BuiltinColumn, FilterField>> = {
   title: "title",
   assignee: "assignee",
   status: "status",
@@ -62,7 +67,7 @@ export const COLUMN_FILTER: Partial<Record<ColumnId, FilterField>> = {
   priority: "priority",
   project: "project",
 };
-export const COLUMN_GROUP: Partial<Record<ColumnId, GroupBy>> = {
+export const COLUMN_GROUP: Partial<Record<BuiltinColumn, GroupBy>> = {
   assignee: "assignee",
   status: "status",
   priority: "priority",
@@ -71,12 +76,21 @@ export const COLUMN_GROUP: Partial<Record<ColumnId, GroupBy>> = {
 
 export const NUMBER_COLUMNS: ReadonlySet<ColumnId> = new Set(["estimate", "actual", "depth"]);
 const BASIC_CALC: CalcFn[] = ["count", "filled", "empty", "percentFilled"];
-export function calcFns(col: ColumnId): CalcFn[] {
-  return NUMBER_COLUMNS.has(col) ? [...BASIC_CALC, "sum", "avg", "min", "max"] : BASIC_CALC;
+const NUMBER_CALC: CalcFn[] = [...BASIC_CALC, "sum", "avg", "min", "max"];
+/** 这一列能用的计算；不传 defs 时自定义属性按数字列算（读设置时还不知道类型，用的时候再按类型算） */
+export function calcFns(col: ColumnId, defs?: PropDefs): CalcFn[] {
+  if (isPropKey(col)) return !defs || defs.get(propIdOf(col))?.type === "number" ? NUMBER_CALC : BASIC_CALC;
+  return NUMBER_COLUMNS.has(col) ? NUMBER_CALC : BASIC_CALC;
 }
 
 /** 一列的值：数字列是数字，其他列是字符串；没有值是 undefined */
-function cellValue(t: Task, col: ColumnId): string | number | undefined {
+function cellValue(t: Task, col: ColumnId, defs?: PropDefs): string | number | undefined {
+  if (isPropKey(col)) {
+    const def = defs?.get(propIdOf(col));
+    const v = def ? readProp(t, def) : undefined;
+    if (v === undefined) return undefined;
+    return typeof v === "number" ? v : Array.isArray(v) ? String(v.length) : String(v);
+  }
   switch (col) {
     case "title":
       return t.title || undefined;
@@ -114,8 +128,8 @@ function cellValue(t: Task, col: ColumnId): string | number | undefined {
 }
 
 /** 算一列；结果是数字（百分比返回 0–100），没有可算的值时返回 null */
-export function calculate(tasks: readonly Task[], col: ColumnId, fn: CalcFn): number | null {
-  const values = tasks.map((t) => cellValue(t, col));
+export function calculate(tasks: readonly Task[], col: ColumnId, fn: CalcFn, defs?: PropDefs): number | null {
+  const values = tasks.map((t) => cellValue(t, col, defs));
   const filled = values.filter((v) => v !== undefined && v !== "");
   switch (fn) {
     case "count":
@@ -144,9 +158,7 @@ export function calculate(tasks: readonly Task[], col: ColumnId, fn: CalcFn): nu
 }
 
 const CALC_FNS: CalcFn[] = ["count", "filled", "empty", "percentFilled", "sum", "avg", "min", "max"];
-const GROUPS: GroupBy[] = ["assignee", "status", "workspace", "priority", "project", "none"];
-const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "title", "recent", "manual", "estimate", "actual"];
-const isColumn = (c: unknown): c is ColumnId => (COLUMN_IDS as readonly unknown[]).includes(c);
+export const isColumn = (c: unknown): c is ColumnId => (COLUMN_IDS as readonly unknown[]).includes(c) || isPropKey(c);
 
 /** 从数据库读出来的设置不可信：只留认得的部分；标题列不能隐藏 */
 export function normalizeLayouts(raw: unknown): Layouts {
@@ -156,6 +168,10 @@ export function normalizeLayouts(raw: unknown): Layouts {
     if (!value || typeof value !== "object") continue;
     const o = value as Record<string, unknown>;
     const l: ViewLayout = {};
+    if (Array.isArray(o.order)) {
+      const order = o.order.filter(isColumn);
+      if (order.length) l.order = [...new Set(order)];
+    }
     if (Array.isArray(o.hidden)) {
       const hidden = o.hidden.filter((c): c is ColumnId => isColumn(c) && c !== "title");
       if (hidden.length) l.hidden = [...new Set(hidden)];
@@ -170,10 +186,10 @@ export function normalizeLayouts(raw: unknown): Layouts {
     }
     if (Array.isArray(o.sort)) {
       l.sort = o.sort
-        .filter((s): s is SortRule => !!s && SORT_KEYS.includes((s as SortRule).key))
+        .filter((s): s is SortRule => !!s && isSortKey((s as SortRule).key))
         .map((s) => ({ key: s.key, dir: s.dir === "desc" ? "desc" : "asc" }));
     }
-    if (GROUPS.includes(o.group as GroupBy)) l.group = o.group as GroupBy;
+    if (isGroupBy(o.group)) l.group = o.group;
     out[key] = l;
   }
   return out;
@@ -182,4 +198,22 @@ export function normalizeLayouts(raw: unknown): Layouts {
 /** 排序规则里把这一列放到第一位（像 Notion 表头菜单里的「升序 / 降序」） */
 export function sortFirst(sort: readonly SortRule[], key: SortKey, dir: "asc" | "desc"): SortRule[] {
   return [{ key, dir }, ...sort.filter((s) => s.key !== key)];
+}
+
+/** 视图里列的顺序：记下的顺序在前，没记下的（新加的属性等）按默认顺序接在后面；不存在的列去掉 */
+export function orderColumns(all: readonly ColumnId[], order: readonly ColumnId[] | undefined): ColumnId[] {
+  if (!order?.length) return [...all];
+  const known = new Set(all);
+  const first = order.filter((c) => known.has(c));
+  const seen = new Set(first);
+  return [...first, ...all.filter((c) => !seen.has(c))];
+}
+
+/** 在 anchor 的左边 / 右边插入一列（返回新的完整顺序） */
+export function insertColumn(all: readonly ColumnId[], order: readonly ColumnId[] | undefined, anchor: ColumnId, col: ColumnId, side: "left" | "right"): ColumnId[] {
+  const cur = orderColumns(all, order).filter((c) => c !== col);
+  const i = cur.indexOf(anchor);
+  if (i < 0) return [...cur, col];
+  cur.splice(side === "left" ? i : i + 1, 0, col);
+  return cur;
 }

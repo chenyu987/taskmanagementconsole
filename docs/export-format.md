@@ -24,7 +24,8 @@
   "nodes":      [{ "_id", "workspaceId", "parentId", "sortKey", "title", "type", "status", "assigneeId",
                    "priority", "startDate", "dueDate", "estimatedHours", "actualHours",
                    "startedAt", "completedAt", "notes", "noteText", "noteDoc", "collapsed", "notionPageId", "areaIds",
-                   "createdAt", "updatedAt" }],
+                   "props", "createdAt", "updatedAt" }],
+  "properties": [{ "_id", "workspaceId", "name", "type", "options", "sortKey", "createdAt", "deletedAt" }],
   "links":      [{ "_id", "fromId", "toId", "kind" /* depends_on | serves */, "createdAt" }],
   "layouts":    [{ "nodeId", "view" /* mindmap | tree | deps */, "x", "y" }],
   "comments":   [{ "_id", "nodeId", "authorId", "body", "createdAt" }],
@@ -36,6 +37,8 @@
 - **负责人**：`assigneeId` 是成员的用户 id、`"ai"`，或 `invite:<邮箱>`（已邀请、还没注册），对照 `workspaces[].members`。
 - **日期**：`startDate` / `dueDate` 是 `"YYYY-MM-DD"`；其余时间都是毫秒时间戳。没有值的字段一律是 `null`。
 - **长笔记**：`noteText` 是纯文本；`noteDoc` 是完整内容（BlockNote 的 ProseMirror JSON，标题、列表、格式都在里面），没有笔记时为 `null`。
+- **领域**：`areaIds` 是明确设过的领域（多选）；没设过为 `null`，按树上最近的 `type = "area"` 祖先算。读者看不到的领域不导出。
+- **自定义属性**：`properties` 是属性定义（每个属于一个空间；`type` 是 text / number / select / multi_select / status / person / date / checkbox / url；`options` 是 `{ id, name, group? }`，状态的 `group` 是 todo / doing / done；删除的属性也导出，带 `deletedAt`）。节点的 `props` 是 `{ 属性 id: 值 }`：文本 / 链接 / 日期（`"YYYY-MM-DD"`）/ 人（用户 id 或 `"ai"`）是字符串，数字是数字，复选框是 `true`，单选 / 状态是选项 id，多选是选项 id 的数组。
 - **连线**：两端都可见才导出。
 
 ## 全量备份（只有 LYC）

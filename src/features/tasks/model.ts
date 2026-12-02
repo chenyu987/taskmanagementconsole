@@ -1,4 +1,5 @@
 import type { Status } from "@/features/outline/tree";
+import { compareProp, isPropKey, propGroupKey, propGroupOrder, propIdOf, type PropDefs, type PropKey } from "./properties";
 
 /**
  * 多维表格的纯函数（不依赖 React，方便测试）：预设视图、筛选、排序、分组、相对日期。
@@ -47,6 +48,8 @@ export type Task = {
   dependsOn: Ref[];
   blocking: Ref[];
   openDeps: number;
+  /** 自定义属性的值（convex/properties.ts）：属性 id → 值 */
+  props?: Record<string, unknown>;
 };
 
 /** 可指派的人。name 是显示名（如 LYC、cxuq）；pending = 已邀请还没注册，userId 是 `invite:<邮箱>` 占位 */
@@ -59,9 +62,10 @@ export const AI_ASSIGNEE = "ai";
 export const STATUS_ORDER: Status[] = ["in_progress", "blocked", "pending", "done", "backlog", "cancelled"];
 export const PRIORITIES: Priority[] = ["p0", "p1", "p2"];
 
-export type GroupBy = "assignee" | "status" | "workspace" | "priority" | "project" | "none";
+/** p:<属性 id> = 按自定义属性分组 / 排序 */
+export type GroupBy = "assignee" | "status" | "workspace" | "priority" | "project" | "none" | PropKey;
 /** manual = 手动顺序（sortKey），对应 Notion 里没有排序条件时的行顺序 */
-export type SortKey = "status" | "priority" | "dueDate" | "startDate" | "title" | "recent" | "manual" | "estimate" | "actual";
+export type SortKey = "status" | "priority" | "dueDate" | "startDate" | "title" | "recent" | "manual" | "estimate" | "actual" | PropKey;
 
 export type ViewKind = "table" | "board";
 export type PresetId = "all" | "board" | "ai" | "done" | "deps";
@@ -101,7 +105,11 @@ export const PRESETS: Preset[] = [
 ];
 
 /** 按一列比较两个任务（升序；"recent" 本身是最近的在前） */
-export function compareTasks(a: Task, b: Task, key: SortKey): number {
+export function compareTasks(a: Task, b: Task, key: SortKey, defs?: PropDefs): number {
+  if (isPropKey(key)) {
+    const def = defs?.get(propIdOf(key));
+    return def ? compareProp(a, b, def) : 0;
+  }
   switch (key) {
     case "status":
       return STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status);
@@ -138,10 +146,10 @@ export function compareTasks(a: Task, b: Task, key: SortKey): number {
   }
 }
 
-export function sortTasks(tasks: readonly Task[], keys: readonly SortKey[]): Task[] {
+export function sortTasks(tasks: readonly Task[], keys: readonly SortKey[], defs?: PropDefs): Task[] {
   return [...tasks].sort((a, b) => {
     for (const k of keys) {
-      const c = compareTasks(a, b, k);
+      const c = compareTasks(a, b, k, defs);
       if (c !== 0) return c;
     }
     return a.createdAt - b.createdAt;
@@ -149,7 +157,11 @@ export function sortTasks(tasks: readonly Task[], keys: readonly SortKey[]): Tas
 }
 
 /** 分组的键；没有值的统一用 "" */
-export function groupKey(t: Task, by: GroupBy): string {
+export function groupKey(t: Task, by: GroupBy, defs?: PropDefs): string {
+  if (isPropKey(by)) {
+    const def = defs?.get(propIdOf(by));
+    return def ? propGroupKey(t, def) : "";
+  }
   switch (by) {
     case "assignee":
       return t.assigneeId ?? "";
@@ -171,13 +183,14 @@ export type Group = { key: string; tasks: Task[] };
 /**
  * 分组并保持组内顺序。组的顺序：状态 / 优先级按固定顺序，其他按第一次出现，「没有值」放最后。
  */
-export function groupTasks(tasks: readonly Task[], by: GroupBy, order?: readonly string[]): Group[] {
+export function groupTasks(tasks: readonly Task[], by: GroupBy, order?: readonly string[], defs?: PropDefs): Group[] {
   const map = new Map<string, Task[]>();
   for (const t of tasks) {
-    const k = groupKey(t, by);
+    const k = groupKey(t, by, defs);
     map.set(k, [...(map.get(k) ?? []), t]);
   }
-  const fixed = by === "status" ? STATUS_ORDER : by === "priority" ? PRIORITIES : order;
+  const def = isPropKey(by) ? defs?.get(propIdOf(by)) : undefined;
+  const fixed = by === "status" ? STATUS_ORDER : by === "priority" ? PRIORITIES : def ? (propGroupOrder(def) ?? order) : order;
   const keys = [...map.keys()].sort((a, b) => {
     if (a === "") return 1;
     if (b === "") return -1;

@@ -85,9 +85,32 @@ export const all = authedQuery({
         notionPageId: r.notionPageId ?? null,
         // 领域（多选）：只导出读者看得到的；null = 没设过（按树推算）
         areaIds: r.areaIds ? r.areaIds.filter((id) => visibleIds.has(id)) : null,
+        // 自定义属性的值：{ 属性 id: 值 }（属性定义见顶层 properties）
+        props: r.props ?? null,
         createdAt: r.createdAt,
         updatedAt: r.updatedAt,
       });
+    }
+
+    // 自定义属性的定义：读者各空间的（含已删除的，值还在节点上）
+    const properties = [];
+    for (const workspaceId of viewer.workspaceIds) {
+      const rows = await ctx.db
+        .query("properties")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+        .collect();
+      for (const p of rows) {
+        properties.push({
+          _id: p._id,
+          workspaceId: p.workspaceId,
+          name: p.name,
+          type: p.type,
+          options: p.options ?? [],
+          sortKey: p.sortKey,
+          deletedAt: p.deletedAt ?? null,
+          createdAt: p.createdAt,
+        });
+      }
     }
 
     // 连线：从每个可见节点出发的 depends_on / serves，另一端也必须可见（且不在回收站）
@@ -162,6 +185,7 @@ export const all = authedQuery({
       exportedAt: Date.now(),
       exportedBy: viewer.userId,
       workspaces,
+      properties,
       nodes,
       links,
       layouts,

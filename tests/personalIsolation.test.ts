@@ -469,3 +469,42 @@ describe("长笔记（notes.getSnapshot / latestVersion / getSteps，prosemirror
     expectNoPrivateData(await cxuq.query(api.notes.getSnapshot, { id: ids.teamChild }), [ids.personalChild, ids.personalRoot]);
   });
 });
+
+describe("自定义属性（properties.list / setValue，tasks.list 的 props，savedViews.names）", () => {
+  test("cxuq 看不到私人空间的属性（名字和值），也改不了；变更记录里也没有", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    await lyc.mutation(api.nodes.update, { nodeId: ids.personalChild, status: "pending" });
+    await lyc.mutation(api.nodes.update, { nodeId: ids.teamChild, status: "pending" });
+    const secret = await lyc.mutation(api.properties.create, { workspaceId: ids.personalWs, name: `心情 ${SECRET}`, type: "text" });
+    await lyc.mutation(api.properties.setValue, { nodeId: ids.personalChild, propertyId: secret, value: `不开心 ${SECRET}` });
+    const team = await lyc.mutation(api.properties.create, { workspaceId: ids.teamWs, name: "渠道", type: "text" });
+    await lyc.mutation(api.properties.setValue, { nodeId: ids.teamChild, propertyId: team, value: "小红书" });
+
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild, secret];
+    const props = await cxuq.query(api.properties.list, {});
+    expect(props.map((p) => p._id)).toEqual([team]);
+    expectNoPrivateData(props, privateIds);
+    const rows = await cxuq.query(api.tasks.list, {});
+    expect(rows.find((r) => r._id === ids.teamChild)!.props).toEqual({ [team]: "小红书" });
+    expectNoPrivateData(rows, privateIds);
+    expectNoPrivateData(await cxuq.query(api.exportData.all, {}), privateIds);
+    expectNoPrivateData(await cxuq.query(api.activity.recent, { since: 0 }), privateIds);
+
+    await expect(cxuq.mutation(api.properties.update, { propertyId: secret, name: "x" })).rejects.toThrow(/NOT_FOUND/);
+    await expect(cxuq.mutation(api.properties.remove, { propertyId: secret })).rejects.toThrow(/NOT_FOUND/);
+    await expect(cxuq.mutation(api.properties.duplicate, { propertyId: secret, name: "x" })).rejects.toThrow(/NOT_FOUND/);
+    await expect(cxuq.mutation(api.properties.create, { workspaceId: ids.personalWs, name: "x", type: "text" })).rejects.toThrow(/NOT_FOUND/);
+    await expect(cxuq.mutation(api.properties.setValue, { nodeId: ids.teamChild, propertyId: secret, value: "x" })).rejects.toThrow(/NOT_FOUND/);
+    // cxuq 能用 EverHarvest 的属性，变更记录里显示属性名
+    await cxuq.mutation(api.properties.setValue, { nodeId: ids.teamChild, propertyId: team, value: "抖音" });
+    const history = await cxuq.query(api.activity.forNode, { nodeId: ids.teamChild });
+    expect(history.find((h) => h.action === "prop_set")).toMatchObject({ property: "渠道" });
+  });
+
+  test("内置属性的显示名每人一份", async () => {
+    const { lyc, cxuq } = await setup();
+    await lyc.mutation(api.savedViews.saveNames, { names: { status: "进度", title: " " } });
+    expect(await lyc.query(api.savedViews.names, {})).toEqual({ status: "进度" });
+    expect(await cxuq.query(api.savedViews.names, {})).toEqual({});
+  });
+});

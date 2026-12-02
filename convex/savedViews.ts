@@ -10,7 +10,7 @@ import { authedMutation, authedQuery } from "./lib/functions";
 const TASKS_VIEW = "tasks";
 const MAX_BYTES = 64 * 1024;
 
-type Settings = { views?: unknown; widths?: Record<string, number>; layouts?: unknown };
+type Settings = { views?: unknown; widths?: Record<string, number>; layouts?: unknown; names?: Record<string, string> };
 
 async function row(ctx: QueryCtx | MutationCtx, userId: string) {
   return await ctx.db
@@ -47,13 +47,13 @@ export const widths = authedQuery({
 
 const MIN_WIDTH = 40;
 const MAX_WIDTH = 1200;
-const MAX_COLUMNS = 40;
+const MAX_COLUMNS = 100;
 
 export const saveWidths = authedMutation({
   args: { widths: v.record(v.string(), v.number()) },
   handler: async (ctx, { widths }) => {
     const entries = Object.entries(widths);
-    if (entries.length > MAX_COLUMNS || entries.some(([k]) => k.length > 32)) throw new ConvexError({ code: "TOO_LONG" });
+    if (entries.length > MAX_COLUMNS || entries.some(([k]) => k.length > 64)) throw new ConvexError({ code: "TOO_LONG" });
     const clean = Object.fromEntries(
       entries.filter(([, w]) => Number.isFinite(w)).map(([k, w]) => [k, Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, w)))]),
     );
@@ -75,5 +75,23 @@ export const saveLayouts = authedMutation({
   handler: async (ctx, { layouts }) => {
     if (JSON.stringify(layouts).length > MAX_BYTES) throw new ConvexError({ code: "TOO_LONG" });
     await patchSettings(ctx, ctx.viewer.userId, { layouts });
+  },
+});
+
+/**
+ * 内置属性（标题、状态、负责人……）的显示名，每人一份：{ 列 id: 名字 }。
+ * 内置属性跨空间，改名只影响自己看到的表头，不会让别人看到私人内容。自定义属性的名字存在 properties 表里。
+ */
+export const names = authedQuery({
+  args: {},
+  handler: async (ctx) => ((await row(ctx, ctx.viewer.userId))?.settings as Settings | undefined)?.names ?? {},
+});
+
+export const saveNames = authedMutation({
+  args: { names: v.record(v.string(), v.string()) },
+  handler: async (ctx, { names }) => {
+    const entries = Object.entries(names);
+    if (entries.length > MAX_COLUMNS || entries.some(([k, n]) => k.length > 64 || n.length > 60)) throw new ConvexError({ code: "TOO_LONG" });
+    await patchSettings(ctx, ctx.viewer.userId, { names: Object.fromEntries(entries.filter(([, n]) => n.trim()).map(([k, n]) => [k, n.trim()])) });
   },
 });

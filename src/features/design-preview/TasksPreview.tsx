@@ -3,6 +3,7 @@ import { TaskDetailView, type Comment } from "@/features/tasks/TaskDetailView";
 import { TasksView, type AreaOption, type TaskPatch, type TasksActions } from "@/features/tasks/TasksView";
 import { sampleActivity } from "./activitySample";
 import type { Layouts } from "@/features/tasks/layout";
+import type { PropertyDef } from "@/features/tasks/properties";
 import type { SavedView } from "@/features/tasks/views";
 import { AI_ASSIGNEE, type NodeOption, type Person, type Task } from "@/features/tasks/model";
 
@@ -40,7 +41,7 @@ const PLAIN: Plain[] = [
 type Seed = Partial<Omit<Task, "areas">> & Pick<Task, "_id" | "title" | "workspaceId" | "status"> & { areaIds?: string[] };
 const SEED: Seed[] = [
   { _id: "ikon", title: "更新 Ikon Pass 价格表", workspaceId: E, status: "in_progress", assigneeId: "team", priority: "p0", startDate: "2026-11-23", dueDate: "2026-11-26", estimatedHours: 3, actualHours: 2, project: season },
-  { _id: "epic", title: "确认 Epic Pass 团购报价", workspaceId: E, status: "blocked", assigneeId: "lyc", priority: "p0", dueDate: "2026-11-24", estimatedHours: 1, project: season, notes: "等 Vail 回邮件", hasNote: true },
+  { _id: "epic", title: "确认 Epic Pass 团购报价", workspaceId: E, status: "blocked", assigneeId: "lyc", priority: "p0", dueDate: "2026-11-24", estimatedHours: 1, project: season, notes: "等 Vail 回邮件", hasNote: true, props: { "prop-channel": "wx" } },
   { _id: "listing", title: "上架页面文案（中英文）", workspaceId: E, status: "pending", assigneeId: "team", priority: "p1", dueDate: "2026-11-28", estimatedHours: 2, project: season },
   { _id: "listing-zh", title: "中文文案", workspaceId: E, status: "done", assigneeId: "team", parentId: "listing", completedAt: Date.UTC(2026, 10, 24, 6) },
   { _id: "listing-en", title: "英文文案", workspaceId: E, status: "pending", assigneeId: "lyc", parentId: "listing", dueDate: "2026-11-28" },
@@ -141,6 +142,22 @@ export default function TasksPreview() {
     [extraAreas],
   );
   const tasks = useMemo(() => derive(rows, deps, extraAreas), [rows, deps, extraAreas]);
+  // 自定义属性（内存里）：EverHarvest 一个「渠道」单选
+  const [properties, setProperties] = useState<PropertyDef[]>([
+    {
+      _id: "prop-channel",
+      workspaceId: E,
+      name: "渠道",
+      type: "select",
+      options: [
+        { id: "xhs", name: "小红书" },
+        { id: "dy", name: "抖音" },
+        { id: "wx", name: "微信群" },
+      ],
+    },
+  ]);
+  const [deletedProps, setDeletedProps] = useState<PropertyDef[]>([]);
+  const [columnNames, setColumnNames] = useState<Record<string, string>>({});
 
   const actions: TasksActions = {
     update: async (id, patch: TaskPatch) => {
@@ -181,6 +198,66 @@ export default function TasksPreview() {
       setExtraAreas((as) => [...as, { _id: id, title, workspaceId }]);
       return id;
     },
+    setProp: async (nodeId, propertyId, value) => {
+      setRows((rs) =>
+        rs.map((r) => {
+          if (r._id !== nodeId) return r;
+          const props = { ...r.props };
+          if (value === null) delete props[propertyId];
+          else props[propertyId] = value;
+          return { ...r, props };
+        }),
+      );
+    },
+    createProperty: async (workspaceId, name, type) => {
+      counter += 1;
+      const id = `prop-new-${counter}`;
+      const options =
+        type === "status"
+          ? [
+              { id: "todo", name: "未开始", group: "todo" as const },
+              { id: "doing", name: "进行中", group: "doing" as const },
+              { id: "done", name: "完成", group: "done" as const },
+            ]
+          : [];
+      setProperties((ps) => [...ps, { _id: id, workspaceId, name, type, options }]);
+      return id;
+    },
+    updateProperty: async (id, patch) => {
+      setProperties((ps) =>
+        ps.map((p) => {
+          if (p._id !== id) return p;
+          const next = { ...p, ...patch };
+          if (patch.type === "status" && !next.options.some((o) => o.group))
+            next.options = next.options.length ? next.options.map((o) => ({ ...o, group: "todo" as const })) : [
+              { id: "todo", name: "未开始", group: "todo" },
+              { id: "doing", name: "进行中", group: "doing" },
+              { id: "done", name: "完成", group: "done" },
+            ];
+          return next;
+        }),
+      );
+    },
+    duplicateProperty: async (id, name) => {
+      counter += 1;
+      const copy = `prop-new-${counter}`;
+      setProperties((ps) => {
+        const i = ps.findIndex((p) => p._id === id);
+        return [...ps.slice(0, i + 1), { ...ps[i], _id: copy, name }, ...ps.slice(i + 1)];
+      });
+      setRows((rs) => rs.map((r) => (r.props && id in r.props ? { ...r, props: { ...r.props, [copy]: r.props[id] } } : r)));
+      return copy;
+    },
+    removeProperty: async (id) => {
+      const p = properties.find((x) => x._id === id);
+      if (p) setDeletedProps((d) => [...d, p]);
+      setProperties((ps) => ps.filter((x) => x._id !== id));
+    },
+    restoreProperty: async (id) => {
+      const p = deletedProps.find((x) => x._id === id);
+      if (p) setProperties((ps) => [...ps, p]);
+      setDeletedProps((d) => d.filter((x) => x._id !== id));
+    },
     parentOptions: async (workspaceId): Promise<NodeOption[]> => {
       const all = treeNodes(rows);
       const map = new Map(all.map((n) => [n._id, n]));
@@ -199,7 +276,7 @@ export default function TasksPreview() {
       people={PEOPLE}
       workspaces={WORKSPACES}
       actions={actions}
-      onBack={() => undefined}
+      onBack={() => window.location.assign("?preview=today")}
       today={TODAY}
       renderDetail={(task, close) => (
         <TaskDetailView
@@ -231,6 +308,9 @@ export default function TasksPreview() {
       layouts={layouts}
       areaOptions={areaOptions}
       onSaveLayouts={setLayouts}
+      properties={properties}
+      columnNames={columnNames}
+      onSaveColumnNames={setColumnNames}
     />
   );
 }

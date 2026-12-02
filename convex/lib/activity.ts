@@ -20,6 +20,7 @@ export type Action =
   | "link_remove"
   | "area_add"
   | "area_remove"
+  | "prop_set"
   | "comment"
   | "note";
 

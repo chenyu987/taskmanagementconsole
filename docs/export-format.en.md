@@ -24,7 +24,8 @@
   "nodes":      [{ "_id", "workspaceId", "parentId", "sortKey", "title", "type", "status", "assigneeId",
                    "priority", "startDate", "dueDate", "estimatedHours", "actualHours",
                    "startedAt", "completedAt", "notes", "noteText", "noteDoc", "collapsed", "notionPageId", "areaIds",
-                   "createdAt", "updatedAt" }],
+                   "props", "createdAt", "updatedAt" }],
+  "properties": [{ "_id", "workspaceId", "name", "type", "options", "sortKey", "createdAt", "deletedAt" }],
   "links":      [{ "_id", "fromId", "toId", "kind" /* depends_on | serves */, "createdAt" }],
   "layouts":    [{ "nodeId", "view" /* mindmap | tree | deps */, "x", "y" }],
   "comments":   [{ "_id", "nodeId", "authorId", "body", "createdAt" }],
@@ -36,6 +37,8 @@
 - **Assignee**: `assigneeId` is a member's user id, `"ai"`, or `invite:<email>` (invited, not signed up yet); match it against `workspaces[].members`.
 - **Dates**: `startDate` / `dueDate` are `"YYYY-MM-DD"`; all other times are millisecond timestamps. Missing values are always `null`.
 - **Long notes**: `noteText` is plain text; `noteDoc` is the full content (BlockNote's ProseMirror JSON, with headings, lists and formatting), `null` when there is no note.
+- **Areas**: `areaIds` are the explicitly set areas (multi-select); `null` when never set, in which case the area is the nearest `type = "area"` ancestor in the tree. Areas the reader can't see are left out.
+- **Custom properties**: `properties` are the property definitions (each belongs to one space; `type` is text / number / select / multi_select / status / person / date / checkbox / url; `options` are `{ id, name, group? }`, where a status option's `group` is todo / doing / done; deleted properties are exported too, with `deletedAt`). A node's `props` is `{ propertyId: value }`: text / url / date (`"YYYY-MM-DD"`) / person (user id or `"ai"`) are strings, number is a number, checkbox is `true`, select / status is an option id, multi-select is an array of option ids.
 - **Links**: exported only when both ends are visible.
 
 ## Full backup (LYC only)

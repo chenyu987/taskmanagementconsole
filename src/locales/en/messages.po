@@ -37,6 +37,10 @@ msgid "{who} 修改了 {what}"
 msgstr "{who} edited {what}"
 
 #: src/features/activity/ActivityView.tsx
+msgid "{who} 修改了 {what} 的 {property}"
+msgstr "{who} changed {property} on {what}"
+
+#: src/features/activity/ActivityView.tsx
 msgid "{who} 删除了 {what}"
 msgstr "{who} deleted {what}"
 
@@ -152,6 +156,10 @@ msgstr "None"
 msgid "为空"
 msgstr "is empty"
 
+#: src/features/tasks/TasksView.tsx
+msgid "人员"
+msgstr "Person"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -249,6 +257,10 @@ msgid "内容太长了。"
 msgstr "That's too long."
 
 #: src/features/tasks/TasksView.tsx
+msgid "内置属性"
+msgstr "Built-in property"
+
+#: src/features/tasks/TasksView.tsx
 msgid "再点一次：改名、复制、删除"
 msgstr "Click again to rename, duplicate or delete"
 
@@ -292,10 +304,18 @@ msgstr "Freeze up to this column"
 msgid "分组"
 msgstr "Group by"
 
+#: src/features/tasks/TasksView.tsx
+msgid "创建属性副本"
+msgstr "Duplicate property"
+
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TaskDetailView.tsx
 msgid "删除"
 msgstr "Delete"
+
+#: src/features/tasks/TasksView.tsx
+msgid "删除属性"
+msgstr "Delete property"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "删除排序"
@@ -321,6 +341,11 @@ msgstr "Delete this line"
 msgid "删除这个视图"
 msgstr "Delete this view"
 
+#. placeholder {0}: o.name
+#: src/features/tasks/TasksView.tsx
+msgid "删除选项 {0}"
+msgstr "Delete option {0}"
+
 #: src/features/tasks/TasksView.tsx
 msgid "加依赖"
 msgstr "Add dependency"
@@ -332,6 +357,10 @@ msgstr "contains"
 #: src/features/tasks/TasksView.tsx
 msgid "升序"
 msgstr "Sort ascending"
+
+#: src/features/tasks/TasksView.tsx
+msgid "单选"
+msgstr "Select"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -387,6 +416,18 @@ msgstr "Only owners can manage members."
 msgid "只能选领域类型的节点。"
 msgstr "Only area nodes can be used as areas."
 
+#: src/features/tasks/TasksView.tsx
+msgid "名字不能为空，也不能超过 60 个字。"
+msgstr "The name can't be empty or longer than 60 characters."
+
+#: src/features/tasks/TasksView.tsx
+msgid "在右侧插入"
+msgstr "Insert right"
+
+#: src/features/tasks/TasksView.tsx
+msgid "在左侧插入"
+msgstr "Insert left"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "备注"
@@ -395,6 +436,14 @@ msgstr "Notes"
 #: src/features/tasks/TasksView.tsx
 msgid "复制视图"
 msgstr "Duplicate view"
+
+#: src/features/tasks/TasksView.tsx
+msgid "复选框"
+msgstr "Checkbox"
+
+#: src/features/tasks/TasksView.tsx
+msgid "多选"
+msgstr "Multi-select"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "大于"
@@ -410,6 +459,7 @@ msgid "字段"
 msgstr "Field"
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TasksPage.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "完成"
 msgstr "Done"
@@ -436,6 +486,10 @@ msgstr "Export JSON"
 msgid "导出失败，再试一次"
 msgstr "Export failed, try again"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "小于"
+msgstr "less than"
+
 #: src/features/tasks/TasksView.tsx
 msgid "层级"
 msgstr "Level"
@@ -444,9 +498,25 @@ msgstr "Level"
 msgid "展开"
 msgstr "Expand"
 
+#: src/features/tasks/TasksView.tsx
+msgid "属性名字"
+msgstr "Property name"
+
+#: src/features/tasks/TasksView.tsx
+msgid "属性建在哪个空间（只有这个空间的成员看得到）"
+msgstr "Which space the property belongs to (only its members can see it)"
+
 #: src/features/outline/OutlineView.tsx
 msgid "已删除「{deletedTitle}」"
 msgstr "Deleted “{deletedTitle}”"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已删除属性「{propUndoName}」"
+msgstr "Deleted property “{propUndoName}”"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "已删除的属性"
+msgstr "Deleted property"
 
 #: src/features/tasks/TasksView.tsx
 msgid "已删除视图「{undoName}」"
@@ -455,6 +525,11 @@ msgstr "Deleted view “{undoName}”"
 #: src/features/members/MembersView.tsx
 msgid "已加入"
 msgstr "Joined"
+
+#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
+msgid "已勾选"
+msgstr "Checked"
 
 #: src/features/notes/NoteEditor.tsx
 msgid "已同步离线时写的内容。"
@@ -551,6 +626,10 @@ msgstr "Open details"
 msgid "打开这一项的笔记"
 msgstr "Open this item's note"
 
+#: src/features/tasks/TasksView.tsx
+msgid "打开链接"
+msgstr "Open link"
+
 #: src/features/outline/OutlineView.tsx
 msgid "折叠"
 msgstr "Collapse"
@@ -586,6 +665,14 @@ msgstr "Sort"
 #: src/features/tasks/ViewEditor.tsx
 msgid "排序字段"
 msgstr "Sort field"
+
+#: src/features/tasks/TasksView.tsx
+msgid "搜索或新建选项"
+msgstr "Search or create an option"
+
+#: src/features/tasks/TasksView.tsx
+msgid "搜索或新建选项…"
+msgstr "Search or create an option…"
 
 #: src/features/tasks/TasksView.tsx
 msgid "搜索或新建领域"
@@ -625,6 +712,14 @@ msgid "放大到这一项 / 回到上一层"
 msgstr "Zoom in / zoom out"
 
 #: src/features/tasks/TasksView.tsx
+msgid "数字"
+msgstr "Number"
+
+#: src/features/tasks/TasksView.tsx
+msgid "文本"
+msgstr "Text"
+
+#: src/features/tasks/TasksView.tsx
 msgid "新建"
 msgstr "New"
 
@@ -641,12 +736,24 @@ msgid "新建视图"
 msgstr "New view"
 
 #: src/features/tasks/TasksView.tsx
+msgid "新建选项「{q}」"
+msgstr "Create option “{q}”"
+
+#: src/features/tasks/TasksView.tsx
 msgid "新建领域「{q}」"
 msgstr "Create area “{q}”"
 
 #: src/features/tasks/TasksView.tsx
 msgid "新视图"
 msgstr "New view"
+
+#: src/features/tasks/TasksView.tsx
+msgid "新选项"
+msgstr "New option"
+
+#: src/features/tasks/TasksView.tsx
+msgid "新选项…"
+msgstr "New option…"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "方向"
@@ -665,6 +772,7 @@ msgstr "Untitled"
 msgid "无状态"
 msgstr "No status"
 
+#: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "日期"
 msgstr "Date"
@@ -698,6 +806,14 @@ msgid "更多"
 msgstr "More"
 
 #: src/features/tasks/TasksView.tsx
+msgid "更改类型"
+msgstr "Change type"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "未勾选"
+msgstr "Unchecked"
+
+#: src/features/tasks/TasksView.tsx
 msgid "未命名视图"
 msgstr "Untitled view"
 
@@ -708,6 +824,11 @@ msgstr "Empty"
 #: src/features/tasks/ViewEditor.tsx
 msgid "未完成依赖"
 msgstr "Open dependencies"
+
+#: src/features/tasks/TasksPage.tsx
+#: src/features/tasks/TasksView.tsx
+msgid "未开始"
+msgstr "Not started"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "条件"
@@ -795,6 +916,10 @@ msgstr "With no sort, rows go by status"
 msgid "没有负责人"
 msgstr "No assignee"
 
+#: src/features/tasks/TasksView.tsx
+msgid "添加选项"
+msgstr "Add option"
+
 #: src/features/members/MembersView.tsx
 msgid "点击切换角色"
 msgstr "Click to change role"
@@ -866,6 +991,10 @@ msgstr "Editing offline: changes are kept on this device and sync automatically 
 msgid "移除"
 msgstr "Remove"
 
+#: src/features/tasks/TasksView.tsx
+msgid "空"
+msgstr "Empty"
+
 #: src/features/outline/OutlineView.tsx
 msgid "空行按 ⌫"
 msgstr "⌫ on an empty line"
@@ -922,6 +1051,10 @@ msgstr "Type"
 #: src/features/tasks/ViewEditor.tsx
 msgid "编辑视图"
 msgstr "Edit view"
+
+#: src/features/tasks/TasksView.tsx
+msgid "编辑选项"
+msgstr "Edit options"
 
 #: src/features/outline/OutlineView.tsx
 msgid "缩进 / 反缩进"
@@ -1013,12 +1146,20 @@ msgid "还没有评论。"
 msgstr "No comments yet."
 
 #: src/features/tasks/TasksView.tsx
+msgid "还没有选项，输入名字回车新建。"
+msgstr "No options yet. Type a name and press Enter."
+
+#: src/features/tasks/TasksView.tsx
 msgid "这个人不在任务所在的空间里，不能指派。"
 msgstr "This person isn't in the task's space, so it can't be assigned to them."
 
 #: src/features/members/MembersView.tsx
 msgid "这个人还在上层空间里，要先从上层空间移除。"
 msgstr "This person is still in the parent space. Remove them there first."
+
+#: src/features/tasks/TasksView.tsx
+msgid "这个值不符合属性的类型。"
+msgstr "That value doesn't fit the property's type."
 
 #: src/features/tasks/TasksView.tsx
 msgid "这个视图里没有任务。"
@@ -1045,6 +1186,7 @@ msgid "这里还是空的。点这里开始写。"
 msgstr "Nothing here yet. Click to start writing."
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TasksPage.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "进行中"
 msgstr "In progress"
@@ -1065,6 +1207,14 @@ msgstr "Delete with everything under it"
 msgid "退出"
 msgstr "Sign out"
 
+#: src/features/tasks/TasksView.tsx
+msgid "选择类型"
+msgstr "Choose a type"
+
+#: src/features/tasks/TasksView.tsx
+msgid "选项名字"
+msgstr "Option name"
+
 #: src/features/today/TodayView.tsx
 msgid "逾期"
 msgstr "Overdue"
@@ -1084,6 +1234,10 @@ msgstr "Email"
 #: src/features/members/MembersView.tsx
 msgid "邮箱格式不对。"
 msgstr "That email address doesn’t look right."
+
+#: src/features/tasks/TasksView.tsx
+msgid "链接"
+msgstr "URL"
 
 #: src/features/tasks/TasksView.tsx
 msgid "降序"

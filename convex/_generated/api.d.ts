@@ -34,6 +34,7 @@ import type * as nodes from "../nodes.js";
 import type * as notes from "../notes.js";
 import type * as notionImport from "../notionImport.js";
 import type * as prefs from "../prefs.js";
+import type * as properties from "../properties.js";
 import type * as savedViews from "../savedViews.js";
 import type * as tasks from "../tasks.js";
 import type * as today from "../today.js";
@@ -72,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   notes: typeof notes;
   notionImport: typeof notionImport;
   prefs: typeof prefs;
+  properties: typeof properties;
   savedViews: typeof savedViews;
   tasks: typeof tasks;
   today: typeof today;

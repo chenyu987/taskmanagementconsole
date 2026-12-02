@@ -112,6 +112,8 @@ export const list = authedQuery({
             // area = 第一个领域（兼容旧字段），areas = 全部
             area: areas[0] ?? null,
             areas,
+            // 自定义属性的值（属性都属于任务所在的空间，读得到任务就读得到这些）
+            props: (n.props ?? {}) as Record<string, unknown>,
             // 同一状态里的先后顺序（对应 Notion 的手动顺序；导入时按 Notion 视图的顺序生成）
             sortKey: n.sortKey,
             parent,

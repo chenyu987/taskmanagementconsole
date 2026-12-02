@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/react/macro";
 import { useConvex, useMutation, useQuery } from "convex/react";
 import { useEffect, useMemo } from "react";
 import { saveSnapshot } from "@/lib/offlineSnapshot";
@@ -10,6 +11,7 @@ import { normalizeViews } from "./views";
 
 /** 多维表格（真数据）。路由：#/tasks */
 export function TasksPage({ onBack }: { onBack: () => void }) {
+  const { t } = useLingui();
   const tasks = useQuery(api.tasks.list);
   const people = useQuery(api.tasks.people);
   const me = useQuery(api.viewer.me);
@@ -38,6 +40,41 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
     store.setQuery(api.tasks.list, {}, cur.map((r) => (r._id === nodeId ? { ...r, areas, area: areas[0] ?? null } : r)));
   });
   const removeDependency = useMutation(api.links.remove);
+
+  // 自定义属性（convex/properties.ts）：填值立刻显示（乐观更新）
+  const properties = useQuery(api.properties.list);
+  const setProp = useMutation(api.properties.setValue).withOptimisticUpdate((store, { nodeId, propertyId, value }) => {
+    const cur = store.getQuery(api.tasks.list, {});
+    if (!cur) return;
+    store.setQuery(
+      api.tasks.list,
+      {},
+      cur.map((r) => {
+        if (r._id !== nodeId) return r;
+        const props = { ...r.props };
+        if (value === null) delete props[propertyId];
+        else props[propertyId] = value;
+        return { ...r, props };
+      }),
+    );
+  });
+  const createProperty = useMutation(api.properties.create);
+  const updateProperty = useMutation(api.properties.update).withOptimisticUpdate((store, { propertyId, name, type, options }) => {
+    const cur = store.getQuery(api.properties.list, {});
+    if (!cur) return;
+    store.setQuery(
+      api.properties.list,
+      {},
+      cur.map((p) => (p._id === propertyId ? { ...p, ...(name !== undefined ? { name } : {}), ...(type ? { type } : {}), ...(options ? { options } : {}) } : p)),
+    );
+  });
+  const duplicateProperty = useMutation(api.properties.duplicate);
+  const removeProperty = useMutation(api.properties.remove);
+  const restoreProperty = useMutation(api.properties.restore);
+  const columnNames = useQuery(api.savedViews.names);
+  const saveNames = useMutation(api.savedViews.saveNames).withOptimisticUpdate((store, { names }) => {
+    store.setQuery(api.savedViews.names, {}, names);
+  });
 
   const workspaces = useMemo(() => me?.workspaces ?? [], [me]);
 
@@ -99,8 +136,24 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
         if (!ws?.rootNodeId) return null;
         return await create({ parentId: ws.rootNodeId, title, type: "area" });
       },
+      setProp: async (nodeId, propertyId, value) => {
+        await setProp({ nodeId: nodeId as Id<"nodes">, propertyId: propertyId as Id<"properties">, value });
+      },
+      // 状态属性默认三个选项的名字按界面语言（后端不放界面文字）
+      createProperty: (workspaceId, name, type) =>
+        createProperty({ workspaceId: workspaceId as Id<"workspaces">, name, type, statusNames: [t`未开始`, t`进行中`, t`完成`] }),
+      updateProperty: async (id, patch) => {
+        await updateProperty({ propertyId: id as Id<"properties">, ...patch, statusNames: [t`未开始`, t`进行中`, t`完成`] });
+      },
+      duplicateProperty: (id, name) => duplicateProperty({ propertyId: id as Id<"properties">, name }),
+      removeProperty: async (id) => {
+        await removeProperty({ propertyId: id as Id<"properties"> });
+      },
+      restoreProperty: async (id) => {
+        await restoreProperty({ propertyId: id as Id<"properties"> });
+      },
     }),
-    [update, create, addDependency, removeDependency, move, convex, workspaces, setAreas],
+    [update, create, addDependency, removeDependency, move, convex, workspaces, setAreas, setProp, createProperty, updateProperty, duplicateProperty, removeProperty, restoreProperty, t],
   );
 
   return (
@@ -124,6 +177,9 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       onSaveColumnWidths={(widths) => void saveWidths({ widths })}
       layouts={layouts}
       areaOptions={areaOptions}
+      properties={properties}
+      columnNames={columnNames}
+      onSaveColumnNames={(names) => void saveNames({ names })}
       // JSON 往返去掉 undefined 字段（Convex 不收 undefined）
       onSaveLayouts={(layouts) => void saveLayouts({ layouts: JSON.parse(JSON.stringify(layouts)) as Layouts })}
     />

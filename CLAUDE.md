@@ -56,6 +56,7 @@ convex/
   members.ts           成员管理：列表 / 邀请 / 移除 / 改角色（owner 才能改；守挂载规则和「至少一个所有者」）
   nodes.ts             节点读写：get / listChildren / outline（大纲整棵树）/ create / update / move / remove / restore
   areas.ts             领域多选：options（读者各空间的 area 节点）/ set（读者看不到的已有领域保留）
+  properties.ts        自定义属性（任务表的列）：list / create / update / duplicate / remove / restore / setValue（属性属于一个空间，值存在 nodes.props）
   tasks.ts             多维表格：list（跨空间合并的任务行，含所属项目 / 上一层 / 下一层 / 层级 / 依赖 / 未完成依赖数）/ people（可指派的人）/ projects / parentOptions（改上一层的候选）
   today.ts             今日视图（首页）：逾期 / 今天要做 / 今天完成 / 进行中的项目 / 愿景，跨空间合并
   links.ts             依赖连线：addDependency / remove（两端都要有权限；拒绝自连和直接成环）
@@ -64,7 +65,7 @@ convex/
   activity.ts          读变更记录：recent（昨天到今天 / 最近 7 天，#/activity）/ forNode（任务详情里的历史）
   comments.ts          评论：list / add / remove（跟随节点权限；只有作者能删）
   notes.ts             长笔记（prosemirror-sync 协同编辑，文档 id = 节点 id）：checkRead / checkWrite 走 lib/access，快照写 noteText + 变更记录
-  savedViews.ts        任务表的个人设置：命名视图 get / save，列宽 widths / saveWidths，每个视图的列设置 layouts / saveLayouts（存在 viewPrefs 里 view = "tasks"，每人只读写自己的）
+  savedViews.ts        任务表的个人设置：命名视图 get / save，列宽 widths / saveWidths，每个视图的列设置 layouts / saveLayouts，内置列改的名字 names / saveNames（存在 viewPrefs 里 view = "tasks"，每人只读写自己的）
 tests/                 Vitest + convex-test；fixtures.ts 造 lyc / cxuq 两个身份
 src/                   前端（features/ 按功能分目录；lib/useHashRoute.ts 是极简 hash 路由，如 #/members、#/tasks；lib/i18n.ts 语言切换；features/tasks/ 是表格和看板，model.ts 放筛选 / 排序 / 分组纯函数）
   locales/{zh-CN,en}/messages.po   界面翻译文件（`npm run i18n:extract` 生成）
@@ -98,7 +99,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - **要复刻的 Notion 视图**：默认表格（按负责人分组）、按人看板、时间线（开始→截止）、AI 待办、已完成、依赖、待写日历。
 - **权限不变**：表格只是合并视图的另一种显示，数据仍按「权限规则 7」从 LYC / 成员有权限的空间分别取数；cxuq 打开同一个视图只有 EverHarvest 的行。
 - **阶段安排**：表格 + 看板 + 保存视图放进阶段 1（和今日视图一起，是日常管理任务的主界面，阶段 5 从 Notion 导入后也直接落到这里）；时间线视图和甘特图一起放阶段 3。
-- **进度（2026-11-25）**：表格 + 看板第一版已做（`#/tasks`）：五个预设视图（全部任务按负责人分组、按人看板、AI 待办、已完成、依赖）、按空间筛选、单元格直接编辑、加 / 删依赖、看板拖动换人和换状态。指派给 AI 用固定值 `assigneeId = "ai"`；任务只能指派给该空间已加入的成员（`INVALID_ASSIGNEE`）。**列宽（2026-12-02）**：拖动表头右边缘调整，双击恢复默认，键盘聚焦后左右方向键每次 16px；松手后按人保存（`savedViews.saveWidths`，40–1200px），所有表格视图共用一套列宽。**表头菜单（LYC 2026-12-02，对照 Notion）**：点列名弹出菜单：筛选（预设视图里会新建一个命名视图并带上预设的条件）、升序 / 降序（放到排序第一位，没填的总在最后）、按这一列分组 / 取消分组、计算（计数、已填写、未填写、已填写百分比；数字列另有求和、平均、最小、最大，显示在每组最下面）、冻结到这一列（横向滚动时固定在左边；冻结部分超过表格宽度的 70% 时先不冻结，任何一列的菜单里都能取消冻结）、隐藏（工具栏「N 列已隐藏」可以显示回来）。这些按视图保存（`savedViews.layouts`，键是预设 id 或 `saved:<id>`，前端 `src/features/tasks/layout.ts` 的 `normalizeLayouts` 校验）；预设视图改过的排序 / 分组也存在这里，工具栏「恢复默认排序和分组」。Notion 里插入列、改类型、删除属性要等自定义字段，暂不做。
+- **进度（2026-11-25）**：表格 + 看板第一版已做（`#/tasks`）：五个预设视图（全部任务按负责人分组、按人看板、AI 待办、已完成、依赖）、按空间筛选、单元格直接编辑、加 / 删依赖、看板拖动换人和换状态。指派给 AI 用固定值 `assigneeId = "ai"`；任务只能指派给该空间已加入的成员（`INVALID_ASSIGNEE`）。**列宽（2026-12-02）**：拖动表头右边缘调整，双击恢复默认，键盘聚焦后左右方向键每次 16px；松手后按人保存（`savedViews.saveWidths`，40–1200px），所有表格视图共用一套列宽。**表头菜单（LYC 2026-12-02，对照 Notion）**：点列名弹出菜单：筛选（预设视图里会新建一个命名视图并带上预设的条件）、升序 / 降序（放到排序第一位，没填的总在最后）、按这一列分组 / 取消分组、计算（计数、已填写、未填写、已填写百分比；数字列另有求和、平均、最小、最大，显示在每组最下面）、冻结到这一列（横向滚动时固定在左边；冻结部分超过表格宽度的 70% 时先不冻结，任何一列的菜单里都能取消冻结）、隐藏（工具栏「N 列已隐藏」可以显示回来）。这些按视图保存（`savedViews.layouts`，键是预设 id 或 `saved:<id>`，前端 `src/features/tasks/layout.ts` 的 `normalizeLayouts` 校验）；预设视图改过的排序 / 分组也存在这里，工具栏「恢复默认排序和分组」。插入列、改类型、删除属性见下面「自定义属性」。
 - **「全部任务」对齐 Notion 的 Default view（LYC 2026-12-01）**：列顺序 = 标题、负责人、状态、领域、预估、实际、依赖、开始、完成、截止、优先级、项目，后面是上一层 / 下一层 / 层级 / 备注；按负责人分组（可折叠），只按状态排（In Progress → Blocked → Pending → Done → Backlog），同一状态内按手动顺序（`sortKey`，导入时按 Notion 视图顺序生成）；负责人 / 状态 / 领域显示成中性标签，表头带类型小图标；5 天以外的日期显示「11月21日」。负责人显示成员的显示名（`memberships.displayName`，如 LYC、cxuq）。
 - **Notion 导入（LYC 2026-12-01）**：`convex/notionImport.ts` 的 `importTasks`（internal，命令行或 Convex MCP 运行）。已把 Notion Tasks 的 81 条导入正式部署（也导过旧的 dev 部署），顺序和 Notion「Default view」逐行一致。映射：Area = EverHarvest → EverHarvest 空间；个人 / 求职 / Side Project → 私人空间「人生」下的同名领域；Area 为空 → 私人（cxuq 看不到，LYC 以后自己挪）。Projects 库的项目建成 project 节点（Business 的 EverHarvest 项目进 EverHarvest，其余进私人）。Depends On → `depends_on` 连线。
   - **Goals 和页面正文（2026-12-02）**：`importGoals` 把 Goals 库建成 `type = "goal"` 的节点（目标，大纲里用标题字体），放在空间根（或「人生」下的同名领域）的最前面；Planned 不设状态（和项目一样不进任务表），In Progress / Achieved → in_progress / done。`importNotes` 把页面正文写成长笔记：正文由 Notion MCP 读出 Markdown，在本机用 `@blocknote/server-util`（不是项目依赖）转成 BlockNote JSON 再传入；已经有笔记的节点不覆盖，所以可以重复运行。项目的 Description、目标的 Metric 也作为笔记正文导入。Logged 留到阶段 6。
@@ -108,7 +109,12 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - **今日视图（2026-12-01）**：首页 `#/` 换成真的今日视图（`convex/today.ts` + `src/features/today/`），和任务表同一套跨空间合并 + 按空间筛选。规则：「我的」= 指派给我或没有指派人；**逾期** = 截止日早于今天且未完成；**今天要做** = 今天到期，或开始日已到且未过截止日，或正在进行，外加今天完成的（打勾留在列表末尾）；**进行中的项目** = type=project、未完成、状态是进行中或已有部分子任务完成；**愿景** = 第一条 type=vision 的非根节点。「今天」按浏览器本地日期，由前端传 `today` 和本地零点时间戳。为此加了 `by_workspace_type` 索引。
 - **长笔记（2026-12-02）**：任务详情抽屉最上面是「笔记」，BlockNote 编辑器（`/` 插入标题、列表、待办、引用、代码块；选中文字出格式工具条），多个设备同时编辑由 `@convex-dev/prosemirror-sync` 合并。服务端 `convex/notes.ts`：组件生成的 getSnapshot / submitSnapshot / latestVersion / getSteps / submitSteps 不经过 authedQuery，所以按权限规则 8 在 checkRead / checkWrite 里用 `assertNode`（不是节点 id、无权、在回收站一律 NOT_FOUND）。编辑停下约 1 秒提交快照时，纯文本写进 `nodes.noteText`（供以后全文搜索、导出、表格里的笔记图标 `hasNote`），并记一条变更记录「编辑了笔记」（同一人 10 分钟内合并）。没有笔记的任务显示「写笔记…」，点了才建文档。导出里 `noteDoc` 是完整内容。编辑器按需加载（约 370KB gzip），表情选择器的各语言数据不进 PWA 预缓存。颜色全部映射到 design tokens（`src/features/notes/notes.css`）。**大纲里**：有笔记的行尾有笔记图标，「…」菜单第一项「打开笔记 / 写笔记」，快捷键 ⇧Enter（像 Workflowy），打开右侧笔记抽屉（`NoteDrawer`）；`nodes.outline` 只返回 `hasNote`，不下发笔记全文。**离线编辑**（`src/lib/noteCache.ts`）：在线打开过的笔记在本机存一份副本；离线时任务表可以打开笔记接着写，改动存成草稿并记下离线前的内容（base）；联网后打开这篇笔记时合并：服务器上没被改过就直接换成草稿，别人改过就把草稿接在末尾（前面一行「离线时写的 · 时间」），两边都不丢；离线时新写的笔记联网后自动建文档。退出登录时和离线快照一起清掉。
 - **命名视图（2026-12-01）**：任务表的预设视图后面是自己存的视图，「+」新建，「编辑视图」打开右侧编辑器：名字、表格 / 看板、筛选（全部满足 / 任一满足，可以嵌套一层条件组；字段有状态、负责人、空间、领域、优先级、项目、标题、开始、截止、未完成依赖）、多列排序（正序 / 倒序）、分组。再点一次已选中的视图标签（或右键）弹出菜单：改名、编辑视图、复制视图、删除视图（删除后几秒内可撤销）。改了立刻生效并保存（`convex/savedViews.ts`，存在 `viewPrefs` 的 `view = "tasks"`，每人只看得到自己的）。筛选和排序的纯函数在 `src/features/tasks/views.ts`，读出来的设置先过 `normalizeViews`。在命名视图里新建任务时，「全部满足」里的「负责人 / 状态 / 优先级 是 X」会直接带上。
-- **数据模型**：状态 `blocked`、节点 `priority`、`actualHours` 已加（大纲 PR）。「Logged（已写入日历）」留到阶段 6 跟日历功能一起加。自定义字段（像 Notion 那样随手加一列）以后再做，先把上面的内置字段做全。
+- **自定义属性（LYC 2026-12-02，像 Notion 的属性）**：每一列都是一个有类型的属性。类型：文本、数字、单选、多选、状态（选项分「未开始 / 进行中 / 完成」三组）、人员、日期、复选框、链接。表头菜单里：最上面改名字；编辑选项（单选 / 多选 / 状态，状态按组）、更改类型、在左侧 / 右侧插入（多个空间且没筛选空间时先选建在哪个空间）、创建属性副本（连值一起复制）、删除属性（软删除，几秒内可撤销）；筛选 / 排序 / 分组 / 计算和内置列一样（命名视图编辑器里也能选）。
+  - 后端 `convex/properties.ts`，表 `properties`（`workspaceId`、`name`、`type`、`options`、`sortKey`、`deletedAt`），值存在 `nodes.props[属性 id]`，`setValue` 按类型检查（`INVALID_VALUE`），人员只能是本空间已加入的成员或 AI，属性只能填在同一个空间的任务上（`CROSS_WORKSPACE`）。每个空间最多 50 个属性。
+  - **权限**：属性属于一个空间，只有这个空间的成员看得到它的名字和值（`properties.list` 按空间分别取）。私人空间的属性 cxuq 看不到，EverHarvest 的任务也填不了私人属性；在「全部空间」里别的空间的任务这一格是空的、不能点。改值记进变更记录（`prop_set`，存属性 id，读的时候按权限解析名字，同一人 10 分钟内改同一属性合并）。
+  - 内置列（标题、状态、负责人……）类型固定，不能改类型或删除；名字可以改，只影响自己（`savedViews.names`）。内置「状态」的选择器也分成三组：未开始（以后再说、待开始）/ 进行中（进行中、卡住了）/ 完成（完成、取消）。
+  - 前端：列 id 是 `p:<属性 id>`（`src/features/tasks/properties.ts`），视图的列顺序存在 `layouts` 的 `order`。改类型时值不动：单选 ↔ 多选 ↔ 状态之间值还读得懂，其他读不懂的显示为空，改回来又出现。
+- **数据模型**：状态 `blocked`、节点 `priority`、`actualHours` 已加（大纲 PR）。「Logged（已写入日历）」留到阶段 6 跟日历功能一起加。
 
 ## 权限规则（硬性，最重要）
 

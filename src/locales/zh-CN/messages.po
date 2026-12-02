@@ -37,6 +37,10 @@ msgid "{who} 修改了 {what}"
 msgstr "{who} 修改了 {what}"
 
 #: src/features/activity/ActivityView.tsx
+msgid "{who} 修改了 {what} 的 {property}"
+msgstr "{who} 修改了 {what} 的 {property}"
+
+#: src/features/activity/ActivityView.tsx
 msgid "{who} 删除了 {what}"
 msgstr "{who} 删除了 {what}"
 
@@ -152,6 +156,10 @@ msgstr "不计算"
 msgid "为空"
 msgstr "为空"
 
+#: src/features/tasks/TasksView.tsx
+msgid "人员"
+msgstr "人员"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -249,6 +257,10 @@ msgid "内容太长了。"
 msgstr "内容太长了。"
 
 #: src/features/tasks/TasksView.tsx
+msgid "内置属性"
+msgstr "内置属性"
+
+#: src/features/tasks/TasksView.tsx
 msgid "再点一次：改名、复制、删除"
 msgstr "再点一次：改名、复制、删除"
 
@@ -292,10 +304,18 @@ msgstr "冻结到这一列"
 msgid "分组"
 msgstr "分组"
 
+#: src/features/tasks/TasksView.tsx
+msgid "创建属性副本"
+msgstr "创建属性副本"
+
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TaskDetailView.tsx
 msgid "删除"
 msgstr "删除"
+
+#: src/features/tasks/TasksView.tsx
+msgid "删除属性"
+msgstr "删除属性"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "删除排序"
@@ -321,6 +341,11 @@ msgstr "删除这一行"
 msgid "删除这个视图"
 msgstr "删除这个视图"
 
+#. placeholder {0}: o.name
+#: src/features/tasks/TasksView.tsx
+msgid "删除选项 {0}"
+msgstr "删除选项 {0}"
+
 #: src/features/tasks/TasksView.tsx
 msgid "加依赖"
 msgstr "加依赖"
@@ -332,6 +357,10 @@ msgstr "包含"
 #: src/features/tasks/TasksView.tsx
 msgid "升序"
 msgstr "升序"
+
+#: src/features/tasks/TasksView.tsx
+msgid "单选"
+msgstr "单选"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -387,6 +416,18 @@ msgstr "只有所有者能管理成员。"
 msgid "只能选领域类型的节点。"
 msgstr "只能选领域类型的节点。"
 
+#: src/features/tasks/TasksView.tsx
+msgid "名字不能为空，也不能超过 60 个字。"
+msgstr "名字不能为空，也不能超过 60 个字。"
+
+#: src/features/tasks/TasksView.tsx
+msgid "在右侧插入"
+msgstr "在右侧插入"
+
+#: src/features/tasks/TasksView.tsx
+msgid "在左侧插入"
+msgstr "在左侧插入"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "备注"
@@ -395,6 +436,14 @@ msgstr "备注"
 #: src/features/tasks/TasksView.tsx
 msgid "复制视图"
 msgstr "复制视图"
+
+#: src/features/tasks/TasksView.tsx
+msgid "复选框"
+msgstr "复选框"
+
+#: src/features/tasks/TasksView.tsx
+msgid "多选"
+msgstr "多选"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "大于"
@@ -410,6 +459,7 @@ msgid "字段"
 msgstr "字段"
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TasksPage.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "完成"
 msgstr "完成"
@@ -436,6 +486,10 @@ msgstr "导出 JSON"
 msgid "导出失败，再试一次"
 msgstr "导出失败，再试一次"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "小于"
+msgstr "小于"
+
 #: src/features/tasks/TasksView.tsx
 msgid "层级"
 msgstr "层级"
@@ -444,9 +498,25 @@ msgstr "层级"
 msgid "展开"
 msgstr "展开"
 
+#: src/features/tasks/TasksView.tsx
+msgid "属性名字"
+msgstr "属性名字"
+
+#: src/features/tasks/TasksView.tsx
+msgid "属性建在哪个空间（只有这个空间的成员看得到）"
+msgstr "属性建在哪个空间（只有这个空间的成员看得到）"
+
 #: src/features/outline/OutlineView.tsx
 msgid "已删除「{deletedTitle}」"
 msgstr "已删除「{deletedTitle}」"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已删除属性「{propUndoName}」"
+msgstr "已删除属性「{propUndoName}」"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "已删除的属性"
+msgstr "已删除的属性"
 
 #: src/features/tasks/TasksView.tsx
 msgid "已删除视图「{undoName}」"
@@ -455,6 +525,11 @@ msgstr "已删除视图「{undoName}」"
 #: src/features/members/MembersView.tsx
 msgid "已加入"
 msgstr "已加入"
+
+#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
+msgid "已勾选"
+msgstr "已勾选"
 
 #: src/features/notes/NoteEditor.tsx
 msgid "已同步离线时写的内容。"
@@ -551,6 +626,10 @@ msgstr "打开详情"
 msgid "打开这一项的笔记"
 msgstr "打开这一项的笔记"
 
+#: src/features/tasks/TasksView.tsx
+msgid "打开链接"
+msgstr "打开链接"
+
 #: src/features/outline/OutlineView.tsx
 msgid "折叠"
 msgstr "折叠"
@@ -586,6 +665,14 @@ msgstr "排序"
 #: src/features/tasks/ViewEditor.tsx
 msgid "排序字段"
 msgstr "排序字段"
+
+#: src/features/tasks/TasksView.tsx
+msgid "搜索或新建选项"
+msgstr "搜索或新建选项"
+
+#: src/features/tasks/TasksView.tsx
+msgid "搜索或新建选项…"
+msgstr "搜索或新建选项…"
 
 #: src/features/tasks/TasksView.tsx
 msgid "搜索或新建领域"
@@ -625,6 +712,14 @@ msgid "放大到这一项 / 回到上一层"
 msgstr "放大到这一项 / 回到上一层"
 
 #: src/features/tasks/TasksView.tsx
+msgid "数字"
+msgstr "数字"
+
+#: src/features/tasks/TasksView.tsx
+msgid "文本"
+msgstr "文本"
+
+#: src/features/tasks/TasksView.tsx
 msgid "新建"
 msgstr "新建"
 
@@ -641,12 +736,24 @@ msgid "新建视图"
 msgstr "新建视图"
 
 #: src/features/tasks/TasksView.tsx
+msgid "新建选项「{q}」"
+msgstr "新建选项「{q}」"
+
+#: src/features/tasks/TasksView.tsx
 msgid "新建领域「{q}」"
 msgstr "新建领域「{q}」"
 
 #: src/features/tasks/TasksView.tsx
 msgid "新视图"
 msgstr "新视图"
+
+#: src/features/tasks/TasksView.tsx
+msgid "新选项"
+msgstr "新选项"
+
+#: src/features/tasks/TasksView.tsx
+msgid "新选项…"
+msgstr "新选项…"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "方向"
@@ -665,6 +772,7 @@ msgstr "无标题"
 msgid "无状态"
 msgstr "无状态"
 
+#: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "日期"
 msgstr "日期"
@@ -698,6 +806,14 @@ msgid "更多"
 msgstr "更多"
 
 #: src/features/tasks/TasksView.tsx
+msgid "更改类型"
+msgstr "更改类型"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "未勾选"
+msgstr "未勾选"
+
+#: src/features/tasks/TasksView.tsx
 msgid "未命名视图"
 msgstr "未命名视图"
 
@@ -708,6 +824,11 @@ msgstr "未填写"
 #: src/features/tasks/ViewEditor.tsx
 msgid "未完成依赖"
 msgstr "未完成依赖"
+
+#: src/features/tasks/TasksPage.tsx
+#: src/features/tasks/TasksView.tsx
+msgid "未开始"
+msgstr "未开始"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "条件"
@@ -795,6 +916,10 @@ msgstr "没有排序时按状态排"
 msgid "没有负责人"
 msgstr "没有负责人"
 
+#: src/features/tasks/TasksView.tsx
+msgid "添加选项"
+msgstr "添加选项"
+
 #: src/features/members/MembersView.tsx
 msgid "点击切换角色"
 msgstr "点击切换角色"
@@ -866,6 +991,10 @@ msgstr "离线编辑：改动先存在这台设备上，联网后打开这篇笔
 msgid "移除"
 msgstr "移除"
 
+#: src/features/tasks/TasksView.tsx
+msgid "空"
+msgstr "空"
+
 #: src/features/outline/OutlineView.tsx
 msgid "空行按 ⌫"
 msgstr "空行按 ⌫"
@@ -922,6 +1051,10 @@ msgstr "类型"
 #: src/features/tasks/ViewEditor.tsx
 msgid "编辑视图"
 msgstr "编辑视图"
+
+#: src/features/tasks/TasksView.tsx
+msgid "编辑选项"
+msgstr "编辑选项"
 
 #: src/features/outline/OutlineView.tsx
 msgid "缩进 / 反缩进"
@@ -1013,12 +1146,20 @@ msgid "还没有评论。"
 msgstr "还没有评论。"
 
 #: src/features/tasks/TasksView.tsx
+msgid "还没有选项，输入名字回车新建。"
+msgstr "还没有选项，输入名字回车新建。"
+
+#: src/features/tasks/TasksView.tsx
 msgid "这个人不在任务所在的空间里，不能指派。"
 msgstr "这个人不在任务所在的空间里，不能指派。"
 
 #: src/features/members/MembersView.tsx
 msgid "这个人还在上层空间里，要先从上层空间移除。"
 msgstr "这个人还在上层空间里，要先从上层空间移除。"
+
+#: src/features/tasks/TasksView.tsx
+msgid "这个值不符合属性的类型。"
+msgstr "这个值不符合属性的类型。"
 
 #: src/features/tasks/TasksView.tsx
 msgid "这个视图里没有任务。"
@@ -1045,6 +1186,7 @@ msgid "这里还是空的。点这里开始写。"
 msgstr "这里还是空的。点这里开始写。"
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TasksPage.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "进行中"
 msgstr "进行中"
@@ -1065,6 +1207,14 @@ msgstr "连同下面的内容一起删除"
 msgid "退出"
 msgstr "退出"
 
+#: src/features/tasks/TasksView.tsx
+msgid "选择类型"
+msgstr "选择类型"
+
+#: src/features/tasks/TasksView.tsx
+msgid "选项名字"
+msgstr "选项名字"
+
 #: src/features/today/TodayView.tsx
 msgid "逾期"
 msgstr "逾期"
@@ -1084,6 +1234,10 @@ msgstr "邮箱"
 #: src/features/members/MembersView.tsx
 msgid "邮箱格式不对。"
 msgstr "邮箱格式不对。"
+
+#: src/features/tasks/TasksView.tsx
+msgid "链接"
+msgstr "链接"
 
 #: src/features/tasks/TasksView.tsx
 msgid "降序"

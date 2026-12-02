@@ -1,4 +1,5 @@
 import { compareTasks, sortTasks, type GroupBy, type SortKey, type Task, type ViewKind } from "./model";
+import { GROUPABLE, isPropKey, propIdOf, propText, readProp, type PropDefs, type PropertyDef, type PropKey } from "./properties";
 
 /**
  * 自己存的命名视图（像 Notion 的视图）：筛选（AND / OR，可以嵌套一层条件组）+ 多列排序 + 分组。
@@ -16,7 +17,8 @@ export type FilterField =
   | "title"
   | "dueDate"
   | "startDate"
-  | "openDeps";
+  | "openDeps"
+  | PropKey;
 
 /**
  * 条件：
@@ -25,7 +27,7 @@ export type FilterField =
  * - 日期：before / after / on / isEmpty / isNotEmpty，value 是 YYYY-MM-DD 或 "today"
  * - 未完成依赖数：is（等于）/ gt（大于），value 是数字字符串（0 = 可以开工）
  */
-export type FilterOp = "is" | "isNot" | "isEmpty" | "isNotEmpty" | "contains" | "notContains" | "before" | "after" | "on" | "gt";
+export type FilterOp = "is" | "isNot" | "isEmpty" | "isNotEmpty" | "contains" | "notContains" | "before" | "after" | "on" | "gt" | "lt";
 
 export type FilterRule = { field: FilterField; op: FilterOp; value?: string };
 export type FilterGroup = { op: "and" | "or"; rules: (FilterRule | FilterGroup)[] };
@@ -40,7 +42,7 @@ export type SavedView = {
   group: GroupBy;
 };
 
-export const FIELD_OPS: Record<FilterField, FilterOp[]> = {
+export const FIELD_OPS: Record<Exclude<FilterField, PropKey>, FilterOp[]> = {
   status: ["is", "isNot"],
   assignee: ["is", "isNot", "isEmpty", "isNotEmpty"],
   workspace: ["is", "isNot"],
@@ -53,12 +55,41 @@ export const FIELD_OPS: Record<FilterField, FilterOp[]> = {
   openDeps: ["is", "gt"],
 };
 
+/** 自定义属性按类型能用的条件 */
+export function propOps(def: PropertyDef): FilterOp[] {
+  switch (def.type) {
+    case "text":
+    case "url":
+      return ["contains", "notContains", "isEmpty", "isNotEmpty"];
+    case "number":
+      return ["is", "gt", "lt", "isEmpty", "isNotEmpty"];
+    case "date":
+      return ["before", "after", "on", "isEmpty", "isNotEmpty"];
+    case "checkbox":
+      return ["is"];
+    default:
+      return ["is", "isNot", "isEmpty", "isNotEmpty"];
+  }
+}
+
+/** 一个字段能用的条件；自定义属性已删除（defs 里没有）时返回空 */
+export function opsFor(field: FilterField, defs?: PropDefs): FilterOp[] {
+  if (isPropKey(field)) {
+    const def = defs?.get(propIdOf(field));
+    return def ? propOps(def) : [];
+  }
+  return FIELD_OPS[field];
+}
+
+/** 能分组的自定义属性 */
+export const canGroupBy = (def: PropertyDef) => GROUPABLE.has(def.type);
+
 export const NO_VALUE: FilterOp[] = ["isEmpty", "isNotEmpty"];
 
 export const isGroup = (r: FilterRule | FilterGroup): r is FilterGroup => "rules" in r;
 
 /** 单选字段的取值（空 = 没有值） */
-function fieldValue(t: Task, field: FilterField): string {
+function fieldValue(t: Task, field: Exclude<FilterField, PropKey>): string {
   switch (field) {
     case "status":
       return t.status;
@@ -85,7 +116,12 @@ function fieldValue(t: Task, field: FilterField): string {
 }
 
 /** 一个条件；值还没填的条件不生效（当作满足），编辑时不会一下把所有行都筛掉 */
-function matchRule(t: Task, r: FilterRule, today: string): boolean {
+function matchRule(t: Task, r: FilterRule, today: string, defs?: PropDefs): boolean {
+  if (isPropKey(r.field)) {
+    const def = defs?.get(propIdOf(r.field));
+    // 属性被删了（或看不到）：条件不生效
+    return def ? matchProp(t, def, r, today) : true;
+  }
   const v = fieldValue(t, r.field);
   if (r.field === "area" && r.value && (r.op === "is" || r.op === "isNot")) {
     const has = t.areas.some((a) => a._id === r.value);
@@ -112,24 +148,60 @@ function matchRule(t: Task, r: FilterRule, today: string): boolean {
       return v === want;
     case "gt":
       return Number(v) > Number(want);
+    case "lt":
+      return Number(v) < Number(want);
   }
 }
 
-export function matchFilter(t: Task, g: FilterGroup, today: string): boolean {
+function matchProp(t: Task, def: PropertyDef, r: FilterRule, today: string): boolean {
+  const v = readProp(t, def);
+  if (def.type === "checkbox") return r.value === "false" ? v !== true : r.value === "true" ? v === true : true;
+  if (r.op === "isEmpty") return v === undefined;
+  if (r.op === "isNotEmpty") return v !== undefined;
+  if (r.value === undefined || r.value === "") return true;
+  const want = r.value === "today" ? today : r.value;
+  switch (r.op) {
+    case "is":
+      if (def.type === "number") return v !== undefined && Number(v) === Number(want);
+      return Array.isArray(v) ? v.includes(want) : v === want;
+    case "isNot":
+      return Array.isArray(v) ? !v.includes(want) : v !== want;
+    case "contains":
+      return propText(t, def).toLowerCase().includes(want.toLowerCase());
+    case "notContains":
+      return !propText(t, def).toLowerCase().includes(want.toLowerCase());
+    case "gt":
+      return v !== undefined && Number(v) > Number(want);
+    case "lt":
+      return v !== undefined && Number(v) < Number(want);
+    case "before":
+      return v !== undefined && String(v) < want;
+    case "after":
+      return v !== undefined && String(v) > want;
+    case "on":
+      return v === want;
+  }
+}
+
+export function matchFilter(t: Task, g: FilterGroup, today: string, defs?: PropDefs): boolean {
   if (g.rules.length === 0) return true;
-  const test = (r: FilterRule | FilterGroup) => (isGroup(r) ? matchFilter(t, r, today) : matchRule(t, r, today));
+  const test = (r: FilterRule | FilterGroup) => (isGroup(r) ? matchFilter(t, r, today, defs) : matchRule(t, r, today, defs));
   return g.op === "and" ? g.rules.every(test) : g.rules.some(test);
 }
 
 /** 筛选 + 排序（分组由表格 / 看板按 view.group 做）；space 是上方按空间筛选 */
-export function applySavedView(tasks: readonly Task[], view: SavedView, space: string | null, today: string): Task[] {
-  const rows = tasks.filter((t) => (space ? t.workspaceId === space : true) && matchFilter(t, view.filter, today));
+export function applySavedView(tasks: readonly Task[], view: SavedView, space: string | null, today: string, defs?: PropDefs): Task[] {
+  const rows = tasks.filter((t) => (space ? t.workspaceId === space : true) && matchFilter(t, view.filter, today, defs));
   if (view.sort.length === 0) return sortTasks(rows, ["status", "manual"]);
-  return sortByRules(rows, view.sort);
+  return sortByRules(rows, view.sort, defs);
 }
 
 /** 这一列没填（排序时不管正序倒序都放最后，像 Notion） */
-function emptyFor(t: Task, key: SortKey): boolean {
+function emptyFor(t: Task, key: SortKey, defs?: PropDefs): boolean {
+  if (isPropKey(key)) {
+    const def = defs?.get(propIdOf(key));
+    return !def || readProp(t, def) === undefined;
+  }
   switch (key) {
     case "priority":
       return !t.priority;
@@ -146,13 +218,13 @@ function emptyFor(t: Task, key: SortKey): boolean {
 }
 
 /** 多列排序（每列正序 / 倒序；没填的总在最后） */
-export function sortByRules(rows: readonly Task[], sort: readonly SortRule[]): Task[] {
+export function sortByRules(rows: readonly Task[], sort: readonly SortRule[], defs?: PropDefs): Task[] {
   return [...rows].sort((a, b) => {
     for (const s of sort) {
-      const ea = emptyFor(a, s.key);
-      const eb = emptyFor(b, s.key);
+      const ea = emptyFor(a, s.key, defs);
+      const eb = emptyFor(b, s.key, defs);
       if (ea !== eb) return ea ? 1 : -1;
-      const c = compareTasks(a, b, s.key);
+      const c = compareTasks(a, b, s.key, defs);
       if (c !== 0) return s.dir === "asc" ? c : -c;
     }
     return a.createdAt - b.createdAt;
@@ -179,6 +251,10 @@ export function newView(name: string): SavedView {
 const GROUPS: GroupBy[] = ["assignee", "status", "workspace", "priority", "project", "none"];
 const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "title", "recent", "manual", "estimate", "actual"];
 const FIELDS = Object.keys(FIELD_OPS) as FilterField[];
+const ALL_OPS: FilterOp[] = ["is", "isNot", "isEmpty", "isNotEmpty", "contains", "notContains", "before", "after", "on", "gt", "lt"];
+/** 自定义属性的字段 / 排序 / 分组键形状对就留着（属性删了不生效，撤销删除后又回来） */
+export const isSortKey = (k: unknown): k is SortKey => SORT_KEYS.includes(k as SortKey) || isPropKey(k);
+export const isGroupBy = (g: unknown): g is GroupBy => GROUPS.includes(g as GroupBy) || isPropKey(g);
 
 /** 从数据库读出来的设置不可信（旧版本、手改过）：只留认得的部分 */
 export function normalizeViews(raw: unknown): SavedView[] {
@@ -191,8 +267,13 @@ export function normalizeViews(raw: unknown): SavedView[] {
       rules: rules.flatMap((r): (FilterRule | FilterGroup)[] => {
         if (r && typeof r === "object" && "rules" in r) return depth < 1 ? [group(r, depth + 1)] : [];
         const x = r as Partial<FilterRule>;
-        if (!x || !FIELDS.includes(x.field as FilterField)) return [];
-        const field = x.field as FilterField;
+        if (!x) return [];
+        if (isPropKey(x.field)) {
+          if (!ALL_OPS.includes(x.op as FilterOp)) return [];
+          return [{ field: x.field, op: x.op as FilterOp, ...(typeof x.value === "string" ? { value: x.value } : {}) }];
+        }
+        if (!FIELDS.includes(x.field as FilterField)) return [];
+        const field = x.field as Exclude<FilterField, PropKey>;
         if (!FIELD_OPS[field].includes(x.op as FilterOp)) return [];
         return [{ field, op: x.op as FilterOp, ...(typeof x.value === "string" ? { value: x.value } : {}) }];
       }),
@@ -208,9 +289,9 @@ export function normalizeViews(raw: unknown): SavedView[] {
         kind: o.kind === "board" ? "board" : "table",
         filter: group(o.filter, 0),
         sort: (Array.isArray(o.sort) ? o.sort : [])
-          .filter((s): s is SortRule => !!s && SORT_KEYS.includes((s as SortRule).key))
+          .filter((s): s is SortRule => !!s && isSortKey((s as SortRule).key))
           .map((s) => ({ key: s.key, dir: s.dir === "desc" ? "desc" : "asc" })),
-        group: GROUPS.includes(o.group as GroupBy) ? (o.group as GroupBy) : "none",
+        group: isGroupBy(o.group) ? o.group : "none",
       },
     ];
   });
