@@ -14,10 +14,20 @@ msgstr ""
 msgid "（无标题）"
 msgstr "（无标题）"
 
+#. placeholder {0}: nest.kids
+#: src/features/tasks/TasksView.tsx
+msgid "{0} 个子任务"
+msgstr "{0} 个子任务"
+
 #. placeholder {0}: picked.length
 #: src/features/tasks/SpacePicker.tsx
 msgid "{0} 个空间"
 msgstr "{0} 个空间"
+
+#. placeholder {0}: presetLabel(id)
+#: src/features/tasks/TasksView.tsx
+msgid "{0} 副本"
+msgstr "{0} 副本"
 
 #. placeholder {0}: c.title
 #. placeholder {0}: p.title
@@ -317,6 +327,10 @@ msgid "内置属性"
 msgstr "内置属性"
 
 #: src/features/tasks/TasksView.tsx
+msgid "再点一次：复制、删除"
+msgstr "再点一次：复制、删除"
+
+#: src/features/tasks/TasksView.tsx
 msgid "再点一次：改名、复制、删除"
 msgstr "再点一次：改名、复制、删除"
 
@@ -419,6 +433,10 @@ msgid "加依赖"
 msgstr "加依赖"
 
 #: src/features/tasks/TasksView.tsx
+msgid "加回删掉的视图"
+msgstr "加回删掉的视图"
+
+#: src/features/tasks/TasksView.tsx
 msgid "加子任务"
 msgstr "加子任务"
 
@@ -502,6 +520,10 @@ msgstr "只有所有者能管理成员。"
 msgid "只有文字"
 msgstr "只有文字"
 
+#: src/features/tasks/TasksView.tsx
+msgid "只看上层：藏起子任务"
+msgstr "只看上层：藏起子任务"
+
 #: src/features/graph/MindMapView.tsx
 msgid "只看这一枝"
 msgstr "只看这一枝"
@@ -580,6 +602,22 @@ msgstr "如：项目"
 msgid "如：领域"
 msgstr "如：领域"
 
+#: src/features/tasks/TasksView.tsx
+msgid "子任务"
+msgstr "子任务"
+
+#: src/features/tasks/TasksView.tsx
+msgid "子任务：只看上层"
+msgstr "子任务：只看上层"
+
+#: src/features/tasks/TasksView.tsx
+msgid "子任务：嵌套显示"
+msgstr "子任务：嵌套显示"
+
+#: src/features/tasks/TasksView.tsx
+msgid "子任务：平铺"
+msgstr "子任务：平铺"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "字段"
 msgstr "字段"
@@ -633,6 +671,11 @@ msgstr "展开"
 msgid "展开（{0} 项）"
 msgstr "展开（{0} 项）"
 
+#. placeholder {0}: nest.kids
+#: src/features/tasks/TasksView.tsx
+msgid "展开子任务（{0} 项）"
+msgstr "展开子任务（{0} 项）"
+
 #: src/features/tasks/TaskDetailView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "属性"
@@ -645,6 +688,10 @@ msgstr "属性名字"
 #: src/features/tasks/TasksView.tsx
 msgid "属性建在哪个空间（只有这个空间的成员看得到）"
 msgstr "属性建在哪个空间（只有这个空间的成员看得到）"
+
+#: src/features/tasks/TasksView.tsx
+msgid "嵌套：折叠在上一层下面"
+msgstr "嵌套：折叠在上一层下面"
 
 #. placeholder {0}: columnLabel(col)
 #: src/features/tasks/TasksView.tsx
@@ -688,6 +735,11 @@ msgstr "已删除属性「{label}」"
 msgid "已删除的属性"
 msgstr "已删除的属性"
 
+#. placeholder {0}: presetLabel(id)
+#: src/features/tasks/TasksView.tsx
+msgid "已删除视图「{0}」"
+msgstr "已删除视图「{0}」"
+
 #: src/features/tasks/TasksView.tsx
 msgid "已删除视图「{name}」"
 msgstr "已删除视图「{name}」"
@@ -699,6 +751,11 @@ msgstr "已删除连线"
 #: src/features/members/MembersView.tsx
 msgid "已加入"
 msgstr "已加入"
+
+#. placeholder {0}: presetLabel(id)
+#: src/features/tasks/TasksView.tsx
+msgid "已加回视图「{0}」"
+msgstr "已加回视图「{0}」"
 
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -803,6 +860,10 @@ msgstr "布局"
 #: src/features/tasks/TasksView.tsx
 msgid "平均值"
 msgstr "平均值"
+
+#: src/features/tasks/TasksView.tsx
+msgid "平铺：子任务和上一层一样列出来"
+msgstr "平铺：子任务和上一层一样列出来"
 
 #: src/features/members/MembersView.tsx
 msgid "建好"
@@ -972,6 +1033,10 @@ msgstr "收到邀请、第一次来？设置密码"
 #: src/features/auth/SignIn.tsx
 msgid "收到邀请的邮箱，第一次来请先设置密码。"
 msgstr "收到邀请的邮箱，第一次来请先设置密码。"
+
+#: src/features/tasks/TasksView.tsx
+msgid "收起子任务"
+msgstr "收起子任务"
 
 #: src/features/members/MembersView.tsx
 msgid "改空间名"

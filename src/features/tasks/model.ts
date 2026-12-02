@@ -270,3 +270,39 @@ export function relativeDate(date: string, today: string): RelativeDate {
 export function personName(email: string): string {
   return email.split("@")[0];
 }
+
+/** 子任务：上一层也是任务表里的任务（不算「同时服务于」） */
+export function isSubItem(task: Pick<Task, "parent">, taskIds: ReadonlySet<string>): boolean {
+  return !!task.parent && taskIds.has(task.parent._id);
+}
+
+export type NestedRow<T> = { task: T; level: number; kids: number };
+
+/**
+ * 嵌套显示（LYC 2026-12-03，像 Notion 的「Sub-items：嵌套」）：rows 是已经筛选、排序好的行，
+ * 上一层也在 rows 里的行挪到上一层下面（保持原来的先后），只有展开了的才把下面的列出来。
+ * 上一层不在这批行里（被筛掉了、在别的组）的就留在最外层。
+ */
+export function nestRows<T extends Pick<Task, "_id" | "parent">>(rows: readonly T[], expanded: ReadonlySet<string>): NestedRow<T>[] {
+  const ids = new Set(rows.map((r) => r._id));
+  const kids = new Map<string, T[]>();
+  const roots: T[] = [];
+  for (const r of rows) {
+    if (r.parent && ids.has(r.parent._id) && r.parent._id !== r._id) {
+      const list = kids.get(r.parent._id);
+      if (list) list.push(r);
+      else kids.set(r.parent._id, [r]);
+    } else roots.push(r);
+  }
+  const out: NestedRow<T>[] = [];
+  const seen = new Set<string>();
+  const walk = (r: T, level: number) => {
+    if (seen.has(r._id)) return;
+    seen.add(r._id);
+    const children = kids.get(r._id) ?? [];
+    out.push({ task: r, level, kids: children.length });
+    if (expanded.has(r._id)) for (const c of children) walk(c, level + 1);
+  };
+  for (const r of roots) walk(r, 0);
+  return out;
+}

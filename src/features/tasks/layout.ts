@@ -42,7 +42,13 @@ export type ViewLayout = {
   /** 只用于预设视图：覆盖预设的排序 / 分组 */
   sort?: SortRule[];
   group?: GroupBy;
+  /** 子任务怎么显示（像 Notion 的 Sub-items）：不设 = 平铺；nested = 折叠在上一层下面；parents = 只看上层（藏起子任务） */
+  subItems?: SubItems;
+  /** 只用在 "*" 键：删掉（不显示）的预设视图 id */
+  removedPresets?: string[];
 };
+export type SubItems = "nested" | "parents";
+export const SUB_ITEMS: readonly SubItems[] = ["nested", "parents"];
 export type Layouts = Record<string, ViewLayout>;
 
 /** 每列对应的排序键 / 筛选字段 / 分组（没有的列表头菜单里就不出现那一项） */
@@ -190,6 +196,11 @@ export function normalizeLayouts(raw: unknown): Layouts {
         .map((s) => ({ key: s.key, dir: s.dir === "desc" ? "desc" : "asc" }));
     }
     if (isGroupBy(o.group)) l.group = o.group;
+    if (SUB_ITEMS.includes(o.subItems as SubItems)) l.subItems = o.subItems as SubItems;
+    if (Array.isArray(o.removedPresets)) {
+      const ids = o.removedPresets.filter((x): x is string => typeof x === "string" && x.length <= 40);
+      if (ids.length) l.removedPresets = [...new Set(ids)];
+    }
     out[key] = l;
   }
   return out;

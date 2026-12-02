@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, ListTree, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -23,6 +23,7 @@ import {
   type Status,
   type Task,
 } from "./model";
+import { isSubItem, nestRows } from "./model";
 import { ViewEditor } from "./ViewEditor";
 import {
   COLUMN_FILTER,
@@ -39,6 +40,7 @@ import {
   type CalcFn,
   type ColumnId,
   type Layouts,
+  type SubItems,
   type ViewLayout,
 } from "./layout";
 import {
@@ -269,6 +271,55 @@ function presetRules(id: PresetId): FilterRule[] {
   }
 }
 
+/** 工具栏上的「子任务」（像 Notion 的 Sub-items）：平铺 / 嵌套（折叠在上一层下面）/ 只看上层 */
+function SubItemsPicker({ value, onPick }: { value: SubItems | undefined; onPick: (v: SubItems | undefined) => void }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const options: [SubItems | undefined, string][] = [
+    [undefined, t`平铺：子任务和上一层一样列出来`],
+    ["nested", t`嵌套：折叠在上一层下面`],
+    ["parents", t`只看上层：藏起子任务`],
+  ];
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        aria-label={t`子任务`}
+        title={t`子任务`}
+        className={cn(ICON_BTN, value && "text-ink")}
+      >
+        <ListTree size={14} />
+      </button>
+      {open && (
+        <Popover onClose={() => setOpen(false)} align="right" wide>
+          <p className="px-2 pb-1 pt-0.5 text-xs text-ink-3">
+            <Trans>子任务</Trans>
+          </p>
+          {options.map(([v, label]) => (
+            <button
+              key={v ?? "flat"}
+              type="button"
+              role="menuitemradio"
+              aria-checked={value === v}
+              className={MENU_ITEM}
+              onClick={() => {
+                setOpen(false);
+                if (v !== value) onPick(v);
+              }}
+            >
+              <span className="truncate">{label}</span>
+              {value === v && <Check size={12} className="shrink-0" />}
+            </button>
+          ))}
+        </Popover>
+      )}
+    </div>
+  );
+}
+
 /** 工具栏上的「N 列已隐藏」：点开可以把隐藏的列一列列显示回来 */
 function HiddenColumns({ hidden, label, onShow }: { hidden: ColumnId[]; label: (c: ColumnId) => string; onShow: (cols: ColumnId[]) => void }) {
   const { t } = useLingui();
@@ -420,9 +471,20 @@ export function TasksView({
   // 只勾了一个空间：新建任务、新建属性都在这个空间里
   const space = spaces.length === 1 ? spaces[0] : null;
   const [error, setError] = useState<string | null>(null);
-  const saved = active.startsWith("saved:") ? savedViews?.find((v) => `saved:${v.id}` === active) : undefined;
-  // 记住的命名视图被删了（或还没加载），就回到预设视图
-  const presetId: PresetId = saved ? "all" : PRESETS.some((p) => p.id === active) ? (active as PresetId) : "all";
+  // 删掉的预设视图（每人一份，存在 layouts 的 "*" 里）
+  const removedPresets = useMemo(() => layouts?.[ALL_VIEWS]?.removedPresets ?? [], [layouts]);
+  const shownPresets = useMemo(() => PRESETS.filter((p) => !removedPresets.includes(p.id)), [removedPresets]);
+  // 记住的命名视图被删了（或还没加载），就回到第一个预设视图；预设视图全删了就是第一个命名视图
+  const saved = active.startsWith("saved:")
+    ? savedViews?.find((v) => `saved:${v.id}` === active)
+    : !shownPresets.some((p) => p.id === active) && shownPresets.length === 0
+      ? savedViews?.[0]
+      : undefined;
+  const presetId: PresetId = saved
+    ? "all"
+    : shownPresets.some((p) => p.id === active)
+      ? (active as PresetId)
+      : (shownPresets[0]?.id ?? "all");
   const preset = PRESETS.find((p) => p.id === presetId)!;
   const viewKey = saved ? `saved:${saved.id}` : presetId;
   const [tableWidth, setTableWidth] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
@@ -746,8 +808,47 @@ export function TasksView({
     const name = views[index].name || t`未命名视图`;
     onSaveViews?.(views.filter((x) => x.id !== id));
     setEditing(false);
-    if (wasActive) setActive("all");
+    if (wasActive) setActive(shownPresets[0]?.id ?? "all");
     pushUndo(t`已删除视图「${name}」`, { kind: "views", prev, activate: wasActive ? `saved:${id}` : undefined });
+  };
+
+  /** 删掉预设视图 = 不再显示（存在 layouts 的 "*" 里，可以撤销，「+」里能加回来）；至少留一个视图 */
+  const canRemovePreset = !!onSaveLayouts && shownPresets.length + views.length > 1;
+  const removePreset = (id: PresetId) => {
+    const all = allLayouts[ALL_VIEWS];
+    saveAllLayouts(
+      { ...allLayouts, [ALL_VIEWS]: cleanLayout({ ...all, removedPresets: [...removedPresets, id] }) },
+      t`已删除视图「${presetLabel(id)}」`,
+    );
+    if (!saved && presetId === id) {
+      const next = shownPresets.find((p) => p.id !== id);
+      setActive(next ? next.id : views[0] ? `saved:${views[0].id}` : "all");
+    }
+  };
+  const restorePreset = (id: PresetId) => {
+    const all = allLayouts[ALL_VIEWS];
+    saveAllLayouts(
+      { ...allLayouts, [ALL_VIEWS]: cleanLayout({ ...all, removedPresets: removedPresets.filter((x) => x !== id) }) },
+      t`已加回视图「${presetLabel(id)}」`,
+    );
+    setActive(id);
+  };
+  /** 复制预设视图 = 新建一个命名视图，带上预设的筛选、排序、分组和列设置 */
+  const duplicatePreset = (id: PresetId) => {
+    const p = PRESETS.find((x) => x.id === id)!;
+    const l = allLayouts[id] ?? {};
+    const v: SavedView = {
+      ...newView(t`${presetLabel(id)} 副本`.slice(0, 60)),
+      kind: p.kind,
+      group: l.group ?? p.group,
+      sort: l.sort ?? p.sort.map((key) => ({ key, dir: "asc" as const })),
+      filter: { op: "and", rules: presetRules(id) },
+    };
+    onSaveViews?.([...views, v]);
+    const display: ViewLayout = { order: l.order, hidden: l.hidden, frozen: l.frozen, calc: l.calc, subItems: l.subItems };
+    if (display.order || display.hidden || display.frozen || display.calc || display.subItems)
+      onSaveLayouts?.({ ...allLayouts, [`saved:${v.id}`]: cleanLayout(display) });
+    setActive(`saved:${v.id}`);
   };
 
   useEffect(() => {
@@ -783,6 +884,7 @@ export function TasksView({
     view: viewActions,
     levelNames: levelNames ?? {},
     saveLevelNames: onSaveLevelNames,
+    subItems: layout.subItems,
   };
 
   // 详情抽屉：全部属性（不管这个视图隐藏了哪些列；「删除属性」删掉的内置列不显示），按这个视图的列顺序
@@ -794,17 +896,18 @@ export function TasksView({
     [properties, layout.order, layouts],
   );
 
-  const rows = useMemo(
-    () =>
-      !tasks
-        ? []
-        : saved
-          ? applySavedView(tasks, saved, spaces, today, defs)
-          : layout.sort
-            ? sortByRules(applyPreset(tasks, preset, spaces, presetEnv), layout.sort, defs)
-            : applyPreset(tasks, preset, spaces, presetEnv),
-    [tasks, saved, preset, spaces, today, layout.sort, defs, presetEnv],
-  );
+  const rows = useMemo(() => {
+    if (!tasks) return [];
+    const shown = saved
+      ? applySavedView(tasks, saved, spaces, today, defs)
+      : layout.sort
+        ? sortByRules(applyPreset(tasks, preset, spaces, presetEnv), layout.sort, defs)
+        : applyPreset(tasks, preset, spaces, presetEnv);
+    // 「只看上层」：上一层也是任务的（子任务）不列出来
+    if (layout.subItems !== "parents") return shown;
+    const ids = new Set(tasks.map((x) => x._id));
+    return shown.filter((x) => !isSubItem(x, ids));
+  }, [tasks, saved, preset, spaces, today, layout.sort, layout.subItems, defs, presetEnv]);
 
   return (
     <main className="flex min-h-dvh flex-col px-6 py-10 md:px-10">
@@ -828,21 +931,24 @@ export function TasksView({
         {/* 像 Notion：一条横线上左边是视图标签（选中的下面有一道线），右边是这个视图的操作和空间筛选 */}
         <div className="flex flex-wrap items-end gap-x-4 border-b border-line">
           <nav className="-mb-px flex flex-wrap items-end" aria-label={t`视图`}>
-            {PRESETS.map((p) => (
-              <button
+            {shownPresets.map((p) => (
+              <ViewTab
                 key={p.id}
-                type="button"
-                aria-pressed={!saved && p.id === presetId}
-                onClick={() => setActive(p.id)}
-                className={tabClass(!saved && p.id === presetId)}
-              >
-                {presetLabel(p.id)}
-              </button>
+                name={presetLabel(p.id)}
+                active={!saved && p.id === presetId}
+                onSelect={() => setActive(p.id)}
+                actions={
+                  onSaveViews && {
+                    duplicate: () => duplicatePreset(p.id),
+                    remove: canRemovePreset ? () => removePreset(p.id) : undefined,
+                  }
+                }
+              />
             ))}
             {views.map((v) => (
               <ViewTab
                 key={v.id}
-                view={v}
+                name={v.name}
                 active={saved?.id === v.id}
                 onSelect={() => setActive(`saved:${v.id}`)}
                 actions={
@@ -853,15 +959,17 @@ export function TasksView({
                       setEditing(true);
                     },
                     duplicate: () => duplicateView(v),
-                    remove: () => deleteView(v.id),
+                    remove: shownPresets.length + views.length > 1 ? () => deleteView(v.id) : undefined,
                   }
                 }
               />
             ))}
             {onSaveViews && (
-              <button type="button" onClick={addView} aria-label={t`新建视图`} title={t`新建视图`} className={cn(ICON_BTN, "mb-1.5 ml-1")}>
-                <Plus size={14} />
-              </button>
+              <AddViewButton
+                removed={PRESETS.filter((p) => removedPresets.includes(p.id)).map((p) => ({ id: p.id, label: presetLabel(p.id) }))}
+                onAdd={addView}
+                onRestore={(id) => restorePreset(id as PresetId)}
+              />
             )}
           </nav>
           <div className="ml-auto flex items-center gap-1 pb-1.5">
@@ -880,6 +988,12 @@ export function TasksView({
               <button type="button" onClick={undoLast} aria-label={t`撤销：${undoStack.at(-1)!.label}`} title={t`撤销：${undoStack.at(-1)!.label}（⌘Z）`} className={ICON_BTN}>
                 <Undo2 size={14} />
               </button>
+            )}
+            {kind === "table" && onSaveLayouts && (
+              <SubItemsPicker
+                value={layout.subItems}
+                onPick={(v) => setLayout({ subItems: v }, v === "nested" ? t`子任务：嵌套显示` : v === "parents" ? t`子任务：只看上层` : t`子任务：平铺`)}
+              />
             )}
             {kind === "table" && onSaveLayouts && hiddenHere.length > 0 && <HiddenColumns hidden={hiddenHere} label={columnLabel} onShow={showColumns} />}
             {saved && onSaveViews && (
@@ -993,6 +1107,8 @@ type Ctx = {
   levelNames: Record<string, Record<string, string>>;
   /** 改层级的名字（不能保存时为空，只能看） */
   saveLevelNames?: (workspaceId: string, names: Record<string, string>) => void;
+  /** 子任务怎么显示（不设 = 平铺） */
+  subItems?: SubItems;
 };
 
 type Grid = {
@@ -1756,6 +1872,24 @@ function groupOrder(ctx: Ctx, group: GroupBy): string[] | undefined {
   return [...people.map((p) => p.userId), AI_ASSIGNEE];
 }
 
+const EXPANDED_KEY = "tasks.expanded";
+function loadExpanded(): ReadonlySet<string> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(EXPANDED_KEY) ?? "[]");
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+function saveExpanded(ids: ReadonlySet<string>) {
+  try {
+    // 只存 id，最多 500 个（最近展开的在后面）
+    localStorage.setItem(EXPANDED_KEY, JSON.stringify([...ids].slice(-500)));
+  } catch {
+    /* 存不了就只在这次打开里有效 */
+  }
+}
+
 function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy }) {
   const groups = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs);
   // 分组可以折叠（像 Notion 的 ▼ LYC）
@@ -1765,6 +1899,16 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
       const next = new Set(c);
       if (next.has(key)) next.delete(key);
       else next.add(key);
+      return next;
+    });
+  // 嵌套显示时哪些任务展开了（记在这台设备上，刷新后还在）
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(loadExpanded);
+  const toggleRow = (id: string) =>
+    setExpanded((c) => {
+      const next = new Set(c);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      saveExpanded(next);
       return next;
     });
   // 换空间时回到最左边（不然新空间一打开标题列在屏幕外）
@@ -1798,7 +1942,12 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
                 </button>
               )}
               {!shut && group !== "none" && <HeaderRow ctx={ctx} />}
-              {!shut && g.tasks.map((task) => <TaskRow key={task._id} ctx={ctx} task={task} />)}
+              {!shut &&
+                (ctx.subItems === "nested"
+                  ? nestRows(g.tasks, expanded).map(({ task, level, kids }) => (
+                      <TaskRow key={task._id} ctx={ctx} task={task} nest={{ level, kids, open: expanded.has(task._id), onToggle: () => toggleRow(task._id) }} />
+                    ))
+                  : g.tasks.map((task) => <TaskRow key={task._id} ctx={ctx} task={task} />))}
               {!shut && <AddRow ctx={ctx} group={group} groupKey={g.key} />}
               {!shut && <CalcRow ctx={ctx} tasks={g.tasks} />}
             </div>
@@ -2203,9 +2352,32 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
   };
 }
 
-function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
+type Nest = { level: number; kids: number; open: boolean; onToggle: () => void };
+
+function TaskRow({ ctx, task, nest }: { ctx: Ctx; task: Task; nest?: Nest }) {
+  const { t } = useLingui();
   const cells = useTaskCells(ctx, task);
   const cell = CELL;
+  // 嵌套显示：标题前面缩进 + 展开箭头（有子任务时），旁边是子任务数
+  const prefix = nest && (
+    <>
+      <span aria-hidden className="shrink-0" style={{ width: nest.level * 20 }} />
+      {nest.kids > 0 ? (
+        <button
+          type="button"
+          aria-expanded={nest.open}
+          aria-label={nest.open ? t`收起子任务` : t`展开子任务（${nest.kids} 项）`}
+          title={nest.open ? t`收起子任务` : t`展开子任务（${nest.kids} 项）`}
+          onClick={nest.onToggle}
+          className="grid size-5 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-line/60 hover:text-ink"
+        >
+          <ChevronRight size={14} className={cn("transition-transform duration-150 motion-reduce:transition-none", nest.open && "rotate-90")} />
+        </button>
+      ) : (
+        <span aria-hidden className="size-5 shrink-0" />
+      )}
+    </>
+  );
   return (
     <div
       role="row"
@@ -2224,7 +2396,13 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
         }
         return (
           <div key={id} role="cell" className={cn(cells[id][0], sticky?.className)} style={sticky?.style}>
+            {id === "title" && prefix}
             {cells[id][1]}
+            {id === "title" && nest && nest.kids > 0 && !nest.open && (
+              <span className="shrink-0 font-mono text-xs text-ink-3" title={t`${nest.kids} 个子任务`}>
+                {nest.kids}
+              </span>
+            )}
           </div>
         );
       })}
@@ -2554,36 +2732,93 @@ function Picker({
 }
 
 type ViewTabActions = {
-  rename: (name: string) => void;
-  edit: () => void;
+  /** 预设视图没有改名、编辑（复制一份再改） */
+  rename?: (name: string) => void;
+  edit?: () => void;
   duplicate: () => void;
-  remove: () => void;
+  /** 不传：不能删（只剩这一个视图时） */
+  remove?: () => void;
 };
+
+/** 视图标签后面的「+」：没有删掉的预设视图时直接新建；有的话弹出菜单，可以新建，也可以把删掉的加回来 */
+function AddViewButton({ removed, onAdd, onRestore }: { removed: { id: string; label: string }[]; onAdd: () => void; onRestore: (id: string) => void }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative mb-1.5 ml-1">
+      <button
+        type="button"
+        onClick={() => (removed.length ? setOpen((o) => !o) : onAdd())}
+        aria-haspopup={removed.length ? "menu" : undefined}
+        aria-expanded={removed.length ? open : undefined}
+        aria-label={t`新建视图`}
+        title={t`新建视图`}
+        className={ICON_BTN}
+      >
+        <Plus size={14} />
+      </button>
+      {open && (
+        <Popover onClose={() => setOpen(false)}>
+          <button
+            type="button"
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={() => {
+              setOpen(false);
+              onAdd();
+            }}
+          >
+            <Trans>新建视图</Trans>
+            <Plus size={12} className="text-ink-3" />
+          </button>
+          <div className="my-1 h-px bg-line" />
+          <p className="px-2 pb-1 pt-0.5 text-xs text-ink-3">
+            <Trans>加回删掉的视图</Trans>
+          </p>
+          {removed.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              role="menuitem"
+              className={MENU_ITEM}
+              onClick={() => {
+                setOpen(false);
+                onRestore(r.id);
+              }}
+            >
+              <span className="truncate">{r.label}</span>
+            </button>
+          ))}
+        </Popover>
+      )}
+    </div>
+  );
+}
 
 /**
  * 命名视图的标签。像 Notion：点已选中的标签（或右键）弹出菜单，可以改名、编辑、复制、删除。
  */
 function ViewTab({
-  view,
+  name: viewName,
   active,
   onSelect,
   actions,
 }: {
-  view: SavedView;
+  name: string;
   active: boolean;
   onSelect: () => void;
   actions?: ViewTabActions | false;
 }) {
   const { t } = useLingui();
   const [menu, setMenu] = useState(false);
-  const [name, setName] = useState(view.name);
+  const [name, setName] = useState(viewName);
   const close = () => {
     const next = name.trim().slice(0, 60);
-    if (actions && next && next !== view.name) actions.rename(next);
+    if (actions && actions.rename && next && next !== viewName) actions.rename(next);
     setMenu(false);
   };
   const open = () => {
-    setName(view.name);
+    setName(viewName);
     setMenu(true);
   };
   const run = (fn: () => void) => () => {
@@ -2597,7 +2832,7 @@ function ViewTab({
         aria-pressed={active}
         aria-haspopup={actions ? "menu" : undefined}
         aria-expanded={actions ? menu : undefined}
-        title={actions && active ? t`再点一次：改名、复制、删除` : undefined}
+        title={actions && active ? (actions.rename ? t`再点一次：改名、复制、删除` : t`再点一次：复制、删除`) : undefined}
         onClick={() => {
           if (!active) onSelect();
           else if (actions && menu) close();
@@ -2611,35 +2846,43 @@ function ViewTab({
         }}
         className={cn(tabClass(active), "inline-flex max-w-44 items-center gap-1")}
       >
-        <span className="truncate">{view.name || t`未命名视图`}</span>
+        <span className="truncate">{viewName || t`未命名视图`}</span>
         {active && actions && <ChevronDown size={12} className="shrink-0 text-ink-3" />}
       </button>
       {menu && actions && (
         <Popover onClose={close}>
-          <input
-            autoFocus
-            value={name}
-            aria-label={t`视图名称`}
-            onChange={(e) => setName(e.target.value.slice(0, 60))}
-            onFocus={(e) => e.target.select()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") close();
-            }}
-            className="mb-1 w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink outline-none focus:border-accent"
-          />
-          <button type="button" role="menuitem" className={MENU_ITEM} onClick={run(actions.edit)}>
-            <Trans>编辑视图</Trans>
-            <SlidersHorizontal size={12} className="text-ink-3" />
-          </button>
+          {actions.rename && (
+            <input
+              autoFocus
+              value={name}
+              aria-label={t`视图名称`}
+              onChange={(e) => setName(e.target.value.slice(0, 60))}
+              onFocus={(e) => e.target.select()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") close();
+              }}
+              className="mb-1 w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink outline-none focus:border-accent"
+            />
+          )}
+          {actions.edit && (
+            <button type="button" role="menuitem" className={MENU_ITEM} onClick={run(actions.edit)}>
+              <Trans>编辑视图</Trans>
+              <SlidersHorizontal size={12} className="text-ink-3" />
+            </button>
+          )}
           <button type="button" role="menuitem" className={MENU_ITEM} onClick={run(actions.duplicate)}>
             <Trans>复制视图</Trans>
             <Copy size={12} className="text-ink-3" />
           </button>
-          <div className="my-1 h-px bg-line" />
-          <button type="button" role="menuitem" className={cn(MENU_ITEM, "hover:text-danger")} onClick={run(actions.remove)}>
-            <Trans>删除视图</Trans>
-            <Trash2 size={12} />
-          </button>
+          {actions.remove && (
+            <>
+              <div className="my-1 h-px bg-line" />
+              <button type="button" role="menuitem" className={cn(MENU_ITEM, "hover:text-danger")} onClick={run(actions.remove)}>
+                <Trans>删除视图</Trans>
+                <Trash2 size={12} />
+              </button>
+            </>
+          )}
         </Popover>
       )}
     </div>
