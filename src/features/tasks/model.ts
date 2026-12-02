@@ -20,7 +20,8 @@ export type Task = {
   title: string;
   type: string;
   workspaceId: string;
-  status: Status;
+  /** 没设状态的任务（type = task）没有 */
+  status?: Status;
   assigneeId?: string;
   priority?: Priority;
   startDate?: string;
@@ -112,7 +113,8 @@ export function compareTasks(a: Task, b: Task, key: SortKey, defs?: PropDefs): n
   }
   switch (key) {
     case "status":
-      return STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status);
+      // 没有状态的排最后
+      return statusRank(a.status) - statusRank(b.status);
     case "priority":
       // 没有优先级排最后
       return (a.priority ? PRIORITIES.indexOf(a.priority) : 9) - (b.priority ? PRIORITIES.indexOf(b.priority) : 9);
@@ -156,6 +158,8 @@ export function sortTasks(tasks: readonly Task[], keys: readonly SortKey[], defs
   });
 }
 
+const statusRank = (s: Status | undefined) => (s ? STATUS_ORDER.indexOf(s) : STATUS_ORDER.length);
+
 /** 分组的键；没有值的统一用 "" */
 export function groupKey(t: Task, by: GroupBy, defs?: PropDefs): string {
   if (isPropKey(by)) {
@@ -166,7 +170,7 @@ export function groupKey(t: Task, by: GroupBy, defs?: PropDefs): string {
     case "assignee":
       return t.assigneeId ?? "";
     case "status":
-      return t.status;
+      return t.status ?? "";
     case "workspace":
       return t.workspaceId;
     case "priority":

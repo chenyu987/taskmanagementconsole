@@ -2508,18 +2508,19 @@ const STATUS_GROUPED: [StatusGroup, Status[]][] = [
   ["done", ["done", "cancelled"]],
 ];
 
-function StatusPicker({ status, onPick }: { status: Status; onPick: (s: Status) => void }) {
+/** status 为空：没设状态的任务，格子空着，点开可以选 */
+function StatusPicker({ status, onPick }: { status: Status | undefined; onPick: (s: Status) => void }) {
   const { t } = useLingui();
   return (
     <Picker
-      label={<StatusChip status={status} tag />}
+      label={status ? <StatusChip status={status} tag /> : null}
       ariaLabel={t`状态`}
       sections={STATUS_GROUPED.map(([g, list]) => ({
         title: statusGroupLabel(g),
         options: list.map((s) => ({ value: s, label: <StatusChip status={s} /> })),
       }))}
       options={[]}
-      value={status}
+      value={status ?? null}
       onPick={(v) => v && onPick(v as Status)}
     />
   );

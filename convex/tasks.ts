@@ -31,11 +31,25 @@ export const list = authedQuery({
 
     const rows = [];
     for (const workspaceId of ctx.viewer.workspaceIds) {
+      const batches: Doc<"nodes">[][] = [];
       for (const status of STATUSES) {
-        const nodes = await ctx.db
-          .query("nodes")
-          .withIndex("by_workspace_status", (q) => q.eq("workspaceId", workspaceId).eq("status", status))
-          .collect();
+        batches.push(
+          await ctx.db
+            .query("nodes")
+            .withIndex("by_workspace_status", (q) => q.eq("workspaceId", workspaceId).eq("status", status))
+            .collect(),
+        );
+      }
+      // 没设状态的任务（type = task）也列出来，状态那格空着（LYC 2026-12-03：状态由自己定，不替他填）
+      batches.push(
+        (
+          await ctx.db
+            .query("nodes")
+            .withIndex("by_workspace_type", (q) => q.eq("workspaceId", workspaceId).eq("type", "task"))
+            .collect()
+        ).filter((n) => n.status === undefined),
+      );
+      for (const nodes of batches) {
         for (const n of nodes) {
           if (n.deletedAt !== undefined) continue;
           docs.set(n._id, n);
@@ -96,7 +110,7 @@ export const list = authedQuery({
             title: n.title,
             type: n.type,
             workspaceId: n.workspaceId,
-            status: n.status!,
+            status: n.status,
             assigneeId: n.assigneeId,
             priority: n.priority,
             startDate: n.startDate,

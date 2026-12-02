@@ -77,7 +77,7 @@ export function TaskDetailView({
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold leading-7 text-ink">{task.title || t`（无标题）`}</h2>
           <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-3">
-            <span>{statusLabel(task.status)}</span>
+            {task.status && <span>{statusLabel(task.status)}</span>}
             {assignee && <span>{assignee}</span>}
             {space && <span>{space}</span>}
             {task.project && <span>{task.project.title}</span>}

@@ -92,7 +92,7 @@ export const isGroup = (r: FilterRule | FilterGroup): r is FilterGroup => "rules
 function fieldValue(t: Task, field: Exclude<FilterField, PropKey>): string {
   switch (field) {
     case "status":
-      return t.status;
+      return t.status ?? "";
     case "assignee":
       return t.assigneeId ?? "";
     case "workspace":

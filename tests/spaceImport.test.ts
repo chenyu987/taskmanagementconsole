@@ -60,3 +60,31 @@ describe("spaceImport.importSpace", () => {
     );
   });
 });
+
+describe("spaceImport.clearStatuses + 任务表里没有状态的任务", () => {
+  test("清掉这个空间的状态 / 优先级 / 负责人 / 进度；任务仍在任务表里，状态为空；别的空间不动", async () => {
+    const { t, lyc, cxuq } = await setup();
+    const res = await t.mutation(internal.spaceImport.importSpace, TREE);
+    const before = (await lyc.query(api.tasks.list, {})).filter((x) => x.workspaceId !== res.workspaceId);
+
+    const out = await t.mutation(internal.spaceImport.clearStatuses, { email: LYC.email, spaceName: "分层" });
+    expect(out).toEqual({ nodes: 4, cleared: 4 });
+
+    const tasks = await lyc.query(api.tasks.list, {});
+    const mine = tasks.filter((x) => x.workspaceId === res.workspaceId);
+    // type = task 的两项（睡眠、运动）留在任务表里，状态为空；精力是 project，没有状态就不进任务表
+    expect(mine.map((x) => x.title).sort()).toEqual(["睡眠", "运动"]);
+    for (const x of mine) {
+      expect(x.status).toBeUndefined();
+      expect(x.priority).toBeUndefined();
+      expect(x.assigneeId).toBeUndefined();
+    }
+    expect(tasks.filter((x) => x.workspaceId !== res.workspaceId)).toEqual(before);
+    const outline = await lyc.query(api.nodes.outline, {});
+    expect(outline.nodes.filter((n) => n.workspaceId === res.workspaceId).every((n) => n.rollup === undefined)).toBe(true);
+
+    // cxuq 的任务表里没有这个空间的东西
+    expect((await cxuq.query(api.tasks.list, {})).some((x) => x.workspaceId === res.workspaceId)).toBe(false);
+    await expectError(t.mutation(internal.spaceImport.clearStatuses, { email: LYC.email, spaceName: "没有这个" }), "NOT_FOUND");
+  });
+});

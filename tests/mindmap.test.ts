@@ -1,6 +1,6 @@
 import ELK from "elkjs/lib/elk.bundled.js";
 import { describe, expect, test } from "vitest";
-import { autoLayout, canDropOn, centerOnServes, mapItems, mergeManual, subtreeIds, wrapLines, type Size } from "../src/features/graph/mindmap";
+import { autoLayout, canDropOn, centerOnServes, mapItems, mergeManual, subtreeIds, treeLayout, balancedWrap, wrapLines, type Size } from "../src/features/graph/mindmap";
 import { buildTree, VIRTUAL_ROOT, type OutlineNode } from "../src/features/outline/tree";
 
 /** 思维导图的纯函数：展开、左右分边、拖放规则、自动布局 + 手动坐标 */
@@ -187,4 +187,36 @@ describe("wrapLines（树状图的长标题换行）", () => {
     const r = wrapLines("持续认识新人 App/Social", 14, 400, false, 120);
     expect(r.lines).toBe(2);
   });
+});
+
+describe("treeLayout（树状图：对称、整齐）", () => {
+  const it = (id: string, parentId: string | null, depth: number) => ({ id, node: null, parentId, side: "down" as const, depth, childCount: 0, collapsed: false });
+  const center = (pos: Map<string, { x: number }>, id: string) => pos.get(id)!.x + 20;
+
+  test("每个节点在子节点正中间；同一行一样的 y", () => {
+    const items = [it("root", null, 0), it("a", "root", 1), it("a1", "a", 2), it("a2", "a", 2), it("a3", "a", 2), it("b", "root", 1)];
+    const sizes = new Map(items.map((i) => [i.id, { width: 40, height: 30 }]));
+    const pos = treeLayout(items, sizes);
+    expect(center(pos, "a")).toBeCloseTo((center(pos, "a1") + center(pos, "a3")) / 2);
+    expect(center(pos, "root")).toBeCloseTo((center(pos, "a") + center(pos, "b")) / 2);
+    expect(new Set(["a1", "a2", "a3"].map((id) => pos.get(id)!.y)).size).toBe(1);
+    expect(pos.get("a1")!.y - pos.get("a")!.y).toBe(30 + 64);
+  });
+
+  test("几项一起汇到同一个节点：并排成一块，汇到的节点在块的正中间", () => {
+    // root 下面 p、q、r；x 挂在 q 下面，p、r 也指向 x
+    const items = [it("root", null, 0), it("p", "root", 1), it("q", "root", 1), it("x", "q", 2), it("x1", "x", 3), it("x2", "x", 3), it("r", "root", 1)];
+    const sizes = new Map(items.map((i) => [i.id, { width: 40, height: 30 }]));
+    const pos = treeLayout(items, sizes, [["p", "x"], ["r", "x"]]);
+    // p、q、r 挨着（间距 16），x 在 p 和 r 的正中间
+    expect(pos.get("q")!.x - pos.get("p")!.x).toBe(56);
+    expect(pos.get("r")!.x - pos.get("q")!.x).toBe(56);
+    expect(center(pos, "x")).toBeCloseTo((center(pos, "p") + center(pos, "r")) / 2);
+  });
+});
+
+test("balancedWrap：各行差不多长，不留一个字的尾巴", () => {
+  // 测试环境：汉字 14px 一个
+  expect(wrapLines("一二三四五六七八九", 14, 400, false, 112)).toEqual({ lines: 2, width: 112 });
+  expect(balancedWrap("一二三四五六七八九", 14, 400, false, 112)).toEqual({ lines: 2, width: 70 });
 });

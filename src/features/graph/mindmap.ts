@@ -89,8 +89,8 @@ export function textWidth(text: string, px: number, weight = 400, display = fals
   return Math.ceil(w);
 }
 
-/** 树状图里标题一行最多这么宽（约 6 个汉字），长了换行，节点变成块状（LYC 2026-12-03：像手绘图那样，整张图不要太宽） */
-export const WRAP_WIDTH = 92;
+/** 树状图里标题一行最多这么宽（约 8 个汉字），长了换行，节点变成块状（LYC 2026-12-03：像手绘图那样，整张图不要太宽） */
+export const WRAP_WIDTH = 112;
 /** 换行时最多几行，再多截断 */
 export const WRAP_LINES = 4;
 const LINE_HEIGHT = 20;
@@ -113,6 +113,23 @@ export function wrapLines(text: string, px: number, weight: number, display: boo
   return { lines: out.length, width: Math.max(...out.map((l) => textWidth(l, px, weight, display))) };
 }
 
+/**
+ * 换行但各行差不多长（不出现「日常公司工 / 作」这种最后一行只剩一个字）：
+ * 行数和按上限断行一样，宽度取能保持这个行数的最小值。
+ */
+export function balancedWrap(text: string, px: number, weight: number, display: boolean, max: number): { lines: number; width: number } {
+  const full = wrapLines(text, px, weight, display, max);
+  if (full.lines <= 1) return full;
+  let lo = 0;
+  let hi = full.width;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) / 2;
+    if (wrapLines(text, px, weight, display, mid).lines > full.lines) lo = mid;
+    else hi = mid;
+  }
+  return wrapLines(text, px, weight, display, Math.ceil(hi));
+}
+
 /** 节点的尺寸：标题 + 状态点 + 进度数字 + 折叠按钮的位置，超长截断（wrap：树状图里换行成块状） */
 export function itemSize(it: MapItem, display: (n: OutlineNode) => boolean, wrap = false): Size {
   if (it.depth === 0) {
@@ -128,7 +145,7 @@ export function itemSize(it: MapItem, display: (n: OutlineNode) => boolean, wrap
   const title = n.title || "（无标题）";
   const px = big ? 15 : 14;
   const weight = big ? 600 : 400;
-  const lines = wrap ? wrapLines(title, px, weight, big, WRAP_WIDTH) : { lines: 1, width: textWidth(title, px, weight, big) };
+  const lines = wrap ? balancedWrap(title, px, weight, big, WRAP_WIDTH) : { lines: 1, width: textWidth(title, px, weight, big) };
   let w = Math.min(lines.width, wrap ? WRAP_WIDTH : Infinity) + 28;
   if (n.status) w += 18;
   if (n.rollup) w += textWidth(`${n.rollup.done}/${n.rollup.total}`, 11) + 10;
@@ -157,28 +174,37 @@ const LAYOUT_OPTIONS = {
   "elk.edgeRouting": "SPLINES",
 };
 
-const TREE_OPTIONS = {
-  ...LAYOUT_OPTIONS,
-  "elk.direction": "DOWN",
-  "elk.layered.spacing.nodeNodeBetweenLayers": String(TREE_GAP),
-  "elk.spacing.nodeNode": "16",
-};
 
 /**
  * 自动布局：返回每个节点左上角的坐标（根节点的中心在 (0, 0)）。
  * 左右两边各算一次（都从左到右），左边的结果再镜像过去。
  */
-export async function autoLayout(elk: Elk, items: readonly MapItem[], sizes: ReadonlyMap<string, Size>): Promise<Map<string, Point>> {
+export async function autoLayout(
+  elk: Elk,
+  items: readonly MapItem[],
+  sizes: ReadonlyMap<string, Size>,
+  /** 「同时服务于」[from, to]：树状图里同一个父节点下一起汇到某个节点的几项当成一块排 */
+  serves: readonly (readonly [string, string])[] = [],
+): Promise<Map<string, Point>> {
   const root = items[0];
   const pos = new Map<string, Point>();
   const rs = sizes.get(root.id)!;
   pos.set(root.id, { x: -rs.width / 2, y: -rs.height / 2 });
-  for (const side of ["right", "left", "down", "up"] as const) {
+  // 树状图自己排（对称、整齐，像手绘的分层图），不用 ELK
+  for (const side of ["down", "up"] as const) {
+    if (!items.some((it) => it.side === side)) continue;
+    for (const [id, p] of treeLayout(items, sizes, serves)) {
+      if (id === root.id) continue;
+      const s = sizes.get(id)!;
+      pos.set(id, { x: p.x, y: side === "up" ? -p.y - s.height : p.y });
+    }
+  }
+  for (const side of ["right", "left"] as const) {
     const part = items.filter((it) => it.side === side);
     if (part.length === 0) continue;
     const graph: ElkNode = {
       id: "g",
-      layoutOptions: side === "down" || side === "up" ? TREE_OPTIONS : LAYOUT_OPTIONS,
+      layoutOptions: LAYOUT_OPTIONS,
       children: [root, ...part].map((it) => ({ id: it.id, ...sizes.get(it.id)! })),
       edges: part.map((it) => ({ id: `e:${it.id}`, sources: [it.parentId!], targets: [it.id] })),
     };
@@ -193,10 +219,114 @@ export async function autoLayout(elk: Elk, items: readonly MapItem[], sizes: Rea
       const s = sizes.get(it.id)!;
       const x = (c.x ?? 0) - cx;
       const y = (c.y ?? 0) - cy;
-      pos.set(it.id, { x: side === "left" ? -x - s.width : x, y: side === "up" ? -y - s.height : y });
+      pos.set(it.id, { x: side === "left" ? -x - s.width : x, y });
     }
   }
   return pos;
+}
+
+/** 树状图里同一行相邻两项的间距；不同父节点的两组之间多留一点，看得出是两组 */
+const SIB_GAP = 16;
+const GROUP_GAP = 32;
+
+/**
+ * 树状图的布局（往下长；往上长由调用方上下镜像）。返回左上角坐标，根的中心在 (0, 0)。
+ * - 每一行一样高（同一行的节点由调用方统一成这一行最高的高度），行与行之间隔 TREE_GAP。
+ * - 每个节点在它的子节点正中间（第一个和最后一个子节点的中点），整棵树左右对称，像手绘的分层图。
+ * - 一个节点的父节点 P 和「同时服务于」它的几项是兄弟时（底层几项一起汇到上一层的一个节点），
+ *   这几项当成一块：并排放在一起，块的正中间对着它们的子孙。
+ */
+export function treeLayout(
+  items: readonly MapItem[],
+  sizes: ReadonlyMap<string, Size>,
+  serves: readonly (readonly [string, string])[] = [],
+): Map<string, Point> {
+  const root = items[0];
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const kids = new Map<string, MapItem[]>();
+  for (const it of items) if (it.parentId && byId.has(it.parentId)) kids.set(it.parentId, [...(kids.get(it.parentId) ?? []), it]);
+
+  // 块：P + 和 P 同一个父节点、也指向 P 的子节点 X 的那几项
+  const cluster = new Map<string, string>();
+  for (const [from, to] of serves) {
+    const x = byId.get(to);
+    const p = x?.parentId ? byId.get(x.parentId) : undefined;
+    const f = byId.get(from);
+    if (!p || !f || f.id === p.id || f.parentId !== p.parentId || !p.parentId) continue;
+    const key = cluster.get(p.id) ?? p.id;
+    if (cluster.has(f.id) && cluster.get(f.id) !== key) continue;
+    cluster.set(p.id, key);
+    cluster.set(f.id, key);
+  }
+  type Unit = { members: MapItem[]; children: MapItem[] };
+  const unitsOf = (list: readonly MapItem[]): Unit[] => {
+    const out: Unit[] = [];
+    const seen = new Set<string>();
+    for (const it of list) {
+      if (seen.has(it.id)) continue;
+      const key = cluster.get(it.id);
+      const members = key ? list.filter((o) => cluster.get(o.id) === key) : [it];
+      for (const m of members) seen.add(m.id);
+      out.push({ members, children: members.flatMap((m) => kids.get(m.id) ?? []) });
+    }
+    return out;
+  };
+
+  // 每一行的高度和顶边
+  const rowH = new Map<number, number>();
+  for (const it of items) rowH.set(it.depth, Math.max(rowH.get(it.depth) ?? 0, sizes.get(it.id)!.height));
+  const rowTop = new Map<number, number>();
+  let y = 0;
+  for (let d = 0; rowH.has(d); d++) {
+    rowTop.set(d, y);
+    y += rowH.get(d)! + TREE_GAP;
+  }
+
+  const rowWidth = (u: Unit) => u.members.reduce((w, m) => w + sizes.get(m.id)!.width, 0) + SIB_GAP * (u.members.length - 1);
+  const gap = (a: Unit, b: Unit) => (a.children.length || b.children.length ? GROUP_GAP : SIB_GAP);
+  const widthMemo = new Map<Unit, number>();
+  const childUnits = new Map<Unit, Unit[]>();
+  const kidsOf = (u: Unit) => {
+    if (!childUnits.has(u)) childUnits.set(u, unitsOf(u.children));
+    return childUnits.get(u)!;
+  };
+  const spanOf = (list: Unit[]) => list.reduce((w, k, i) => w + width(k) + (i ? gap(list[i - 1], k) : 0), 0);
+  const width = (u: Unit): number => {
+    if (!widthMemo.has(u)) widthMemo.set(u, Math.max(rowWidth(u), spanOf(kidsOf(u))));
+    return widthMemo.get(u)!;
+  };
+
+  const pos = new Map<string, Point>();
+  const place = (u: Unit, left: number) => {
+    const w = width(u);
+    const ks = kidsOf(u);
+    let center = left + w / 2;
+    if (ks.length) {
+      let x = left + (w - spanOf(ks)) / 2;
+      const centers: number[] = [];
+      for (let i = 0; i < ks.length; i++) {
+        if (i) x += gap(ks[i - 1], ks[i]);
+        centers.push(place(ks[i], x));
+        x += width(ks[i]);
+      }
+      center = (centers[0] + centers[centers.length - 1]) / 2;
+    }
+    const rw = rowWidth(u);
+    let x = Math.min(Math.max(center - rw / 2, left), left + w - rw);
+    for (const m of u.members) {
+      const s = sizes.get(m.id)!;
+      pos.set(m.id, { x, y: rowTop.get(m.depth)! + (rowH.get(m.depth)! - s.height) / 2 });
+      x += s.width + SIB_GAP;
+    }
+    return x - SIB_GAP - rw / 2;
+  };
+  place({ members: [root], children: kids.get(root.id) ?? [] }, 0);
+
+  const r = pos.get(root.id)!;
+  const rs = sizes.get(root.id)!;
+  const dx = r.x + rs.width / 2;
+  const dy = r.y + rs.height / 2;
+  return new Map([...pos].map(([id, p]) => [id, { x: p.x - dx, y: p.y - dy }]));
 }
 
 /**

@@ -107,3 +107,44 @@ export const importSpace = internalMutation({
     return { workspaceId, rootNodeId: byKey.get(root.key)!._id, nodes: byKey.size, links: links.length };
   },
 });
+
+/**
+ * 清掉一个空间里所有节点的状态、优先级、负责人和开始 / 完成时间，进度汇总一起清掉。只能在命令行运行（internal）：
+ *
+ *   npx convex run --prod spaceImport:clearStatuses '{"email":"…","spaceName":"…"}'
+ *
+ * LYC 2026-12-03：导入「人生系统」时状态是替他填的，他没定义过，应该没有。只动这个人自己的、叫这个名字的空间。
+ */
+export const clearStatuses = internalMutation({
+  args: { email: v.string(), spaceName: v.string() },
+  handler: async (ctx, { email: rawEmail, spaceName }) => {
+    const email = normalizeEmail(rawEmail);
+    const mine = await ctx.db
+      .query("memberships")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .collect();
+    let workspaceId: Id<"workspaces"> | null = null;
+    for (const m of mine) if (m.userId && (await ctx.db.get(m.workspaceId))?.name === spaceName.trim()) workspaceId = m.workspaceId;
+    if (!workspaceId) throw new ConvexError({ code: "NOT_FOUND" });
+    const nodes = await ctx.db
+      .query("nodes")
+      .withIndex("by_workspace_path", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    let cleared = 0;
+    for (const n of nodes) {
+      const had = n.status !== undefined || n.priority !== undefined || n.assigneeId !== undefined || n.rollup !== undefined;
+      if (!had) continue;
+      await ctx.db.patch(n._id, {
+        status: undefined,
+        priority: undefined,
+        assigneeId: undefined,
+        startedAt: undefined,
+        completedAt: undefined,
+        rollup: undefined,
+        updatedAt: Date.now(),
+      });
+      cleared++;
+    }
+    return { nodes: nodes.length, cleared };
+  },
+});

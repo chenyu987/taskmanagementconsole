@@ -125,7 +125,7 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
     return () => fonts.removeEventListener("loadingdone", bump);
   }, []);
   const sizes = useMemo(
-    () => new Map<string, Size>(items.map((it) => [it.id, itemSize(it, isDisplay, mode === "tree")])),
+    () => new Map<string, Size>(sameRowHeight(items, itemSize, mode === "tree")),
     // fontsLoaded：字体变了要重新量
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [items, fontsLoaded, mode],
@@ -134,13 +134,23 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
   const home = homeId && tree.byId.has(homeId) ? homeId : null;
   const navCrumbs = home ? crumbs.slice(crumbs.findIndex((c) => c._id === home) + 1) : crumbs;
 
-  // 自动布局：结构或尺寸变了才重算（ELK 在 worker 里，异步）
-  const layoutKey = useMemo(() => items.map((it) => `${it.id}:${it.parentId}:${it.side}:${sizes.get(it.id)!.width}`).join("|"), [items, sizes]);
+  const servesPairs = useMemo(
+    () => (mode === "tree" ? (links ?? []).filter((l) => l.kind === "serves").map((l) => [l.fromId, l.toId] as const) : []),
+    [mode, links],
+  );
+  // 自动布局：结构、尺寸或「同时服务于」变了才重算（思维导图用 ELK，在 worker 里，异步）
+  const layoutKey = useMemo(
+    () =>
+      items.map((it) => `${it.id}:${it.parentId}:${it.side}:${sizes.get(it.id)!.width}:${sizes.get(it.id)!.height}`).join("|") +
+      "#" +
+      servesPairs.map((p) => p.join(">")).join("|"),
+    [items, sizes, servesPairs],
+  );
   const [auto, setAuto] = useState<{ key: string; pos: Map<string, Point> } | null>(null);
   useEffect(() => {
     if (nodes === undefined) return;
     let stale = false;
-    void autoLayout(elk, items, sizes).then((pos) => {
+    void autoLayout(elk, items, sizes, servesPairs).then((pos) => {
       if (!stale) setAuto({ key: layoutKey, pos });
     });
     return () => {
@@ -155,10 +165,6 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
     [layouts, up, sizes],
   );
   // 树状图：被好几项指向的节点放到它们正中间（centerOnServes）
-  const servesPairs = useMemo(
-    () => (mode === "tree" ? (links ?? []).filter((l) => l.kind === "serves").map((l) => [l.fromId, l.toId] as const) : []),
-    [mode, links],
-  );
   const autoPos = useMemo(
     () => (auto ? (servesPairs.length ? centerOnServes(items, auto.pos, sizes, servesPairs) : auto.pos) : null),
     [auto, items, sizes, servesPairs],
@@ -768,6 +774,16 @@ function TitleInput({ initial, onDone, display }: { initial: string; onDone: (v:
       className={cn("nodrag min-w-0 flex-1 bg-transparent outline-none", display ? "font-display text-[15px] font-semibold" : "text-sm")}
     />
   );
+}
+
+/** 节点尺寸；树状图里同一行一样高（像手绘图里一排一样大的块，连线也能汇到同一条横线上） */
+function sameRowHeight(items: readonly MapItem[], size: typeof itemSize, tree: boolean): Map<string, Size> {
+  const out = new Map<string, Size>(items.map((it) => [it.id, size(it, isDisplay, tree)]));
+  if (!tree) return out;
+  const rowH = new Map<number, number>();
+  for (const it of items) if (it.depth > 0) rowH.set(it.depth, Math.max(rowH.get(it.depth) ?? 0, out.get(it.id)!.height));
+  for (const it of items) if (it.depth > 0) out.set(it.id, { ...out.get(it.id)!, height: rowH.get(it.depth)! });
+  return out;
 }
 
 /** 「同时服务于」连线：两端都在图上才画；从左往右还是从右往左看两个节点的相对位置 */

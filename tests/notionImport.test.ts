@@ -3,6 +3,10 @@ import { api, internal } from "../convex/_generated/api";
 import { claimInvitesForUser } from "../convex/memberships";
 import { CXUQ, LYC, SECRET, expectNoPrivateData, setup } from "./fixtures";
 
+/** 任务表里只看导入的行（夹具自带两个没设状态的任务节点，没有状态的任务也会列在任务表里） */
+const imported = <T extends { _id: string }>(rows: T[], ids: { personalChild: string; teamChild: string }) =>
+  rows.filter((r) => r._id !== ids.personalChild && r._id !== ids.teamChild);
+
 const NEW = "new@example.com";
 
 /** 在 EverHarvest 里加一个已邀请、还没注册的成员 */
@@ -39,7 +43,7 @@ describe("Notion 导入（notionImport.importTasks）", () => {
     expect(first).toEqual({ areas: 1, projects: 2, tasks: 4, links: 1 });
     expect(await t.mutation(internal.notionImport.importTasks, args)).toMatchObject({ tasks: 4, links: 0 });
 
-    const rows = await lyc.query(api.tasks.list, {});
+    const rows = imported(await lyc.query(api.tasks.list, {}), ids);
     expect(rows).toHaveLength(4);
     const byTitle = (s: string) => rows.find((r) => r.title.startsWith(s))!;
     // 顺序：同一状态内按 Notion 的顺序（sortKey）
@@ -85,7 +89,7 @@ describe("Notion 导入（notionImport.importTasks）", () => {
         { ...base, notionId: "b", title: "团队", space: "team", assignee: CXUQ.email },
       ],
     });
-    const rows = await cxuq.query(api.tasks.list, {});
+    const rows = imported(await cxuq.query(api.tasks.list, {}), ids);
     expect(rows.map((r) => r.title)).toEqual(["团队"]);
     expectNoPrivateData(rows, [ids.personalWs, ids.personalRoot, ids.personalChild]);
     const people = await cxuq.query(api.tasks.people, {});
@@ -118,7 +122,7 @@ describe("Notion 导入（notionImport.importTasks）", () => {
   });
 
   test("importNotes：Notion 正文变成长笔记；已有笔记的不覆盖；找不到的跳过", async () => {
-    const { t, lyc, cxuq } = await withPendingInvite();
+    const { t, lyc, cxuq, ids } = await withPendingInvite();
     await t.mutation(internal.notionImport.importTasks, {
       names: [],
       projects: [],
@@ -142,7 +146,7 @@ describe("Notion 导入（notionImport.importTasks）", () => {
     const again = await t.mutation(internal.notionImport.importNotes, { notes: [{ notionId: "b", doc: doc("覆盖？") }] });
     expect(again).toEqual({ created: 0, skipped: ["b"] });
 
-    const rows = await lyc.query(api.tasks.list, {});
+    const rows = imported(await lyc.query(api.tasks.list, {}), ids);
     expect(rows.every((r) => r.hasNote)).toBe(true);
     const team = (await cxuq.query(api.tasks.list, {})).find((r) => r.title === "团队任务")!;
     const snap = await cxuq.query(api.notes.getSnapshot, { id: team._id });
