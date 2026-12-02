@@ -82,7 +82,9 @@ export const outline = authedQuery({
           .collect();
         for (const n of rows) {
           if (n.deletedAt !== undefined) continue;
-          nodes.push(await redactNode(ctx, ctx.viewer, n, cache));
+          // 笔记全文不随大纲下发（可能很长），只给「有没有笔记」；正文打开笔记时走 notes.getSnapshot
+          const { noteText, ...rest } = await redactNode(ctx, ctx.viewer, n, cache);
+          nodes.push({ ...rest, hasNote: !!noteText });
         }
       }
     }

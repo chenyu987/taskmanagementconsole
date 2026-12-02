@@ -86,3 +86,15 @@ describe("长笔记（notes）", () => {
     await expectError(t.query(api.notes.getSnapshot, { id: ids.teamChild }), "UNAUTHENTICATED");
   });
 });
+
+describe("大纲里的笔记标记", () => {
+  test("outline 只给 hasNote，不下发笔记全文", async () => {
+    const { lyc, ids } = await setup();
+    await lyc.mutation(api.notes.submitSnapshot, { id: ids.teamChild, version: 1, content: doc("雪票", "先问价") });
+    const { nodes } = await lyc.query(api.nodes.outline, {});
+    const team = nodes.find((n) => n._id === ids.teamChild)!;
+    expect(team.hasNote).toBe(true);
+    expect("noteText" in team).toBe(false);
+    expect(nodes.find((n) => n._id === ids.teamRoot)!.hasNote).toBe(false);
+  });
+});

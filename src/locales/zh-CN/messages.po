@@ -214,6 +214,7 @@ msgstr "全部满足"
 msgid "全部空间"
 msgstr "全部空间"
 
+#: src/features/notes/NoteDrawer.tsx
 #: src/features/tasks/TaskDetailView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "关闭"
@@ -230,6 +231,10 @@ msgstr "最近 7 天"
 #: src/features/tasks/ViewEditor.tsx
 msgid "最近完成 / 新建"
 msgstr "最近完成 / 新建"
+
+#: src/features/outline/OutlineView.tsx
+msgid "写笔记"
+msgstr "写笔记"
 
 #: src/features/notes/NoteEditor.tsx
 msgid "写笔记…"
@@ -377,6 +382,10 @@ msgstr "已删除「{deletedTitle}」"
 msgid "已加入"
 msgstr "已加入"
 
+#: src/features/notes/NoteEditor.tsx
+msgid "已同步离线时写的内容。"
+msgstr "已同步离线时写的内容。"
+
 #: src/features/tasks/TasksView.tsx
 #: src/features/today/TodayView.tsx
 msgid "已完成"
@@ -439,6 +448,7 @@ msgstr "所有者"
 msgid "手动顺序"
 msgstr "手动顺序"
 
+#: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "打开笔记"
 msgstr "打开笔记"
@@ -446,6 +456,10 @@ msgstr "打开笔记"
 #: src/features/tasks/TasksView.tsx
 msgid "打开详情"
 msgstr "打开详情"
+
+#: src/features/outline/OutlineView.tsx
+msgid "打开这一项的笔记"
+msgstr "打开这一项的笔记"
 
 #: src/features/outline/OutlineView.tsx
 msgid "折叠"
@@ -531,6 +545,7 @@ msgstr "方向"
 msgid "无"
 msgstr "无"
 
+#: src/features/notes/NoteDrawer.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "无标题"
 msgstr "无标题"
@@ -701,12 +716,24 @@ msgid "视图名字"
 msgstr "视图名字"
 
 #: src/features/offline/OfflineApp.tsx
-msgid "离线中 · 显示的是 {time} 的数据，现在不能修改"
-msgstr "离线中 · 显示的是 {time} 的数据，现在不能修改"
+msgid "离线中 · 显示的是 {time} 的数据；笔记可以接着写，其他内容联网后才能改"
+msgstr "离线中 · 显示的是 {time} 的数据；笔记可以接着写，其他内容联网后才能改"
 
 #: src/features/tasks/TasksView.tsx
 msgid "离线时不能修改。"
 msgstr "离线时不能修改。"
+
+#: src/features/notes/NoteEditor.tsx
+msgid "离线时写的"
+msgstr "离线时写的"
+
+#: src/features/notes/NoteEditor.tsx
+msgid "离线期间这篇笔记被改过，离线时写的内容接在了最后。"
+msgstr "离线期间这篇笔记被改过，离线时写的内容接在了最后。"
+
+#: src/features/notes/OfflineNote.tsx
+msgid "离线编辑：改动先存在这台设备上，联网后打开这篇笔记会自动同步。"
+msgstr "离线编辑：改动先存在这台设备上，联网后打开这篇笔记会自动同步。"
 
 #: src/features/members/MembersView.tsx
 msgid "移除"
@@ -732,6 +759,7 @@ msgstr "空间与成员"
 msgid "空间的最上层不能移动或删除。"
 msgstr "空间的最上层不能移动或删除。"
 
+#: src/features/notes/NoteDrawer.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TaskDetailView.tsx
 msgid "笔记"
@@ -814,6 +842,7 @@ msgid "负责人"
 msgstr "负责人"
 
 #: src/features/notes/NoteEditor.tsx
+#: src/features/notes/OfflineNote.tsx
 msgid "输入「/」插入标题、列表、待办…"
 msgstr "输入「/」插入标题、列表、待办…"
 
@@ -862,6 +891,10 @@ msgstr "这个邮箱已经在这个空间里了。"
 #: src/features/activity/ActivityView.tsx
 msgid "这段时间没有变化。"
 msgstr "这段时间没有变化。"
+
+#: src/features/notes/OfflineNote.tsx
+msgid "这篇笔记还没在这台设备上打开过，看不到之前的内容；现在写的会在联网后接到笔记里。"
+msgstr "这篇笔记还没在这台设备上打开过，看不到之前的内容；现在写的会在联网后接到笔记里。"
 
 #: src/features/outline/OutlineView.tsx
 msgid "这里还是空的。点这里开始写。"

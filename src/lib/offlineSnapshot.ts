@@ -1,5 +1,6 @@
 import type { Person, Task } from "@/features/tasks/model";
 import type { TodayData } from "@/features/today/TodayView";
+import { clearNotes } from "./noteCache";
 
 /**
  * 离线快照（PWA）：在线时把今日视图和任务表最近一次的数据存在这台设备的 localStorage，
@@ -45,6 +46,8 @@ export function saveSnapshot(userId: string, part: Partial<Omit<Snapshot, "userI
 }
 
 export function clearSnapshot() {
+  // 笔记的离线副本也一起清
+  clearNotes();
   try {
     localStorage.removeItem(KEY);
   } catch {

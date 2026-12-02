@@ -103,7 +103,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - **指派给还没注册的成员**：`assigneeId = "invite:<邮箱>"`，只能指给该空间里已邀请的人；对方注册认领邀请时（`claimInvitesForUser`）自动换成真正的用户 id。
 - **树结构列（LYC 2026-12-01）**：表格加了「上一层」（直接父节点，点开可在同一空间里换父节点 = `nodes.move`，连同子孙一起移动）、「下一层」（直接子节点）、「层级」（在读者看得到的树里是第几层，空间根 = 0）。层级由树自动算，不手填，不会和真实位置不一致；用 `redactNode` 之后的 depth，所以 cxuq 看到的 EverHarvest 层数从 EverHarvest 根算起，不泄露上面有几层私人节点。
 - **今日视图（2026-12-01）**：首页 `#/` 换成真的今日视图（`convex/today.ts` + `src/features/today/`），和任务表同一套跨空间合并 + 按空间筛选。规则：「我的」= 指派给我或没有指派人；**逾期** = 截止日早于今天且未完成；**今天要做** = 今天到期，或开始日已到且未过截止日，或正在进行，外加今天完成的（打勾留在列表末尾）；**进行中的项目** = type=project、未完成、状态是进行中或已有部分子任务完成；**愿景** = 第一条 type=vision 的非根节点。「今天」按浏览器本地日期，由前端传 `today` 和本地零点时间戳。为此加了 `by_workspace_type` 索引。
-- **长笔记（2026-12-02）**：任务详情抽屉最上面是「笔记」，BlockNote 编辑器（`/` 插入标题、列表、待办、引用、代码块；选中文字出格式工具条），多个设备同时编辑由 `@convex-dev/prosemirror-sync` 合并。服务端 `convex/notes.ts`：组件生成的 getSnapshot / submitSnapshot / latestVersion / getSteps / submitSteps 不经过 authedQuery，所以按权限规则 8 在 checkRead / checkWrite 里用 `assertNode`（不是节点 id、无权、在回收站一律 NOT_FOUND）。编辑停下约 1 秒提交快照时，纯文本写进 `nodes.noteText`（供以后全文搜索、导出、表格里的笔记图标 `hasNote`），并记一条变更记录「编辑了笔记」（同一人 10 分钟内合并）。没有笔记的任务显示「写笔记…」，点了才建文档。导出里 `noteDoc` 是完整内容。编辑器按需加载（约 370KB gzip），表情选择器的各语言数据不进 PWA 预缓存。颜色全部映射到 design tokens（`src/features/notes/notes.css`）。还没做：大纲里打开节点的笔记、离线编辑。
+- **长笔记（2026-12-02）**：任务详情抽屉最上面是「笔记」，BlockNote 编辑器（`/` 插入标题、列表、待办、引用、代码块；选中文字出格式工具条），多个设备同时编辑由 `@convex-dev/prosemirror-sync` 合并。服务端 `convex/notes.ts`：组件生成的 getSnapshot / submitSnapshot / latestVersion / getSteps / submitSteps 不经过 authedQuery，所以按权限规则 8 在 checkRead / checkWrite 里用 `assertNode`（不是节点 id、无权、在回收站一律 NOT_FOUND）。编辑停下约 1 秒提交快照时，纯文本写进 `nodes.noteText`（供以后全文搜索、导出、表格里的笔记图标 `hasNote`），并记一条变更记录「编辑了笔记」（同一人 10 分钟内合并）。没有笔记的任务显示「写笔记…」，点了才建文档。导出里 `noteDoc` 是完整内容。编辑器按需加载（约 370KB gzip），表情选择器的各语言数据不进 PWA 预缓存。颜色全部映射到 design tokens（`src/features/notes/notes.css`）。**大纲里**：有笔记的行尾有笔记图标，「…」菜单第一项「打开笔记 / 写笔记」，快捷键 ⇧Enter（像 Workflowy），打开右侧笔记抽屉（`NoteDrawer`）；`nodes.outline` 只返回 `hasNote`，不下发笔记全文。**离线编辑**（`src/lib/noteCache.ts`）：在线打开过的笔记在本机存一份副本；离线时任务表可以打开笔记接着写，改动存成草稿并记下离线前的内容（base）；联网后打开这篇笔记时合并：服务器上没被改过就直接换成草稿，别人改过就把草稿接在末尾（前面一行「离线时写的 · 时间」），两边都不丢；离线时新写的笔记联网后自动建文档。退出登录时和离线快照一起清掉。
 - **命名视图（2026-12-01）**：任务表的预设视图后面是自己存的视图，「+」新建，「编辑视图」打开右侧编辑器：名字、表格 / 看板、筛选（全部满足 / 任一满足，可以嵌套一层条件组；字段有状态、负责人、空间、领域、优先级、项目、标题、开始、截止、未完成依赖）、多列排序（正序 / 倒序）、分组。改了立刻生效并保存（`convex/savedViews.ts`，存在 `viewPrefs` 的 `view = "tasks"`，每人只看得到自己的）。筛选和排序的纯函数在 `src/features/tasks/views.ts`，读出来的设置先过 `normalizeViews`。在命名视图里新建任务时，「全部满足」里的「负责人 / 状态 / 优先级 是 X」会直接带上。
 - **数据模型**：状态 `blocked`、节点 `priority`、`actualHours` 已加（大纲 PR）。「Logged（已写入日历）」留到阶段 6 跟日历功能一起加。自定义字段（像 Notion 那样随手加一列）以后再做，先把上面的内置字段做全。
 
@@ -139,7 +139,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 
 - 可以「添加到主屏幕」（iPhone：Safari 分享 → 添加到主屏幕；安卓：安装应用），全屏打开。产品名 **LifeOS**（主屏幕、浏览器标签、登录页，中英文都不翻译）。图标是「节点树」：一个蓝色节点分出三个子节点，对应「一切都是节点」（LYC 2026-12-01 从 4 个方案里选的，`public/pwa-*.png`）。配置在 `vite.config.ts` 的 `VitePWA`，iPhone 用的 meta 在 `index.html`。
 - Service worker 只缓存前端自己的文件（应用外壳预缓存，字体用到哪片缓存哪片）；Convex 的请求一律不缓存。
-- 离线能看最近数据：在线时今日视图和任务表把最近一次的数据存进本机 localStorage（`src/lib/offlineSnapshot.ts`），没网时 `App.tsx` 直接显示 `OfflineApp`（只读，顶部提示数据是哪个时间的）。退出登录时清掉快照。离线时不能修改，以后要做离线编辑需要本地队列和冲突处理，另行评估。
+- 离线能看最近数据：在线时今日视图和任务表把最近一次的数据存进本机 localStorage（`src/lib/offlineSnapshot.ts`），没网时 `App.tsx` 直接显示 `OfflineApp`（只读，顶部提示数据是哪个时间的）。退出登录时清掉快照。离线时只有长笔记能写（见「长笔记」），其他内容不能修改；任务字段的离线修改需要本地队列和冲突处理，另行评估。
 
 ## 设计规则（硬性）
 

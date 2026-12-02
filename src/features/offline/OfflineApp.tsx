@@ -1,11 +1,16 @@
 import { Trans } from "@lingui/react/macro";
+import { lazy, Suspense } from "react";
+import { NoteDrawer } from "@/features/notes/NoteDrawer";
 import { TasksView, type TasksActions } from "@/features/tasks/TasksView";
 import { TodayView } from "@/features/today/TodayView";
 import type { Snapshot } from "@/lib/offlineSnapshot";
 import { navigate } from "@/lib/useHashRoute";
 
+const OfflineNote = lazy(() => import("@/features/notes/OfflineNote").then((m) => ({ default: m.OfflineNote })));
+
 /**
- * 离线时的 App（PWA）：显示这台设备上最近一次在线时存下的快照，只读。
+ * 离线时的 App（PWA）：显示这台设备上最近一次在线时存下的快照，只读；
+ * 只有长笔记可以离线写（存成草稿，联网后合并，见 src/lib/noteCache.ts）。
  * 有网了 App.tsx 会自动切回正常页面。
  */
 const offline = async () => {
@@ -36,7 +41,7 @@ export function OfflineApp({ snapshot, route }: { snapshot: Snapshot | null; rou
   return (
     <>
       <div role="status" className="sticky top-0 z-20 bg-fill px-6 py-2 text-center text-xs text-ink-2">
-        <Trans>离线中 · 显示的是 {time} 的数据，现在不能修改</Trans>
+        <Trans>离线中 · 显示的是 {time} 的数据；笔记可以接着写，其他内容联网后才能改</Trans>
       </div>
       {route === "/tasks" ? (
         <TasksView
@@ -45,6 +50,13 @@ export function OfflineApp({ snapshot, route }: { snapshot: Snapshot | null; rou
           workspaces={snapshot.workspaces}
           actions={READ_ONLY}
           onBack={() => navigate("/")}
+          renderDetail={(task, close) => (
+            <NoteDrawer title={task.title} onClose={close}>
+              <Suspense fallback={null}>
+                <OfflineNote key={task._id} nodeId={task._id} />
+              </Suspense>
+            </NoteDrawer>
+          )}
         />
       ) : (
         <TodayView
