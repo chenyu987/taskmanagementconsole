@@ -11,7 +11,7 @@ describe("tasks / links", () => {
     const link = await lyc.mutation(api.links.addDependency, { fromId: a, toId: b });
     // 重复连线不会多一条；反向连线（直接成环）被拒
     expect(await lyc.mutation(api.links.addDependency, { fromId: a, toId: b })).toBe(link);
-    await expect(lyc.mutation(api.links.addDependency, { fromId: b, toId: a })).rejects.toThrow(/INVALID_LINK/);
+    await expect(lyc.mutation(api.links.addDependency, { fromId: b, toId: a })).rejects.toThrow(/CYCLE/);
     await expect(lyc.mutation(api.links.addDependency, { fromId: a, toId: a })).rejects.toThrow(/INVALID_LINK/);
 
     let rows = await lyc.query(api.tasks.list, {});
@@ -92,5 +92,40 @@ describe("areas（领域多选）", () => {
     const history = await lyc.query(api.activity.forNode, { nodeId: ids.teamChild });
     expect(history.filter((h) => h.action === "area_add").map((h) => h.other?.title)).toEqual(["运营"]);
     expect(history.filter((h) => h.action === "area_remove").map((h) => h.other?.title).sort()).toEqual(["EverHarvest", "运营"]);
+  });
+
+  test("依赖不能形成任何长度的环；回收站里的节点不算", async () => {
+    const { lyc, ids } = await setup();
+    const mk = (title: string) => lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title, type: "task", status: "pending" });
+    const [a, b, c, d] = [await mk("A"), await mk("B"), await mk("C"), await mk("D")];
+    // A 依赖 B，B 依赖 C，C 依赖 D
+    await lyc.mutation(api.links.addDependency, { fromId: a, toId: b });
+    await lyc.mutation(api.links.addDependency, { fromId: b, toId: c });
+    await lyc.mutation(api.links.addDependency, { fromId: c, toId: d });
+    await expect(lyc.mutation(api.links.addDependency, { fromId: d, toId: a })).rejects.toThrow(/CYCLE/);
+    await expect(lyc.mutation(api.links.addDependency, { fromId: c, toId: a })).rejects.toThrow(/CYCLE/);
+    // 不成环的（菱形）可以
+    await lyc.mutation(api.links.addDependency, { fromId: a, toId: d });
+    // 中间的 C 进了回收站：链断了，D → A 不再成环
+    await lyc.mutation(api.nodes.remove, { nodeId: c });
+    await lyc.mutation(api.links.addDependency, { fromId: d, toId: b });
+  });
+
+  test("同时服务于（serves）：可以成环，不能连自己，不重复；graph.links 列出两种线", async () => {
+    const { lyc, ids } = await setup();
+    const mk = (title: string) => lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title, type: "task" });
+    const [a, b] = [await mk("A"), await mk("B")];
+    const s1 = await lyc.mutation(api.links.addServes, { fromId: a, toId: b });
+    expect(await lyc.mutation(api.links.addServes, { fromId: a, toId: b })).toBe(s1);
+    await lyc.mutation(api.links.addServes, { fromId: b, toId: a });
+    await expect(lyc.mutation(api.links.addServes, { fromId: a, toId: a })).rejects.toThrow(/INVALID_LINK/);
+    const dep = await lyc.mutation(api.links.addDependency, { fromId: a, toId: b });
+    const links = await lyc.query(api.graph.links, {});
+    expect(links.filter((l) => l.kind === "serves")).toHaveLength(2);
+    expect(links.find((l) => l._id === dep)).toMatchObject({ fromId: a, toId: b, kind: "depends_on" });
+    // 删掉一端（进回收站）后两端都要可见才列出
+    await lyc.mutation(api.nodes.remove, { nodeId: b });
+    expect(await lyc.query(api.graph.links, {})).toEqual([]);
+    await lyc.mutation(api.links.remove, { linkId: s1 }).catch(() => undefined);
   });
 });

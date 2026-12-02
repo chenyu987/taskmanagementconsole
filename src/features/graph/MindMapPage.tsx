@@ -12,6 +12,7 @@ const VIEW = "mindmap" as const;
 export function MindMapPage({ focusId, onFocus, onBack }: { focusId: string | null; onFocus: (id: string | null) => void; onBack: () => void }) {
   const data = useQuery(api.nodes.outline);
   const layouts = useQuery(api.graph.layouts, { view: VIEW });
+  const links = useQuery(api.graph.links);
   const create = useMutation(api.nodes.create);
   const update = useMutation(api.nodes.update).withOptimisticUpdate((store, args) => {
     const cur = store.getQuery(api.nodes.outline, {});
@@ -70,6 +71,7 @@ export function MindMapPage({ focusId, onFocus, onBack }: { focusId: string | nu
   return (
     <MindMapView
       rootIds={data?.rootIds ?? []}
+      links={links}
       nodes={data?.nodes}
       layouts={layouts}
       focusId={focusId}

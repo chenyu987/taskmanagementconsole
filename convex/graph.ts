@@ -71,3 +71,44 @@ export const clearLayouts = authedMutation({
     }
   },
 });
+
+/**
+ * 读者能看到的全部连线（depends_on + serves）：两端都可读、都不在回收站（权限规则 5）。
+ * 按读者的每个空间分别用 by_workspace_path 取节点，再按 by_from 取每个节点出去的线（权限规则 7）。
+ */
+export const links = authedQuery({
+  args: {},
+  handler: async (ctx) => {
+    const out: { _id: Id<"nodeLinks">; fromId: Id<"nodes">; toId: Id<"nodes">; kind: "depends_on" | "serves" }[] = [];
+    const visible = new Map<string, boolean>();
+    const isVisible = async (id: Id<"nodes">) => {
+      let ok = visible.get(id);
+      if (ok === undefined) {
+        const n = await ctx.db.get(id);
+        ok = !!n && n.deletedAt === undefined && canAccessWorkspace(ctx.viewer, n.workspaceId);
+        visible.set(id, ok);
+      }
+      return ok;
+    };
+    for (const workspaceId of ctx.viewer.workspaceIds) {
+      const nodes = await ctx.db
+        .query("nodes")
+        .withIndex("by_workspace_path", (q) => q.eq("workspaceId", workspaceId))
+        .collect();
+      for (const n of nodes) {
+        if (n.deletedAt !== undefined) continue;
+        visible.set(n._id, true);
+        for (const kind of ["depends_on", "serves"] as const) {
+          const rows = await ctx.db
+            .query("nodeLinks")
+            .withIndex("by_from", (q) => q.eq("fromId", n._id).eq("kind", kind))
+            .collect();
+          for (const l of rows) {
+            if (await isVisible(l.toId)) out.push({ _id: l._id, fromId: l.fromId, toId: l.toId, kind: l.kind });
+          }
+        }
+      }
+    }
+    return out;
+  },
+});

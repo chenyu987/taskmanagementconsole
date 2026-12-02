@@ -1,6 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   Handle,
+  MarkerType,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -18,6 +19,7 @@ import { outlineErrorText } from "@/features/outline/OutlineView";
 import { ancestorsOf, buildTree, DISPLAY_TYPES, VIRTUAL_ROOT, type OutlineNode } from "@/features/outline/tree";
 import { errorCode } from "@/lib/errorCode";
 import { cn } from "@/lib/utils";
+import type { GraphLink } from "./deps";
 import { autoLayout, canDropOn, itemSize, mapItems, mergeManual, subtreeIds, type Elk, type MapItem, type Point, type Size } from "./mindmap";
 import "./graph.css";
 
@@ -40,6 +42,8 @@ type Props = {
   nodes: OutlineNode[] | undefined;
   /** 手动拖过的坐标（graph.layouts） */
   layouts: Position2[] | undefined;
+  /** 连线（graph.links）：「同时服务于」画成虚线；依赖在依赖图里看，这里不画 */
+  links?: GraphLink[];
   focusId: string | null;
   onFocus: (id: string | null) => void;
   actions: MapActions;
@@ -72,7 +76,7 @@ const isDisplay = (n: OutlineNode) => DISPLAY_TYPES.has(n.type);
 /** 草稿节点的 id（还没新建） */
 const DRAFT = "__draft__";
 
-function Inner({ rootIds, nodes, layouts, focusId, onFocus, actions, onBack, elk }: Props) {
+function Inner({ rootIds, nodes, layouts, links, focusId, onFocus, actions, onBack, elk }: Props) {
   const { t } = useLingui();
   const flow = useReactFlow();
   // 草稿：按 Tab / Enter 后先在图上出现一个输入框，确认了才真的新建（不用等服务器，打字不会丢）
@@ -168,7 +172,7 @@ function Inner({ rootIds, nodes, layouts, focusId, onFocus, actions, onBack, elk
     () =>
       items
         .filter((it) => it.parentId)
-        .map((it) => ({
+        .map((it): Edge => ({
           id: `e:${it.id}`,
           source: it.parentId!,
           target: it.id,
@@ -176,8 +180,9 @@ function Inner({ rootIds, nodes, layouts, focusId, onFocus, actions, onBack, elk
           targetHandle: it.side === "left" ? "r-t" : "l-t",
           selectable: false,
           focusable: false,
-        })),
-    [items],
+        }))
+        .concat(servesEdges(links, items, positions, sizes)),
+    [items, links, positions, sizes],
   );
 
   // 第一次排好、换了放大的节点时，整张图放进窗口
@@ -625,4 +630,40 @@ function TitleInput({ initial, onDone, display }: { initial: string; onDone: (v:
       className={cn("nodrag min-w-0 flex-1 bg-transparent outline-none", display ? "font-display text-[15px] font-semibold" : "text-sm")}
     />
   );
+}
+
+/** 「同时服务于」连线：两端都在图上才画；从左往右还是从右往左看两个节点的相对位置 */
+function servesEdges(
+  links: GraphLink[] | undefined,
+  items: readonly MapItem[],
+  positions: ReadonlyMap<string, Point> | null | undefined,
+  sizes: ReadonlyMap<string, Size>,
+): Edge[] {
+  if (!links?.length || !positions) return [];
+  const shown = new Set(items.map((it) => it.id));
+  const center = (id: string) => {
+    const p = positions.get(id);
+    const s = sizes.get(id);
+    return p && s ? p.x + s.width / 2 : null;
+  };
+  const out: Edge[] = [];
+  for (const l of links) {
+    if (l.kind !== "serves" || !shown.has(l.fromId) || !shown.has(l.toId)) continue;
+    const a = center(l.fromId);
+    const b = center(l.toId);
+    if (a === null || b === null) continue;
+    const rightward = b >= a;
+    out.push({
+      id: `s:${l._id}`,
+      source: l.fromId,
+      target: l.toId,
+      sourceHandle: rightward ? "r-s" : "l-s",
+      targetHandle: rightward ? "l-t" : "r-t",
+      className: "lifeos-serves",
+      markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
+      selectable: false,
+      focusable: false,
+    });
+  }
+  return out;
 }

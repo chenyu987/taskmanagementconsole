@@ -59,13 +59,13 @@ convex/
   properties.ts        自定义属性（任务表的列）：list / create / update / duplicate / remove / restore / setValue（属性属于一个空间，值存在 nodes.props）
   tasks.ts             多维表格：list（跨空间合并的任务行，含所属项目 / 上一层 / 下一层 / 层级 / 依赖 / 未完成依赖数）/ people（可指派的人）/ projects / parentOptions（改上一层的候选）
   today.ts             今日视图（首页）：逾期 / 今天要做 / 今天完成 / 进行中的项目 / 愿景，跨空间合并
-  links.ts             依赖连线：addDependency / remove（两端都要有权限；拒绝自连和直接成环）
+  links.ts             连线：addDependency / addServes / remove（两端都要有权限；拒绝自连；依赖拒绝任何长度的环 CYCLE）
   viewer.ts            当前用户和所在空间
   exportData.ts        导出 JSON：当前用户能看到的全部数据（格式见 docs/export-format.md）
   activity.ts          读变更记录：recent（昨天到今天 / 最近 7 天，#/activity）/ forNode（任务详情里的历史）
   comments.ts          评论：list / add / remove（跟随节点权限；只有作者能删）
   notes.ts             长笔记（prosemirror-sync 协同编辑，文档 id = 节点 id）：checkRead / checkWrite 走 lib/access，快照写 noteText + 变更记录
-  graph.ts             图的坐标（nodeLayouts）：layouts（按读者每个空间 + 图取）/ saveLayouts / clearLayouts（每个节点 assertNode）
+  graph.ts             图的坐标（nodeLayouts）：layouts（按读者每个空间 + 图取）/ saveLayouts / clearLayouts（每个节点 assertNode）/ links（读者看得到两端的依赖和「同时服务于」连线）
   savedViews.ts        任务表的个人设置：命名视图 get / save，列宽 widths / saveWidths，每个视图的列设置 layouts / saveLayouts，内置列改的名字 names / saveNames（存在 viewPrefs 里 view = "tasks"，每人只读写自己的）
 tests/                 Vitest + convex-test；fixtures.ts 造 lyc / cxuq 两个身份
 src/                   前端（features/ 按功能分目录；lib/useHashRoute.ts 是极简 hash 路由，如 #/members、#/tasks；lib/i18n.ts 语言切换；features/tasks/ 是表格和看板，model.ts 放筛选 / 排序 / 分组纯函数；features/graph/ 是图，mindmap.ts 放展开 / 分边 / 拖放规则和 ELK 自动布局）
@@ -121,7 +121,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
   - 前端：列 id 是 `p:<属性 id>`（`src/features/tasks/properties.ts`），视图的列顺序存在 `layouts` 的 `order`。改类型时值不动：单选 ↔ 多选 ↔ 状态之间值还读得懂，其他读不懂的显示为空，改回来又出现。
 ## 树和图（阶段 2，2026-12-02 开始）
 
-计划：思维导图、树视图、依赖图（React Flow `@xyflow/react` + ELK `elkjs`）；拖动、连线、编辑写回数据库；「同时服务于」连线可见；样式可定制并保存；进度向上汇总。分三步做，合成一个 PR：① 思维导图（已做），② 依赖图（拖线加依赖、拒绝任何长度的环、serves 虚线），③ 树视图 + 样式设置。
+计划：思维导图、树视图、依赖图（React Flow `@xyflow/react` + ELK `elkjs`）；拖动、连线、编辑写回数据库；「同时服务于」连线可见；样式可定制并保存；进度向上汇总。分三步做，合成一个 PR：① 思维导图（已做），② 依赖图（已做），③ 树视图 + 样式设置。
 
 - **思维导图**（`#/map`，只看某一枝 `#/map/<节点 id>`；首页「思维导图」）：和大纲同一份数据（`nodes.outline`），折叠就是节点的 `collapsed`，和大纲同步。像 XMind：根在中间，第一层前一半放右边、后一半放左边。每个节点显示状态、进度（`rollup`，数字 + 底边细条）。
   - 键盘：Tab 加子节点、Enter 加同级（先出现输入框，确认了才新建，打字不会因为等服务器而丢）、双击 / 空格 / F2 改名、Delete 删除（整枝进回收站，可撤销）、方向键在节点间移动、⌘. 折叠。
@@ -130,6 +130,14 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
   - 自动布局：ELK（layered，从左到右，按大纲顺序）在 Web Worker 里算（`src/features/graph/elk.ts`）。左右两边各算一次，左边镜像。节点宽度用 canvas 量标题，字体下载完重新量。图的页面按需加载；ELK 的 worker（约 1.5MB）不进 PWA 预缓存，第一次打开图时下载后缓存。
   - React Flow 只用 `base.css`，颜色在 `src/features/graph/graph.css` 里映射到 design tokens。注意 v13 的 `fitView` padding 写数字是像素。
   - 示例页：本地 `/?preview=map`（内存数据，和大纲示例同一棵树）。
+  - 「同时服务于」连线在思维导图上画成虚线箭头（两端都展开在图上才画）。
+
+- **依赖图**（`#/deps`，首页「依赖图」；示例页 `/?preview=deps`）：图上是有连线的任务 + 用「加任务…」搜进来的任务（手动加的存在这台设备的 localStorage，按人分开），从左到右排（ELK layered）。
+  - 实线箭头 = 依赖：从「先做的」指向「后做的」（数据里是 后做的 depends_on 先做的）；虚线 = 「同时服务于」，可以用复选框隐藏。任务上「等 N 项」= 还没完成的前置任务数。
+  - 从任务右边的小圆点拖到另一个任务 = 连线；工具栏切换新连线是「依赖」还是「同时服务于」。点中线后按 Delete（或工具栏「删除这条线」）删除，可撤销；删了线两端留在图上。
+  - **拒绝任何长度的循环依赖**（`links.addDependency` 在服务端沿 depends_on 广度优先查，`CYCLE`）。查的时候包括读者看不到的连线（否则 cxuq 能借私人任务绕出一个环）；代价是 cxuq 被拒绝时能知道「有一条他看不到的链」，但看不到是哪些任务。「同时服务于」可以成环，不检查。
+  - 按空间筛选；拖动节点记住位置（`graph.saveLayouts`，view = "deps"），「自动排版」清掉。
+  - `graph.links` 按读者每个空间分别取，另一端看不到或在回收站的连线不返回（`personalIsolation` 有 cxuq 的用例）。
 
 - **数据模型**：状态 `blocked`、节点 `priority`、`actualHours` 已加（大纲 PR）。「Logged（已写入日历）」留到阶段 6 跟日历功能一起加。
 

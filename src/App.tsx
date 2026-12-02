@@ -15,6 +15,7 @@ import { useOnline } from "@/lib/useOnline";
 
 // 图（React Flow + ELK）较大，打开时才加载
 const MindMapPage = lazy(() => import("@/features/graph/MindMapPage").then((m) => ({ default: m.MindMapPage })));
+const DepsPage = lazy(() => import("@/features/graph/DepsPage").then((m) => ({ default: m.DepsPage })));
 
 export default function App() {
   const route = useHashRoute();
@@ -41,6 +42,10 @@ export default function App() {
           <ActivityPage onBack={() => navigate("/")} />
         ) : route === "/tasks" ? (
           <TasksPage onBack={() => navigate("/")} />
+        ) : route === "/deps" ? (
+          <Suspense fallback={null}>
+            <DepsPage onBack={() => navigate("/")} />
+          </Suspense>
         ) : route === "/map" || route.startsWith("/map/") ? (
           <Suspense fallback={null}>
             <MindMapPage

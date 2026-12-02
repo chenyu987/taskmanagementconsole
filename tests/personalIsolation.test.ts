@@ -543,4 +543,19 @@ describe("图的坐标（graph.layouts / saveLayouts / clearLayouts）", () => {
     expect(await lyc.query(api.graph.layouts, { view: "mindmap" })).toEqual([]);
     await expect(lyc.mutation(api.graph.saveLayouts, { view: "mindmap", positions: [{ nodeId: ids.personalChild, x: Infinity, y: 0 }] })).rejects.toThrow();
   });
+
+  test("graph.links：cxuq 看不到一端是私人节点的连线；也加不了、删不了", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild];
+    const cross = await lyc.mutation(api.links.addServes, { fromId: ids.personalChild, toId: ids.teamChild });
+    const dep = await lyc.mutation(api.links.addDependency, { fromId: ids.teamChild, toId: ids.personalChild });
+    const team = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "团队任务" });
+    const teamLink = await cxuq.mutation(api.links.addDependency, { fromId: team, toId: ids.teamChild });
+    const mine = await cxuq.query(api.graph.links, {});
+    expect(mine.map((l) => l._id)).toEqual([teamLink]);
+    expectNoPrivateData(mine, [...privateIds, cross, dep]);
+    expect((await lyc.query(api.graph.links, {})).map((l) => l._id).sort()).toEqual([cross, dep, teamLink].sort());
+    await expectError(cxuq.mutation(api.links.addServes, { fromId: ids.teamChild, toId: ids.personalChild }), "NOT_FOUND");
+    await expectError(cxuq.mutation(api.links.remove, { linkId: cross }), "NOT_FOUND");
+  });
 });

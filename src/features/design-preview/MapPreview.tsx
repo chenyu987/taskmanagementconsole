@@ -49,7 +49,7 @@ export default function MapPreview() {
     async move(id, parentId, afterId) {
       const node = nodes.find((n) => n._id === id)!;
       const parent = nodes.find((n) => n._id === parentId)!;
-      if (parent.workspaceId !== node.workspaceId) throw { data: { code: "CROSS_WORKSPACE" } };
+      if (parent.workspaceId !== node.workspaceId) throw { code: "CROSS_WORKSPACE" };
       setNodes((all) => {
         const sibs = all.filter((n) => n.parentId === parentId && n._id !== id && !n.deleted).sort((a, b) => (a.sortKey < b.sortKey ? -1 : 1));
         const i = afterId === undefined ? sibs.length - 1 : afterId === null ? -1 : sibs.findIndex((n) => n._id === afterId);
@@ -58,7 +58,7 @@ export default function MapPreview() {
       });
     },
     async remove(id) {
-      if (id === "life") throw { data: { code: "ROOT_LOCKED" } };
+      if (id === "life") throw { code: "ROOT_LOCKED" };
       const ids = below(nodes, id);
       setNodes((all) => all.map((n) => (ids.has(n._id) ? { ...n, deleted: true } : n)));
     },
@@ -79,10 +79,11 @@ export default function MapPreview() {
       rootIds={["life"]}
       nodes={live}
       layouts={layouts}
+      links={[{ _id: "s1", fromId: "run", toId: "learn", kind: "serves" }]}
       focusId={focusId}
       onFocus={setFocusId}
       actions={actions}
-      onBack={() => setFocusId(null)}
+      onBack={() => window.location.assign("?preview=today")}
       elk={getElk()}
     />
   );

@@ -175,7 +175,9 @@ function tasksErrorText(code: string | undefined) {
     case "INVALID_ASSIGNEE":
       return tGlobal`这个人不在任务所在的空间里，不能指派。`;
     case "INVALID_LINK":
-      return tGlobal`不能这样连：会让两个任务互相等待。`;
+      return tGlobal`不能连到它自己。`;
+    case "CYCLE":
+      return tGlobal`不能这样连：会形成循环依赖，几个任务互相等待。`;
     case "TOO_LONG":
       return tGlobal`内容太长了。`;
     case "INVALID_AREA":
