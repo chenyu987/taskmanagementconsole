@@ -65,9 +65,10 @@ convex/
   activity.ts          读变更记录：recent（昨天到今天 / 最近 7 天，#/activity）/ forNode（任务详情里的历史）
   comments.ts          评论：list / add / remove（跟随节点权限；只有作者能删）
   notes.ts             长笔记（prosemirror-sync 协同编辑，文档 id = 节点 id）：checkRead / checkWrite 走 lib/access，快照写 noteText + 变更记录
+  graph.ts             图的坐标（nodeLayouts）：layouts（按读者每个空间 + 图取）/ saveLayouts / clearLayouts（每个节点 assertNode）
   savedViews.ts        任务表的个人设置：命名视图 get / save，列宽 widths / saveWidths，每个视图的列设置 layouts / saveLayouts，内置列改的名字 names / saveNames（存在 viewPrefs 里 view = "tasks"，每人只读写自己的）
 tests/                 Vitest + convex-test；fixtures.ts 造 lyc / cxuq 两个身份
-src/                   前端（features/ 按功能分目录；lib/useHashRoute.ts 是极简 hash 路由，如 #/members、#/tasks；lib/i18n.ts 语言切换；features/tasks/ 是表格和看板，model.ts 放筛选 / 排序 / 分组纯函数）
+src/                   前端（features/ 按功能分目录；lib/useHashRoute.ts 是极简 hash 路由，如 #/members、#/tasks；lib/i18n.ts 语言切换；features/tasks/ 是表格和看板，model.ts 放筛选 / 排序 / 分组纯函数；features/graph/ 是图，mindmap.ts 放展开 / 分边 / 拖放规则和 ELK 自动布局）
   locales/{zh-CN,en}/messages.po   界面翻译文件（`npm run i18n:extract` 生成）
 docs/decisions/        ADR
 ```
@@ -118,6 +119,18 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
   - 表头最右边（像 Notion）：「+」新建属性（选空间 → 选类型，加在最后一列），「⋯」列出这个视图的全部属性，点眼睛隐藏 / 显示。
   - 表格里的弹出菜单（表头菜单、单元格选择器等）画在页面最上层（portal + fixed 定位），不会被表格的横向滚动区域裁掉，下面放不下就往上弹。
   - 前端：列 id 是 `p:<属性 id>`（`src/features/tasks/properties.ts`），视图的列顺序存在 `layouts` 的 `order`。改类型时值不动：单选 ↔ 多选 ↔ 状态之间值还读得懂，其他读不懂的显示为空，改回来又出现。
+## 树和图（阶段 2，2026-12-02 开始）
+
+计划：思维导图、树视图、依赖图（React Flow `@xyflow/react` + ELK `elkjs`）；拖动、连线、编辑写回数据库；「同时服务于」连线可见；样式可定制并保存；进度向上汇总。分三步做，合成一个 PR：① 思维导图（已做），② 依赖图（拖线加依赖、拒绝任何长度的环、serves 虚线），③ 树视图 + 样式设置。
+
+- **思维导图**（`#/map`，只看某一枝 `#/map/<节点 id>`；首页「思维导图」）：和大纲同一份数据（`nodes.outline`），折叠就是节点的 `collapsed`，和大纲同步。像 XMind：根在中间，第一层前一半放右边、后一半放左边。每个节点显示状态、进度（`rollup`，数字 + 底边细条）。
+  - 键盘：Tab 加子节点、Enter 加同级（先出现输入框，确认了才新建，打字不会因为等服务器而丢）、双击 / 空格 / F2 改名、Delete 删除（整枝进回收站，可撤销）、方向键在节点间移动、⌘. 折叠。
+  - 拖动：整枝一起动。中心落在另一个节点上 = 移到它下面（`nodes.move`，排在最后，可撤销；跨空间的弹回去并提示）；放在空白处 = 记住位置（`graph.saveLayouts`，view = "mindmap"）。手动位置优先于自动布局，没拖过的子孙跟着祖先平移；「自动排版」清掉这些位置（可撤销）。
+  - 坐标属于节点，同一个空间的成员看到同一张图。`nodeLayouts` 加了 `workspaceId` 和 `by_workspace_view` 索引（按空间取一张图的全部坐标，权限规则 7）。
+  - 自动布局：ELK（layered，从左到右，按大纲顺序）在 Web Worker 里算（`src/features/graph/elk.ts`）。左右两边各算一次，左边镜像。节点宽度用 canvas 量标题，字体下载完重新量。图的页面按需加载；ELK 的 worker（约 1.5MB）不进 PWA 预缓存，第一次打开图时下载后缓存。
+  - React Flow 只用 `base.css`，颜色在 `src/features/graph/graph.css` 里映射到 design tokens。注意 v13 的 `fitView` padding 写数字是像素。
+  - 示例页：本地 `/?preview=map`（内存数据，和大纲示例同一棵树）。
+
 - **数据模型**：状态 `blocked`、节点 `priority`、`actualHours` 已加（大纲 PR）。「Logged（已写入日历）」留到阶段 6 跟日历功能一起加。
 
 ## 权限规则（硬性，最重要）

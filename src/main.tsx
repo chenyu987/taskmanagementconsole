@@ -17,6 +17,7 @@ const PREVIEWS = {
   today: lazy(() => import("@/features/design-preview/TodayPreview")),
   members: lazy(() => import("@/features/design-preview/MembersPreview")),
   outline: lazy(() => import("@/features/design-preview/OutlinePreview")),
+  map: lazy(() => import("@/features/design-preview/MapPreview")),
   tasks: lazy(() => import("@/features/design-preview/TasksPreview")),
   activity: lazy(() => import("@/features/design-preview/ActivityPreview")),
   offline: lazy(() => import("@/features/design-preview/OfflinePreview")),

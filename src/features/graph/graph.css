@@ -1,0 +1,22 @@
+/* 图（React Flow）的样式：只用 design tokens（DESIGN.md），不用 React Flow 自带的主题 */
+.lifeos-graph .react-flow__handle {
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.lifeos-graph .react-flow__edge-path {
+  stroke: var(--color-ink-3);
+  stroke-opacity: 0.55;
+  stroke-width: 1.5;
+}
+.lifeos-graph .react-flow__node {
+  cursor: default;
+}
+.lifeos-graph .react-flow__node.dragging {
+  cursor: grabbing;
+  z-index: 10 !important;
+}

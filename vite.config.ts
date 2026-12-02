@@ -40,6 +40,8 @@ export default defineConfig({
         globIgnores: [
           "**/assets/emoji-data-*.js",
           "**/assets/{ar,de,en,es,fa,fr,he,hr,is,it,ja,ko,nb,nl,pl,pt,ru,sk,tr,uk,uz,vi,zh,zh-hant}-*.js",
+          // 图的自动布局（ELK，约 1.5MB）：第一次打开图时再下载，之后走下面的运行时缓存
+          "**/assets/elk-worker*.js",
         ],
         navigateFallback: "/index.html",
         runtimeCaching: [
@@ -47,6 +49,12 @@ export default defineConfig({
             urlPattern: ({ request, sameOrigin }) => sameOrigin && request.destination === "font",
             handler: "CacheFirst",
             options: { cacheName: "fonts", expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 365 } },
+          },
+          {
+            // 文件名带内容哈希，缓存了就不会过期；只留最近几个版本
+            urlPattern: ({ request, sameOrigin }) => sameOrigin && request.destination === "worker",
+            handler: "CacheFirst",
+            options: { cacheName: "workers", expiration: { maxEntries: 4 } },
           },
         ],
       },

@@ -8,6 +8,7 @@ msgstr ""
 "Language: zh-CN\n"
 
 #: src/features/activity/ActivityView.tsx
+#: src/features/graph/MindMapView.tsx
 #: src/features/tasks/TaskDetailView.tsx
 msgid "（无标题）"
 msgstr "（无标题）"
@@ -87,6 +88,10 @@ msgstr "「{name}」下面有 {count} 项，怎么处理？"
 #: src/features/tasks/TasksView.tsx
 msgid "AI 待办"
 msgstr "AI 待办"
+
+#: src/features/graph/MindMapView.tsx
+msgid "Tab 加子节点 · Enter 加同级 · 双击改名 · 拖到另一个节点上 = 移过去 · Delete 删除"
+msgstr "Tab 加子节点 · Enter 加同级 · 双击改名 · 拖到另一个节点上 = 移过去 · Delete 删除"
 
 #: src/features/tasks/TasksView.tsx
 msgid "上一层"
@@ -205,6 +210,7 @@ msgstr "任务详情"
 msgid "优先级"
 msgstr "优先级"
 
+#: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "位置"
 msgstr "位置"
@@ -225,6 +231,7 @@ msgstr "倒序"
 msgid "值"
 msgstr "值"
 
+#: src/features/graph/MindMapView.tsx
 #: src/features/today/TodayView.tsx
 msgid "全部"
 msgstr "全部"
@@ -375,6 +382,10 @@ msgstr "去任务列表安排"
 msgid "去掉依赖"
 msgstr "去掉依赖"
 
+#: src/features/graph/MindMapView.tsx
+msgid "去掉手动拖过的位置，回到自动排版"
+msgstr "去掉手动拖过的位置，回到自动排版"
+
 #. placeholder {0}: a.title
 #: src/features/tasks/TasksView.tsx
 msgid "去掉领域 {0}"
@@ -411,6 +422,10 @@ msgstr "变更记录"
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能管理成员。"
 msgstr "只有所有者能管理成员。"
+
+#: src/features/graph/MindMapView.tsx
+msgid "只看这一枝"
+msgstr "只看这一枝"
 
 #: src/features/tasks/TasksView.tsx
 msgid "只能选领域类型的节点。"
@@ -498,6 +513,11 @@ msgstr "层级"
 msgid "展开"
 msgstr "展开"
 
+#. placeholder {0}: item.childCount
+#: src/features/graph/MindMapView.tsx
+msgid "展开（{0} 项）"
+msgstr "展开（{0} 项）"
+
 #: src/features/tasks/TasksView.tsx
 msgid "属性"
 msgstr "属性"
@@ -540,6 +560,10 @@ msgstr "已删除「{deletedTitle}」"
 msgid "已删除「{label}」（数据还在，可从隐藏的列里加回）"
 msgstr "已删除「{label}」（数据还在，可从隐藏的列里加回）"
 
+#: src/features/graph/MindMapView.tsx
+msgid "已删除「{title}」"
+msgstr "已删除「{title}」"
+
 #: src/features/tasks/TasksView.tsx
 msgid "已删除属性「{label}」"
 msgstr "已删除属性「{label}」"
@@ -581,6 +605,7 @@ msgstr "已填写"
 msgid "已填写百分比"
 msgstr "已填写百分比"
 
+#: src/features/graph/MindMapView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/today/TodayView.tsx
 msgid "已完成"
@@ -616,9 +641,17 @@ msgstr "已显示隐藏的列"
 msgid "已更改「{name}」的类型"
 msgstr "已更改「{name}」的类型"
 
+#: src/features/graph/MindMapView.tsx
+msgid "已移到「{title}」下面"
+msgstr "已移到「{title}」下面"
+
 #: src/features/auth/SignIn.tsx
 msgid "已经设置过密码？去登录"
 msgstr "已经设置过密码？去登录"
+
+#: src/features/graph/MindMapView.tsx
+msgid "已自动排版"
+msgstr "已自动排版"
 
 #: src/features/tasks/TasksView.tsx
 msgid "已调整列顺序"
@@ -659,6 +692,11 @@ msgstr "待开始"
 #: src/features/outline/OutlineView.tsx
 msgid "快捷键"
 msgstr "快捷键"
+
+#: src/features/graph/MindMapView.tsx
+#: src/features/home/Home.tsx
+msgid "思维导图"
+msgstr "思维导图"
 
 #: src/features/tasks/TasksView.tsx
 msgid "恢复默认排序和分组"
@@ -707,6 +745,7 @@ msgstr "打开这一项的笔记"
 msgid "打开链接"
 msgstr "打开链接"
 
+#: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "折叠"
 msgstr "折叠"
@@ -767,6 +806,7 @@ msgstr "搜索要挂到哪个节点下面"
 msgid "搜索要等的任务"
 msgstr "搜索要等的任务"
 
+#: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "撤销"
@@ -801,6 +841,10 @@ msgstr "放大到这一项 / 回到上一层"
 #: src/features/tasks/TasksView.tsx
 msgid "数字"
 msgstr "数字"
+
+#: src/features/graph/MindMapView.tsx
+msgid "整张图放进窗口"
+msgstr "整张图放进窗口"
 
 #: src/features/tasks/TasksView.tsx
 msgid "文本"
@@ -952,6 +996,7 @@ msgid "标为未完成"
 msgstr "标为未完成"
 
 #: src/features/activity/ActivityView.tsx
+#: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -964,6 +1009,7 @@ msgstr "标题太长了。"
 
 #: src/App.tsx
 #: src/features/activity/ActivityView.tsx
+#: src/features/graph/MindMapView.tsx
 #: src/features/members/MembersView.tsx
 #: src/features/notes/NoteEditor.tsx
 #: src/features/outline/OutlineView.tsx
@@ -1155,6 +1201,10 @@ msgstr "编辑选项"
 msgid "缩进 / 反缩进"
 msgstr "缩进 / 反缩进"
 
+#: src/features/graph/MindMapView.tsx
+msgid "自动排版"
+msgstr "自动排版"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "表格"
 msgstr "表格"
@@ -1219,6 +1269,7 @@ msgid "输入「/」插入标题、列表、待办…"
 msgstr "输入「/」插入标题、列表、待办…"
 
 #: src/features/activity/ActivityView.tsx
+#: src/features/graph/MindMapView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "返回"
 msgstr "返回"
@@ -1301,6 +1352,10 @@ msgstr "连同下面的内容一起删除"
 #: src/features/home/Home.tsx
 msgid "退出"
 msgstr "退出"
+
+#: src/features/graph/MindMapView.tsx
+msgid "适应窗口"
+msgstr "适应窗口"
 
 #: src/features/tasks/TasksView.tsx
 msgid "选择类型"

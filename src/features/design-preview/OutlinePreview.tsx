@@ -35,7 +35,7 @@ const SEED: Seed[] = [
   ["idea", "life", "想法：做一个雪场天气提醒", "bullet", "p"],
 ];
 
-function seedNodes(): OutlineNode[] {
+export function seedNodes(): OutlineNode[] {
   const last = new Map<string, string | null>();
   return SEED.map(([id, parent, title, type, ws, status, collapsed]) => {
     const key = generateKeyBetween(last.get(parent ?? "") ?? null, null);
@@ -45,7 +45,7 @@ function seedNodes(): OutlineNode[] {
 }
 
 /** 和服务端 lib/rollup.ts 同样的规则，在内存里现算 */
-function withRollups(nodes: OutlineNode[]): OutlineNode[] {
+export function withRollups(nodes: OutlineNode[]): OutlineNode[] {
   const kids = new Map<string, OutlineNode[]>();
   for (const n of nodes) if (n.parentId) kids.set(n.parentId, [...(kids.get(n.parentId) ?? []), n]);
   const memo = new Map<string, { done: number; total: number }>();

@@ -15,6 +15,7 @@ import type * as areas from "../areas.js";
 import type * as auth from "../auth.js";
 import type * as comments from "../comments.js";
 import type * as exportData from "../exportData.js";
+import type * as graph from "../graph.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as lib_access from "../lib/access.js";
@@ -54,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   comments: typeof comments;
   exportData: typeof exportData;
+  graph: typeof graph;
   http: typeof http;
   invites: typeof invites;
   "lib/access": typeof lib_access;

@@ -1,4 +1,5 @@
 import { Trans } from "@lingui/react/macro";
+import { lazy, Suspense } from "react";
 import { AuthLoading, Authenticated, Unauthenticated } from "convex/react";
 import { ActivityPage } from "@/features/activity/ActivityPage";
 import { SignIn } from "@/features/auth/SignIn";
@@ -11,6 +12,9 @@ import { OfflineApp } from "@/features/offline/OfflineApp";
 import { loadSnapshot } from "@/lib/offlineSnapshot";
 import { navigate, useHashRoute } from "@/lib/useHashRoute";
 import { useOnline } from "@/lib/useOnline";
+
+// 图（React Flow + ELK）较大，打开时才加载
+const MindMapPage = lazy(() => import("@/features/graph/MindMapPage").then((m) => ({ default: m.MindMapPage })));
 
 export default function App() {
   const route = useHashRoute();
@@ -37,6 +41,14 @@ export default function App() {
           <ActivityPage onBack={() => navigate("/")} />
         ) : route === "/tasks" ? (
           <TasksPage onBack={() => navigate("/")} />
+        ) : route === "/map" || route.startsWith("/map/") ? (
+          <Suspense fallback={null}>
+            <MindMapPage
+              focusId={route.slice("/map/".length) || null}
+              onFocus={(id) => navigate(id ? `/map/${id}` : "/map")}
+              onBack={() => navigate("/")}
+            />
+          </Suspense>
         ) : route === "/outline" || route.startsWith("/outline/") ? (
           <OutlinePage
             zoomId={route.slice("/outline/".length) || null}

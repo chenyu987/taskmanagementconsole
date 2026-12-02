@@ -508,3 +508,39 @@ describe("自定义属性（properties.list / setValue，tasks.list 的 props，
     expect(await cxuq.query(api.savedViews.names, {})).toEqual({});
   });
 });
+
+describe("图的坐标（graph.layouts / saveLayouts / clearLayouts）", () => {
+  test("cxuq 读不到私人节点的坐标，也写不了、清不了", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild];
+    await lyc.mutation(api.graph.saveLayouts, {
+      view: "mindmap",
+      positions: [
+        { nodeId: ids.personalChild, x: 10, y: 20 },
+        { nodeId: ids.teamChild, x: 30, y: 40 },
+      ],
+    });
+    const mine = await cxuq.query(api.graph.layouts, { view: "mindmap" });
+    expect(mine).toEqual([{ nodeId: ids.teamChild, x: 30, y: 40 }]);
+    expectNoPrivateData(mine, privateIds);
+    expect(await lyc.query(api.graph.layouts, { view: "mindmap" })).toHaveLength(2);
+    // 别的图没有坐标
+    expect(await lyc.query(api.graph.layouts, { view: "tree" })).toEqual([]);
+
+    await expectError(cxuq.mutation(api.graph.saveLayouts, { view: "mindmap", positions: [{ nodeId: ids.personalChild, x: 0, y: 0 }] }), "NOT_FOUND");
+    await expectError(cxuq.mutation(api.graph.clearLayouts, { view: "mindmap", nodeIds: [ids.personalChild] }), "NOT_FOUND");
+    // cxuq 可以改 EverHarvest 节点的坐标，LYC 看到同一个位置
+    await cxuq.mutation(api.graph.saveLayouts, { view: "mindmap", positions: [{ nodeId: ids.teamChild, x: 1, y: 2 }] });
+    expect(await lyc.query(api.graph.layouts, { view: "mindmap" })).toContainEqual({ nodeId: ids.teamChild, x: 1, y: 2 });
+    await cxuq.mutation(api.graph.clearLayouts, { view: "mindmap", nodeIds: [ids.teamChild] });
+    expect(await lyc.query(api.graph.layouts, { view: "mindmap" })).toEqual([{ nodeId: ids.personalChild, x: 10, y: 20 }]);
+  });
+
+  test("回收站里的节点坐标不返回；坐标值要是有限数", async () => {
+    const { lyc, ids } = await setup();
+    await lyc.mutation(api.graph.saveLayouts, { view: "mindmap", positions: [{ nodeId: ids.teamChild, x: 5, y: 5 }] });
+    await lyc.mutation(api.nodes.remove, { nodeId: ids.teamChild });
+    expect(await lyc.query(api.graph.layouts, { view: "mindmap" })).toEqual([]);
+    await expect(lyc.mutation(api.graph.saveLayouts, { view: "mindmap", positions: [{ nodeId: ids.personalChild, x: Infinity, y: 0 }] })).rejects.toThrow();
+  });
+});

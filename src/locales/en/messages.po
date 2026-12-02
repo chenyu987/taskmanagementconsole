@@ -8,6 +8,7 @@ msgstr ""
 "Language: en\n"
 
 #: src/features/activity/ActivityView.tsx
+#: src/features/graph/MindMapView.tsx
 #: src/features/tasks/TaskDetailView.tsx
 msgid "（无标题）"
 msgstr "(untitled)"
@@ -87,6 +88,10 @@ msgstr "\"{name}\" has {count} items under it. What should happen to them?"
 #: src/features/tasks/TasksView.tsx
 msgid "AI 待办"
 msgstr "AI to-do"
+
+#: src/features/graph/MindMapView.tsx
+msgid "Tab 加子节点 · Enter 加同级 · 双击改名 · 拖到另一个节点上 = 移过去 · Delete 删除"
+msgstr "Tab adds a child · Enter adds a sibling · Double-click to rename · Drop onto another node to move it · Delete removes"
 
 #: src/features/tasks/TasksView.tsx
 msgid "上一层"
@@ -205,6 +210,7 @@ msgstr "Task details"
 msgid "优先级"
 msgstr "Priority"
 
+#: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "位置"
 msgstr "Location"
@@ -225,6 +231,7 @@ msgstr "Descending"
 msgid "值"
 msgstr "Value"
 
+#: src/features/graph/MindMapView.tsx
 #: src/features/today/TodayView.tsx
 msgid "全部"
 msgstr "All"
@@ -375,6 +382,10 @@ msgstr "Plan in Tasks"
 msgid "去掉依赖"
 msgstr "Remove dependency"
 
+#: src/features/graph/MindMapView.tsx
+msgid "去掉手动拖过的位置，回到自动排版"
+msgstr "Drop manually dragged positions and lay out automatically"
+
 #. placeholder {0}: a.title
 #: src/features/tasks/TasksView.tsx
 msgid "去掉领域 {0}"
@@ -411,6 +422,10 @@ msgstr "Activity"
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能管理成员。"
 msgstr "Only owners can manage members."
+
+#: src/features/graph/MindMapView.tsx
+msgid "只看这一枝"
+msgstr "Focus this branch"
 
 #: src/features/tasks/TasksView.tsx
 msgid "只能选领域类型的节点。"
@@ -498,6 +513,11 @@ msgstr "Level"
 msgid "展开"
 msgstr "Expand"
 
+#. placeholder {0}: item.childCount
+#: src/features/graph/MindMapView.tsx
+msgid "展开（{0} 项）"
+msgstr "Expand ({0} items)"
+
 #: src/features/tasks/TasksView.tsx
 msgid "属性"
 msgstr "Properties"
@@ -540,6 +560,10 @@ msgstr "Deleted “{deletedTitle}”"
 msgid "已删除「{label}」（数据还在，可从隐藏的列里加回）"
 msgstr "Deleted “{label}” (data is kept; bring it back from hidden columns)"
 
+#: src/features/graph/MindMapView.tsx
+msgid "已删除「{title}」"
+msgstr "Deleted “{title}”"
+
 #: src/features/tasks/TasksView.tsx
 msgid "已删除属性「{label}」"
 msgstr "Deleted property “{label}”"
@@ -581,6 +605,7 @@ msgstr "Filled"
 msgid "已填写百分比"
 msgstr "% filled"
 
+#: src/features/graph/MindMapView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/today/TodayView.tsx
 msgid "已完成"
@@ -616,9 +641,17 @@ msgstr "Showed hidden columns"
 msgid "已更改「{name}」的类型"
 msgstr "Changed the type of “{name}”"
 
+#: src/features/graph/MindMapView.tsx
+msgid "已移到「{title}」下面"
+msgstr "Moved under “{title}”"
+
 #: src/features/auth/SignIn.tsx
 msgid "已经设置过密码？去登录"
 msgstr "Already set a password? Sign in"
+
+#: src/features/graph/MindMapView.tsx
+msgid "已自动排版"
+msgstr "Laid out automatically"
 
 #: src/features/tasks/TasksView.tsx
 msgid "已调整列顺序"
@@ -659,6 +692,11 @@ msgstr "Pending"
 #: src/features/outline/OutlineView.tsx
 msgid "快捷键"
 msgstr "Shortcuts"
+
+#: src/features/graph/MindMapView.tsx
+#: src/features/home/Home.tsx
+msgid "思维导图"
+msgstr "Mind map"
 
 #: src/features/tasks/TasksView.tsx
 msgid "恢复默认排序和分组"
@@ -707,6 +745,7 @@ msgstr "Open this item's note"
 msgid "打开链接"
 msgstr "Open link"
 
+#: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "折叠"
 msgstr "Collapse"
@@ -767,6 +806,7 @@ msgstr "Search for a new parent"
 msgid "搜索要等的任务"
 msgstr "Search tasks to wait on"
 
+#: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "撤销"
@@ -801,6 +841,10 @@ msgstr "Zoom in / zoom out"
 #: src/features/tasks/TasksView.tsx
 msgid "数字"
 msgstr "Number"
+
+#: src/features/graph/MindMapView.tsx
+msgid "整张图放进窗口"
+msgstr "Fit the whole map in the window"
 
 #: src/features/tasks/TasksView.tsx
 msgid "文本"
@@ -952,6 +996,7 @@ msgid "标为未完成"
 msgstr "Mark not done"
 
 #: src/features/activity/ActivityView.tsx
+#: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -964,6 +1009,7 @@ msgstr "The title is too long."
 
 #: src/App.tsx
 #: src/features/activity/ActivityView.tsx
+#: src/features/graph/MindMapView.tsx
 #: src/features/members/MembersView.tsx
 #: src/features/notes/NoteEditor.tsx
 #: src/features/outline/OutlineView.tsx
@@ -1155,6 +1201,10 @@ msgstr "Edit options"
 msgid "缩进 / 反缩进"
 msgstr "Indent / outdent"
 
+#: src/features/graph/MindMapView.tsx
+msgid "自动排版"
+msgstr "Auto layout"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "表格"
 msgstr "Table"
@@ -1219,6 +1269,7 @@ msgid "输入「/」插入标题、列表、待办…"
 msgstr "Type \"/\" for headings, lists, to-dos…"
 
 #: src/features/activity/ActivityView.tsx
+#: src/features/graph/MindMapView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "返回"
 msgstr "Back"
@@ -1301,6 +1352,10 @@ msgstr "Delete with everything under it"
 #: src/features/home/Home.tsx
 msgid "退出"
 msgstr "Sign out"
+
+#: src/features/graph/MindMapView.tsx
+msgid "适应窗口"
+msgstr "Fit to window"
 
 #: src/features/tasks/TasksView.tsx
 msgid "选择类型"

@@ -60,6 +60,9 @@ export function Home() {
           <a href="#/outline" className={link}>
             <Trans>大纲</Trans>
           </a>
+          <a href="#/map" className={link}>
+            <Trans>思维导图</Trans>
+          </a>
           <a href="#/activity" className={link}>
             <Trans>变更记录</Trans>
           </a>
