@@ -1,11 +1,15 @@
 import { useMutation, useQuery } from "convex/react";
+import { lazy, Suspense } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { ActivityItem } from "@/features/activity/ActivityView";
 import type { Person, Task } from "./model";
 import { TaskDetailView } from "./TaskDetailView";
 
-/** 任务详情（真数据）：评论用 comments.list，历史用 activity.forNode，都按节点权限检查 */
+// 编辑器（BlockNote，约 370KB gzip）打开详情时才加载，不拖慢首页
+const NoteEditor = lazy(() => import("@/features/notes/NoteEditor").then((m) => ({ default: m.NoteEditor })));
+
+/** 任务详情（真数据）：笔记用 notes.*（协同编辑），评论用 comments.list，历史用 activity.forNode，都按节点权限检查 */
 export function TaskDetail({
   task,
   people,
@@ -30,6 +34,12 @@ export function TaskDetail({
       people={people}
       wsName={wsName}
       onClose={onClose}
+      // key：换任务时重建编辑器，不把上一篇笔记的同步状态带过去
+      note={
+        <Suspense fallback={null}>
+          <NoteEditor key={nodeId} nodeId={nodeId} />
+        </Suspense>
+      }
       actions={{
         addComment: (body) => add({ nodeId, body }),
         removeComment: (id) => remove({ commentId: id as Id<"comments"> }),

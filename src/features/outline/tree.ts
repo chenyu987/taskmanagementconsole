@@ -12,6 +12,8 @@ export type OutlineNode = {
   status?: Status;
   collapsed?: boolean;
   rollup?: { done: number; total: number };
+  /** 有长笔记（convex/notes.ts） */
+  hasNote?: boolean;
 };
 
 export type Tree = {

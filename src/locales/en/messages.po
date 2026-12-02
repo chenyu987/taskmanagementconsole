@@ -49,6 +49,10 @@ msgid "{who} 新建了 {what}"
 msgstr "{who} created {what}"
 
 #: src/features/activity/ActivityView.tsx
+msgid "{who} 编辑了 {what} 的笔记"
+msgstr "{who} edited the note on {what}"
+
+#: src/features/activity/ActivityView.tsx
 msgid "{who} 让 {what} 依赖 {other}"
 msgstr "{who} made {what} depend on {other}"
 
@@ -210,6 +214,7 @@ msgstr "All of"
 msgid "全部空间"
 msgstr "All spaces"
 
+#: src/features/notes/NoteDrawer.tsx
 #: src/features/tasks/TaskDetailView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "关闭"
@@ -226,6 +231,14 @@ msgstr "Last 7 days"
 #: src/features/tasks/ViewEditor.tsx
 msgid "最近完成 / 新建"
 msgstr "Recently done / created"
+
+#: src/features/outline/OutlineView.tsx
+msgid "写笔记"
+msgstr "Write a note"
+
+#: src/features/notes/NoteEditor.tsx
+msgid "写笔记…"
+msgstr "Write a note…"
 
 #: src/features/tasks/TaskDetailView.tsx
 msgid "写评论"
@@ -369,6 +382,10 @@ msgstr "Deleted “{deletedTitle}”"
 msgid "已加入"
 msgstr "Joined"
 
+#: src/features/notes/NoteEditor.tsx
+msgid "已同步离线时写的内容。"
+msgstr "Synced what you wrote offline."
+
 #: src/features/tasks/TasksView.tsx
 #: src/features/today/TodayView.tsx
 msgid "已完成"
@@ -431,9 +448,18 @@ msgstr "Owner"
 msgid "手动顺序"
 msgstr "Manual order"
 
+#: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TasksView.tsx
+msgid "打开笔记"
+msgstr "Open note"
+
 #: src/features/tasks/TasksView.tsx
 msgid "打开详情"
 msgstr "Open details"
+
+#: src/features/outline/OutlineView.tsx
+msgid "打开这一项的笔记"
+msgstr "Open this item's note"
 
 #: src/features/outline/OutlineView.tsx
 msgid "折叠"
@@ -519,6 +545,7 @@ msgstr "Direction"
 msgid "无"
 msgstr "None"
 
+#: src/features/notes/NoteDrawer.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "无标题"
 msgstr "Untitled"
@@ -607,6 +634,7 @@ msgstr "The title is too long."
 #: src/App.tsx
 #: src/features/activity/ActivityView.tsx
 #: src/features/members/MembersView.tsx
+#: src/features/notes/NoteEditor.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TaskDetailView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -688,12 +716,24 @@ msgid "视图名字"
 msgstr "View name"
 
 #: src/features/offline/OfflineApp.tsx
-msgid "离线中 · 显示的是 {time} 的数据，现在不能修改"
-msgstr "Offline · showing data from {time}; changes are off for now"
+msgid "离线中 · 显示的是 {time} 的数据；笔记可以接着写，其他内容联网后才能改"
+msgstr "Offline · showing data from {time}. You can keep writing notes; everything else can be changed once you're back online"
 
 #: src/features/tasks/TasksView.tsx
 msgid "离线时不能修改。"
 msgstr "You can't make changes while offline."
+
+#: src/features/notes/NoteEditor.tsx
+msgid "离线时写的"
+msgstr "Written offline"
+
+#: src/features/notes/NoteEditor.tsx
+msgid "离线期间这篇笔记被改过，离线时写的内容接在了最后。"
+msgstr "This note changed while you were offline, so what you wrote offline was added at the end."
+
+#: src/features/notes/OfflineNote.tsx
+msgid "离线编辑：改动先存在这台设备上，联网后打开这篇笔记会自动同步。"
+msgstr "Editing offline: changes are kept on this device and sync automatically the next time you open this note online."
 
 #: src/features/members/MembersView.tsx
 msgid "移除"
@@ -719,9 +759,15 @@ msgstr "Spaces & members"
 msgid "空间的最上层不能移动或删除。"
 msgstr "The top of a space can’t be moved or deleted."
 
+#: src/features/notes/NoteDrawer.tsx
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/TaskDetailView.tsx
 msgid "笔记"
 msgstr "Note"
+
+#: src/features/notes/NoteEditor.tsx
+msgid "笔记暂时没同步上，会自动重试。"
+msgstr "The note hasn't synced yet; retrying automatically."
 
 #: src/features/tasks/TasksView.tsx
 msgid "等 {deps} 项"
@@ -795,6 +841,11 @@ msgstr "Ask a space owner to invite the email you signed in with."
 msgid "负责人"
 msgstr "Assignee"
 
+#: src/features/notes/NoteEditor.tsx
+#: src/features/notes/OfflineNote.tsx
+msgid "输入「/」插入标题、列表、待办…"
+msgstr "Type \"/\" for headings, lists, to-dos…"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "返回"
@@ -840,6 +891,10 @@ msgstr "This email is already in this space."
 #: src/features/activity/ActivityView.tsx
 msgid "这段时间没有变化。"
 msgstr "Nothing changed in this period."
+
+#: src/features/notes/OfflineNote.tsx
+msgid "这篇笔记还没在这台设备上打开过，看不到之前的内容；现在写的会在联网后接到笔记里。"
+msgstr "This note hasn't been opened on this device yet, so its earlier content isn't available. Anything you write now will be added to it once you're online."
 
 #: src/features/outline/OutlineView.tsx
 msgid "这里还是空的。点这里开始写。"

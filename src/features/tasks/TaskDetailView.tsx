@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Entry, type ActivityItem } from "@/features/activity/ActivityView";
 import { cn } from "@/lib/utils";
 import { AI_ASSIGNEE, type Person, type Task } from "./model";
@@ -14,7 +14,7 @@ export type DetailActions = {
 };
 
 /**
- * 任务详情（右侧抽屉）：评论 + 这个任务的变更历史。纯展示，数据由 TaskDetail（真数据）或示例页传入。
+ * 任务详情（右侧抽屉）：长笔记 + 评论 + 这个任务的变更历史。纯展示，数据由 TaskDetail（真数据）或示例页传入。
  * Esc 或点右上角关闭；⌘ / Ctrl + 回车发表评论。
  */
 export function TaskDetailView({
@@ -24,6 +24,7 @@ export function TaskDetailView({
   people,
   wsName,
   actions,
+  note,
   onClose,
 }: {
   task: Task;
@@ -32,6 +33,8 @@ export function TaskDetailView({
   people: Person[];
   wsName: Record<string, string>;
   actions: DetailActions;
+  /** 长笔记编辑器（真数据是 NoteEditor，示例页是本地编辑器） */
+  note?: ReactNode;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -40,7 +43,8 @@ export function TaskDetailView({
   const names = useMemo(() => new Map(people.map((p) => [p.userId, p.name])), [people]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // 笔记的「/」菜单、格式工具条打开时按 Esc 只关菜单（BlockNote 自己处理并阻止冒泡），不关抽屉
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && onClose();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
@@ -64,7 +68,7 @@ export function TaskDetailView({
     <aside
       role="dialog"
       aria-label={t`任务详情`}
-      className="fixed inset-y-0 right-0 z-30 flex w-full max-w-md flex-col bg-raised shadow-pop"
+      className="fixed inset-y-0 right-0 z-30 flex w-full max-w-2xl flex-col bg-raised shadow-pop"
     >
       <header className="flex items-start gap-3 border-b border-line px-6 pb-4 pt-6">
         <div className="min-w-0 flex-1">
@@ -87,6 +91,14 @@ export function TaskDetailView({
       </header>
 
       <div className="flex-1 overflow-y-auto px-6 py-5">
+        {note && (
+          <section className="mb-8">
+            <h3 className="mb-2 text-xs font-medium text-ink-3">
+              <Trans>笔记</Trans>
+            </h3>
+            {note}
+          </section>
+        )}
         <h3 className="mb-2 text-xs font-medium text-ink-3">
           <Trans>评论</Trans>
         </h3>

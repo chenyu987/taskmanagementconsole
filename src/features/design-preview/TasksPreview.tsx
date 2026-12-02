@@ -1,9 +1,11 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { TaskDetailView, type Comment } from "@/features/tasks/TaskDetailView";
 import { TasksView, type TaskPatch, type TasksActions } from "@/features/tasks/TasksView";
 import { sampleActivity } from "./activitySample";
 import type { SavedView } from "@/features/tasks/views";
 import { AI_ASSIGNEE, type NodeOption, type Person, type Task } from "@/features/tasks/model";
+
+const PreviewNote = lazy(() => import("./PreviewNote").then((m) => ({ default: m.PreviewNote })));
 
 /**
  * 设计确认 / 截图用：多维表格的样例数据，写操作在内存里完成（可以真的改状态、拖卡片）。
@@ -37,7 +39,7 @@ const PLAIN: Plain[] = [
 type Seed = Partial<Task> & Pick<Task, "_id" | "title" | "workspaceId" | "status">;
 const SEED: Seed[] = [
   { _id: "ikon", title: "更新 Ikon Pass 价格表", workspaceId: E, status: "in_progress", assigneeId: "team", priority: "p0", startDate: "2026-11-23", dueDate: "2026-11-26", estimatedHours: 3, actualHours: 2, project: season },
-  { _id: "epic", title: "确认 Epic Pass 团购报价", workspaceId: E, status: "blocked", assigneeId: "lyc", priority: "p0", dueDate: "2026-11-24", estimatedHours: 1, project: season, notes: "等 Vail 回邮件" },
+  { _id: "epic", title: "确认 Epic Pass 团购报价", workspaceId: E, status: "blocked", assigneeId: "lyc", priority: "p0", dueDate: "2026-11-24", estimatedHours: 1, project: season, notes: "等 Vail 回邮件", hasNote: true },
   { _id: "listing", title: "上架页面文案（中英文）", workspaceId: E, status: "pending", assigneeId: "team", priority: "p1", dueDate: "2026-11-28", estimatedHours: 2, project: season },
   { _id: "listing-zh", title: "中文文案", workspaceId: E, status: "done", assigneeId: "team", parentId: "listing", completedAt: Date.UTC(2026, 10, 24, 6) },
   { _id: "listing-en", title: "英文文案", workspaceId: E, status: "pending", assigneeId: "lyc", parentId: "listing", dueDate: "2026-11-28" },
@@ -180,6 +182,11 @@ export default function TasksPreview() {
       renderDetail={(task, close) => (
         <TaskDetailView
           task={task}
+          note={
+            <Suspense fallback={null}>
+              <PreviewNote key={task._id} taskId={task._id} />
+            </Suspense>
+          }
           comments={comments[task._id] ?? []}
           history={sampleActivity().filter((a) => a.node._id === task._id)}
           people={PEOPLE}

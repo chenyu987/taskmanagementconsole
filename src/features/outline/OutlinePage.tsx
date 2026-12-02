@@ -1,8 +1,12 @@
 import { useMutation, useQuery } from "convex/react";
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { NoteDrawer } from "@/features/notes/NoteDrawer";
 import { OutlineView, type OutlineActions } from "./OutlineView";
+
+// 编辑器打开笔记时才加载（和任务详情一样）
+const NoteEditor = lazy(() => import("@/features/notes/NoteEditor").then((m) => ({ default: m.NoteEditor })));
 
 type NodeId = Id<"nodes">;
 
@@ -77,6 +81,13 @@ export function OutlinePage({
       onZoom={onZoom}
       actions={actions}
       onBack={onBack}
+      renderNote={(node, close) => (
+        <NoteDrawer title={node.title} onClose={close}>
+          <Suspense fallback={null}>
+            <NoteEditor key={node._id} nodeId={node._id} />
+          </Suspense>
+        </NoteDrawer>
+      )}
     />
   );
 }

@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Check, ChevronRight, Ellipsis } from "lucide-react";
+import { Check, ChevronRight, Ellipsis, FileText } from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { errorCode } from "@/lib/errorCode";
@@ -104,6 +105,7 @@ export function OutlineView({
   onZoom,
   actions,
   onBack,
+  renderNote,
 }: {
   rootIds: string[];
   nodes: OutlineNode[] | undefined;
@@ -113,6 +115,8 @@ export function OutlineView({
   onZoom: (id: string | null) => void;
   actions: OutlineActions;
   onBack?: () => void;
+  /** 节点的长笔记（右侧抽屉），由真数据页或示例页提供；不传就没有笔记入口 */
+  renderNote?: (node: OutlineNode, close: () => void) => ReactNode;
 }) {
   const { t } = useLingui();
   const tree = useMemo(() => buildTree(nodes ?? [], rootIds), [nodes, rootIds]);
@@ -128,6 +132,8 @@ export function OutlineView({
   /** 删除有子节点的节点前，问子节点怎么处理 */
   const [asking, setAsking] = useState<Row | null>(null);
   const [showKeys, setShowKeys] = useState(false);
+  const [noteId, setNoteId] = useState<string | null>(null);
+  const noteNode = noteId ? tree.byId.get(noteId) : undefined;
 
   useEffect(() => {
     if (!undo) return;
@@ -230,6 +236,9 @@ export function OutlineView({
     },
     update(row, patch) {
       void run(() => actions.update(row.node._id, patch));
+    },
+    openNote(row) {
+      if (renderNote) setNoteId(row.node._id);
     },
     zoomIn(row) {
       onZoom(row.node._id);
@@ -334,11 +343,19 @@ export function OutlineView({
                 focusCaret={focus?.id === row.node._id ? focus.caret : undefined}
                 onFocused={() => setFocus(null)}
                 onTitle={(title) => void run(() => actions.update(row.node._id, { title }))}
+                canNote={!!renderNote}
               />
             ))}
           </ul>
         )}
       </section>
+
+      {noteNode &&
+        renderNote?.(noteNode, () => {
+          const id = noteNode._id;
+          setNoteId(null);
+          setFocus({ id, caret: "end" });
+        })}
 
       {asking && (
         <RemoveChoice
@@ -404,6 +421,8 @@ type RowOps = {
   update: (row: Row, patch: OutlinePatch) => void;
   zoomIn: (row: Row) => void;
   zoomOut: () => void;
+  /** 打开这一项的长笔记 */
+  openNote: (row: Row) => void;
 };
 
 function OutlineRow({
@@ -414,6 +433,7 @@ function OutlineRow({
   focusCaret,
   onFocused,
   onTitle,
+  canNote,
 }: {
   row: Row;
   tree: Tree;
@@ -422,6 +442,7 @@ function OutlineRow({
   focusCaret: Caret | undefined;
   onFocused: () => void;
   onTitle: (title: string) => void;
+  canNote: boolean;
 }) {
   const { t } = useLingui();
   const { node, depth, hasChildren } = row;
@@ -456,6 +477,11 @@ function OutlineRow({
     if (e.key === "Enter" && mod) {
       e.preventDefault();
       ops.toggleDone(row);
+    } else if (e.key === "Enter" && e.shiftKey && canNote) {
+      // 像 Workflowy：⇧Enter 打开这一项的笔记
+      e.preventDefault();
+      commit(el.value);
+      ops.openNote(row);
     } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       const before = el.value.slice(0, caret);
@@ -566,6 +592,18 @@ function OutlineRow({
       />
       <div className="flex h-7 shrink-0 items-center gap-3 pl-3 pr-1 text-xs text-ink-3">
         {mountedSpace && <span className="rounded-sm bg-fill px-1.5 py-0.5 text-ink-2">{mountedSpace}</span>}
+        {canNote && node.hasNote && (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={t`打开笔记`}
+            title={t`打开笔记`}
+            onClick={() => ops.openNote(row)}
+            className="grid size-6 place-items-center rounded-sm transition-colors duration-150 hover:text-ink"
+          >
+            <FileText size={14} />
+          </button>
+        )}
         {node.rollup && (
           <span className="font-mono tabular-nums">
             {node.rollup.done}/{node.rollup.total}
@@ -588,6 +626,14 @@ function OutlineRow({
           {menuOpen && (
             <RowMenu
               node={node}
+              onNote={
+                canNote
+                  ? () => {
+                      setMenuOpen(false);
+                      ops.openNote(row);
+                    }
+                  : undefined
+              }
               onClose={() => setMenuOpen(false)}
               onPick={(patch) => {
                 setMenuOpen(false);
@@ -652,11 +698,13 @@ function RemoveChoice({
 /** 行尾「…」菜单：改类型（要点可以直接升级成任务）、改状态、删除 */
 function RowMenu({
   node,
+  onNote,
   onClose,
   onPick,
   onDelete,
 }: {
   node: OutlineNode;
+  onNote?: () => void;
   onClose: () => void;
   onPick: (patch: OutlinePatch) => void;
   onDelete: () => void;
@@ -678,6 +726,15 @@ function RowMenu({
   const item = "flex w-full items-center justify-between rounded-sm px-2 py-1 text-left text-sm text-ink-2 transition-colors duration-150 hover:bg-line/60 hover:text-ink";
   return (
     <div ref={ref} role="menu" className="absolute right-0 top-7 z-20 w-44 rounded-md bg-raised p-1 shadow-pop">
+      {onNote && (
+        <>
+          <button type="button" role="menuitem" className={item} onClick={onNote}>
+            {node.hasNote ? <Trans>打开笔记</Trans> : <Trans>写笔记</Trans>}
+            <span className="text-xs text-ink-3">{SHIFT}Enter</span>
+          </button>
+          <div className="my-1 h-px bg-line" />
+        </>
+      )}
       <p className="px-2 pb-1 pt-1.5 text-xs text-ink-3">
         <Trans>类型</Trans>
       </p>
@@ -800,6 +857,7 @@ function KeyHelp() {
     [`${SHIFT}${MOD}↑ / ${SHIFT}${MOD}↓`, tGlobal`上移 / 下移`],
     [`${MOD}↑ / ${MOD}↓`, tGlobal`折叠 / 展开`],
     [`${MOD}Enter`, tGlobal`标为完成 / 未完成`],
+    [`${SHIFT}Enter`, tGlobal`打开这一项的笔记`],
     [`${MOD}. / ${MOD},`, tGlobal`放大到这一项 / 回到上一层`],
     [tGlobal`空行按 ⌫`, tGlobal`删除这一行`],
     [`${SHIFT}${MOD}⌫`, tGlobal`连同下面的内容一起删除`],

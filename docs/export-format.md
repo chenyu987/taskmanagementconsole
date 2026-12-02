@@ -23,7 +23,7 @@
                    "members": [{ "userId" /* 没注册为 null */, "email", "name", "role" }] }],
   "nodes":      [{ "_id", "workspaceId", "parentId", "sortKey", "title", "type", "status", "assigneeId",
                    "priority", "startDate", "dueDate", "estimatedHours", "actualHours",
-                   "startedAt", "completedAt", "notes", "noteText", "collapsed", "notionPageId",
+                   "startedAt", "completedAt", "notes", "noteText", "noteDoc", "collapsed", "notionPageId",
                    "createdAt", "updatedAt" }],
   "links":      [{ "_id", "fromId", "toId", "kind" /* depends_on | serves */, "createdAt" }],
   "layouts":    [{ "nodeId", "view" /* mindmap | tree | deps */, "x", "y" }],
@@ -35,6 +35,7 @@
 - **树**：用 `parentId` + `sortKey`（同级排序键）表达。`ancestorIds` / `path` / `depth` / `rollup` 是可以重算的派生字段，不导出。读者看不到的父节点，`parentId` 为 `null`（例如 cxuq 导出里的 EverHarvest 根）。
 - **负责人**：`assigneeId` 是成员的用户 id、`"ai"`，或 `invite:<邮箱>`（已邀请、还没注册），对照 `workspaces[].members`。
 - **日期**：`startDate` / `dueDate` 是 `"YYYY-MM-DD"`；其余时间都是毫秒时间戳。没有值的字段一律是 `null`。
+- **长笔记**：`noteText` 是纯文本；`noteDoc` 是完整内容（BlockNote 的 ProseMirror JSON，标题、列表、格式都在里面），没有笔记时为 `null`。
 - **连线**：两端都可见才导出。
 
 ## 全量备份（只有 LYC）

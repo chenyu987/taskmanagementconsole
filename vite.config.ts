@@ -36,6 +36,11 @@ export default defineConfig({
       workbox: {
         // 应用外壳预缓存；字体（思源宋体有约 100 个分片）用到哪片缓存哪片
         globPatterns: ["**/*.{js,css,html,png}"],
+        // 笔记编辑器表情选择器的各语言数据（每个 100–250KB，共约 5MB）：用到时再从网上取，不进预缓存，手机首次安装不用下载
+        globIgnores: [
+          "**/assets/emoji-data-*.js",
+          "**/assets/{ar,de,en,es,fa,fr,he,hr,is,it,ja,ko,nb,nl,pl,pt,ru,sk,tr,uk,uz,vi,zh,zh-hant}-*.js",
+        ],
         navigateFallback: "/index.html",
         runtimeCaching: [
           {

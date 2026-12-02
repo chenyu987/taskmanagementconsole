@@ -1,0 +1,110 @@
+/*
+ * BlockNote 编辑器（长笔记）的主题：把它的颜色变量全部映射到 src/index.css 的 design tokens，
+ * 深色模式跟着 token 一起切换，不用 BlockNote 自带的配色。浮层菜单挂在 .bn-root 上，也一起生效。
+ */
+:root .bn-root,
+:root .bn-root[data-color-scheme] {
+  --bn-font-family: var(--font-sans);
+  --bn-border-radius: var(--radius-md);
+  --bn-border-radius-small: var(--radius-sm);
+  --bn-border-radius-medium: var(--radius-md);
+  --bn-border-radius-large: var(--radius-lg);
+  --bn-shadow-light: var(--shadow-pop);
+  --bn-shadow-medium: var(--shadow-pop);
+
+  --bn-colors-editor-background: transparent;
+  --bn-colors-editor-text: var(--color-ink);
+  --bn-colors-menu-background: var(--color-raised);
+  --bn-colors-menu-text: var(--color-ink);
+  --bn-colors-tooltip-background: var(--color-ink);
+  --bn-colors-tooltip-text: var(--color-canvas);
+  --bn-colors-hovered-background: var(--color-fill);
+  --bn-colors-hovered-text: var(--color-ink);
+  --bn-colors-selected-background: var(--color-fill);
+  --bn-colors-selected-text: var(--color-ink);
+  --bn-colors-disabled-background: var(--color-fill);
+  --bn-colors-disabled-text: var(--color-ink-3);
+  --bn-colors-shadow: transparent;
+  --bn-colors-border: var(--color-line);
+  --bn-colors-side-menu: var(--color-ink-3);
+  --bn-loader-color: var(--color-ink-3);
+}
+
+/* 编辑区不要 BlockNote 默认的左右留白，和抽屉里其他内容左对齐（侧边拖动手柄放在左边距里） */
+.lifeos-note .bn-editor {
+  padding-inline: 0;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+}
+.lifeos-note .bn-editor h1,
+.lifeos-note .bn-editor h2,
+.lifeos-note .bn-editor h3 {
+  font-weight: 600;
+}
+/* 标题按正文的字号阶梯，不用 BlockNote 默认的 3em / 2em */
+.lifeos-note .bn-block-content[data-content-type="heading"][data-level="1"] {
+  --level: 1.25rem;
+}
+.lifeos-note .bn-block-content[data-content-type="heading"][data-level="2"] {
+  --level: 1.125rem;
+}
+.lifeos-note .bn-block-content[data-content-type="heading"][data-level="3"] {
+  --level: 1rem;
+}
+
+/* 完成的待办：不划线，文字淡一档，勾选框用成功色（DESIGN.md「完成状态」） */
+.lifeos-note .bn-block-content[data-content-type="checkListItem"][data-checked="true"] .bn-inline-content {
+  text-decoration: none;
+  color: var(--color-ink-2);
+}
+.lifeos-note .bn-block-content[data-content-type="checkListItem"] input[type="checkbox"] {
+  accent-color: var(--color-success);
+}
+
+/*
+ * Ariakit 皮肤里写死的颜色（菜单、工具条、弹层、输入框、按钮）换成 token。
+ * 选中项用 fill 底色而不是蓝底，和全站菜单一致。
+ */
+.bn-ariakit :is(.bn-ak-menu, .bn-ak-popover, .bn-ak-hovercard, .bn-ak-toolbar, .bn-ak-panel-popover) {
+  color: var(--color-ink);
+  background-color: var(--color-raised);
+  border-color: var(--color-line);
+  box-shadow: var(--shadow-pop);
+}
+.bn-ariakit .bn-ak-toolbar {
+  border: 0;
+}
+.bn-ariakit :is(.bn-ak-menu-item, .bn-ak-select-item, .bn-ak-button, .bn-ak-tab, .bn-ak-secondary) {
+  color: var(--color-ink);
+  background-color: transparent;
+}
+.bn-ariakit :is(.bn-ak-menu-item, .bn-ak-select-item)[data-active-item],
+.bn-ariakit .bn-ak-menu-item:is([aria-selected="true"], :hover, :active, [data-active]),
+.bn-ariakit .bn-ak-button:is(:hover, :active, [data-active]),
+.bn-ariakit .bn-ak-tab:is(:hover, [aria-selected="true"]),
+.bn-ariakit .bn-ak-secondary:is(:hover, :active, [data-active]) {
+  color: var(--color-ink);
+  background-color: var(--color-fill);
+}
+.bn-ariakit .bn-ak-menu-item :is(.bn-ak-suggestion-menu-item-section, kbd, small),
+.bn-ariakit .bn-ak-suggestion-menu-item-section[data-position="right"] {
+  color: var(--color-ink-3);
+  background-color: transparent;
+  box-shadow: none;
+}
+.bn-ariakit .bn-ak-separator {
+  border-color: var(--color-line);
+  background-color: var(--color-line);
+}
+.bn-ariakit .bn-ak-input {
+  color: var(--color-ink);
+  background-color: var(--color-canvas);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+.bn-ariakit .bn-ak-input::placeholder {
+  color: var(--color-ink-3);
+}
+.bn-ariakit .bn-ak-primary {
+  color: var(--color-canvas);
+  background-color: var(--color-ink);
+}

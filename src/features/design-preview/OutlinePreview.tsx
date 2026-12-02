@@ -1,7 +1,13 @@
 import { generateKeyBetween } from "fractional-indexing";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { NoteDrawer } from "@/features/notes/NoteDrawer";
 import { OutlineView, type OutlineActions } from "@/features/outline/OutlineView";
 import type { OutlineNode, Status } from "@/features/outline/tree";
+
+const PreviewNote = lazy(() => import("./PreviewNote").then((m) => ({ default: m.PreviewNote })));
+
+/** 示例里有笔记的项（和任务表示例共用 PreviewNote 的内容） */
+const WITH_NOTE = new Set(["epic"]);
 
 /**
  * 设计确认 / 截图用：大纲的样例数据，写操作在内存里完成（可以真的打字、缩进、折叠）。
@@ -34,7 +40,7 @@ function seedNodes(): OutlineNode[] {
   return SEED.map(([id, parent, title, type, ws, status, collapsed]) => {
     const key = generateKeyBetween(last.get(parent ?? "") ?? null, null);
     last.set(parent ?? "", key);
-    return { _id: id, parentId: parent ?? undefined, title, type, workspaceId: ws, sortKey: key, status, collapsed };
+    return { _id: id, parentId: parent ?? undefined, title, type, workspaceId: ws, sortKey: key, status, collapsed, hasNote: WITH_NOTE.has(id) };
   });
 }
 
@@ -163,6 +169,13 @@ export default function OutlinePreview() {
       onZoom={setZoomId}
       actions={actions}
       onBack={() => {}}
+      renderNote={(node, close) => (
+        <NoteDrawer title={node.title} onClose={close}>
+          <Suspense fallback={null}>
+            <PreviewNote key={node._id} taskId={node._id} />
+          </Suspense>
+        </NoteDrawer>
+      )}
     />
   );
 }

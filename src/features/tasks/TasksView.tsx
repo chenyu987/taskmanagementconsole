@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, CircleDot, Hash, Loader, PanelRightOpen, Plus, SlidersHorizontal, Text, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, CircleDot, FileText, Hash, Loader, PanelRightOpen, Plus, SlidersHorizontal, Text, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -620,11 +620,15 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
           <button
             type="button"
             onClick={() => ctx.open!(task._id)}
-            aria-label={t`打开详情`}
-            title={t`打开详情`}
-            className="grid size-6 shrink-0 place-items-center rounded-sm text-ink-3 opacity-0 transition-opacity duration-150 hover:bg-line/60 hover:text-ink focus-visible:opacity-100 group-hover/row:opacity-100"
+            aria-label={task.hasNote ? t`打开笔记` : t`打开详情`}
+            title={task.hasNote ? t`打开笔记` : t`打开详情`}
+            className={cn(
+              "grid size-6 shrink-0 place-items-center rounded-sm text-ink-3 transition-opacity duration-150 hover:bg-line/60 hover:text-ink focus-visible:opacity-100",
+              // 有笔记时一直显示笔记图标（像 Notion 的页面图标），没有时悬停才出现
+              !task.hasNote && "opacity-0 group-hover/row:opacity-100",
+            )}
           >
-            <PanelRightOpen size={14} />
+            {task.hasNote ? <FileText size={14} /> : <PanelRightOpen size={14} />}
           </button>
         )}
       </div>

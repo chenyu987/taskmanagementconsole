@@ -210,6 +210,9 @@ export function Entry({
     case "comment":
       sentence = <Trans>{who} 评论了 {what}</Trans>;
       break;
+    case "note":
+      sentence = <Trans>{who} 编辑了 {what} 的笔记</Trans>;
+      break;
     default:
       sentence = <>{who} · {what}</>;
   }
