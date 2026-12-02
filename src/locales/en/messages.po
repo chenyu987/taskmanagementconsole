@@ -45,6 +45,10 @@ msgid "{who} 去掉了 {what} 对 {other} 的依赖"
 msgstr "{who} removed {what}'s dependency on {other}"
 
 #: src/features/activity/ActivityView.tsx
+msgid "{who} 去掉了 {what} 的领域 {other}"
+msgstr "{who} removed area {other} from {what}"
+
+#: src/features/activity/ActivityView.tsx
 msgid "{who} 恢复了 {what}"
 msgstr "{who} restored {what}"
 
@@ -55,6 +59,10 @@ msgstr "{who} moved {what} under {to}"
 #: src/features/activity/ActivityView.tsx
 msgid "{who} 新建了 {what}"
 msgstr "{who} created {what}"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 给 {what} 加了领域 {other}"
+msgstr "{who} added area {other} to {what}"
 
 #: src/features/activity/ActivityView.tsx
 msgid "{who} 编辑了 {what} 的笔记"
@@ -338,6 +346,11 @@ msgstr "Plan in Tasks"
 msgid "去掉依赖"
 msgstr "Remove dependency"
 
+#. placeholder {0}: a.title
+#: src/features/tasks/TasksView.tsx
+msgid "去掉领域 {0}"
+msgstr "Remove area {0}"
+
 #: src/features/tasks/TaskDetailView.tsx
 msgid "发表"
 msgstr "Post"
@@ -369,6 +382,10 @@ msgstr "Activity"
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能管理成员。"
 msgstr "Only owners can manage members."
+
+#: src/features/tasks/TasksView.tsx
+msgid "只能选领域类型的节点。"
+msgstr "Only area nodes can be used as areas."
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -571,6 +588,14 @@ msgid "排序字段"
 msgstr "Sort field"
 
 #: src/features/tasks/TasksView.tsx
+msgid "搜索或新建领域"
+msgstr "Search or create an area"
+
+#: src/features/tasks/TasksView.tsx
+msgid "搜索或新建领域…"
+msgstr "Search or create an area…"
+
+#: src/features/tasks/TasksView.tsx
 msgid "搜索要挂到哪个节点下面"
 msgstr "Search for a new parent"
 
@@ -614,6 +639,10 @@ msgstr "New task"
 #: src/features/tasks/TasksView.tsx
 msgid "新建视图"
 msgstr "New view"
+
+#: src/features/tasks/TasksView.tsx
+msgid "新建领域「{q}」"
+msgstr "Create area “{q}”"
 
 #: src/features/tasks/TasksView.tsx
 msgid "新视图"

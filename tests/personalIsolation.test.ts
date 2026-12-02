@@ -268,6 +268,35 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     expectNoPrivateData(rows, privateIds);
   });
 
+  test("areas：cxuq 看不到私人领域；LYC 给 EverHarvest 任务加的私人领域 cxuq 看不到、改领域时也不会冲掉", async () => {
+    const { lyc, cxuq, ids, privateIds } = await tableSetup();
+    const privateArea = await lyc.mutation(api.nodes.create, { parentId: ids.personalRoot, title: `健康 ${SECRET}`, type: "area" });
+    const teamArea = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "客服", type: "area" });
+    const hidden = [...privateIds, privateArea];
+
+    const opts = await cxuq.query(api.areas.options, {});
+    expect(opts.map((o) => o._id).sort()).toEqual([ids.teamRoot, teamArea].sort());
+    expectNoPrivateData(opts, hidden);
+
+    await lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [privateArea, teamArea] });
+    const lycRow = (await lyc.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
+    expect(lycRow.areas.map((a) => a._id)).toEqual([privateArea, teamArea]);
+    const row = (await cxuq.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
+    expect(row.areas.map((a) => a._id)).toEqual([teamArea]);
+    expectNoPrivateData(row, hidden);
+    expectNoPrivateData(await cxuq.query(api.exportData.all, {}), hidden);
+    const history = await cxuq.query(api.activity.forNode, { nodeId: ids.teamChild });
+    expectNoPrivateData(history, hidden);
+
+    // cxuq 去掉「客服」、加上 EverHarvest：私人领域留着
+    await cxuq.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [ids.teamRoot] });
+    const after = (await lyc.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
+    expect(after.areas.map((a) => a._id)).toEqual([privateArea, ids.teamRoot]);
+    // cxuq 不能用私人领域，也不能把非领域节点当领域
+    await expectError(cxuq.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [privateArea] }), "NOT_FOUND");
+    await expectError(lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [ids.personalChild] }), "INVALID_AREA");
+  });
+
   test("exportData.all：cxuq 的导出只有 EverHarvest，不含私人节点、连线、评论、变更记录、坐标", async () => {
     const { t, lyc, cxuq, ids, personalTask, privateIds } = await tableSetup();
     // 私人节点上挂评论 / 变更记录 / 坐标，都带哨兵

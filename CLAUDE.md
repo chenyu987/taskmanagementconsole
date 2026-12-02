@@ -55,6 +55,7 @@ convex/
   prefs.ts             每个用户自己的界面偏好（语言）
   members.ts           成员管理：列表 / 邀请 / 移除 / 改角色（owner 才能改；守挂载规则和「至少一个所有者」）
   nodes.ts             节点读写：get / listChildren / outline（大纲整棵树）/ create / update / move / remove / restore
+  areas.ts             领域多选：options（读者各空间的 area 节点）/ set（读者看不到的已有领域保留）
   tasks.ts             多维表格：list（跨空间合并的任务行，含所属项目 / 上一层 / 下一层 / 层级 / 依赖 / 未完成依赖数）/ people（可指派的人）/ projects / parentOptions（改上一层的候选）
   today.ts             今日视图（首页）：逾期 / 今天要做 / 今天完成 / 进行中的项目 / 愿景，跨空间合并
   links.ts             依赖连线：addDependency / remove（两端都要有权限；拒绝自连和直接成环）
@@ -101,6 +102,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - **「全部任务」对齐 Notion 的 Default view（LYC 2026-12-01）**：列顺序 = 标题、负责人、状态、领域、预估、实际、依赖、开始、完成、截止、优先级、项目，后面是上一层 / 下一层 / 层级 / 备注；按负责人分组（可折叠），只按状态排（In Progress → Blocked → Pending → Done → Backlog），同一状态内按手动顺序（`sortKey`，导入时按 Notion 视图顺序生成）；负责人 / 状态 / 领域显示成中性标签，表头带类型小图标；5 天以外的日期显示「11月21日」。负责人显示成员的显示名（`memberships.displayName`，如 LYC、cxuq）。
 - **Notion 导入（LYC 2026-12-01）**：`convex/notionImport.ts` 的 `importTasks`（internal，命令行或 Convex MCP 运行）。已把 Notion Tasks 的 81 条导入正式部署（也导过旧的 dev 部署），顺序和 Notion「Default view」逐行一致。映射：Area = EverHarvest → EverHarvest 空间；个人 / 求职 / Side Project → 私人空间「人生」下的同名领域；Area 为空 → 私人（cxuq 看不到，LYC 以后自己挪）。Projects 库的项目建成 project 节点（Business 的 EverHarvest 项目进 EverHarvest，其余进私人）。Depends On → `depends_on` 连线。
   - **Goals 和页面正文（2026-12-02）**：`importGoals` 把 Goals 库建成 `type = "goal"` 的节点（目标，大纲里用标题字体），放在空间根（或「人生」下的同名领域）的最前面；Planned 不设状态（和项目一样不进任务表），In Progress / Achieved → in_progress / done。`importNotes` 把页面正文写成长笔记：正文由 Notion MCP 读出 Markdown，在本机用 `@blocknote/server-util`（不是项目依赖）转成 BlockNote JSON 再传入；已经有笔记的节点不覆盖，所以可以重复运行。项目的 Description、目标的 Metric 也作为笔记正文导入。Logged 留到阶段 6。
+- **领域多选（LYC 2026-12-02）**：领域列可以直接编辑，一个任务可以有多个领域，像 Notion 的多选：点开搜索、勾选 / 取消、标签上的 × 去掉，输入没有的名字回车就新建（建在任务所在空间的根下面，type = area）。存在 `nodes.areaIds`（`convex/areas.ts` 的 options / set）；没设过的任务按树推算（最近的 area 祖先，导入的数据都是这样），设过之后以设的为准、和树上的位置无关。读者只看得到自己空间里的领域；cxuq 改 EverHarvest 任务的领域时，LYC 加的私人领域原样保留。加 / 去掉领域记进变更记录（`area_add` / `area_remove`，只存领域 id，读的时候按权限解析）。筛选里领域的「是 / 不是」= 包含 / 不包含。
 - **指派给还没注册的成员**：`assigneeId = "invite:<邮箱>"`，只能指给该空间里已邀请的人；对方注册认领邀请时（`claimInvitesForUser`）自动换成真正的用户 id。
 - **树结构列（LYC 2026-12-01）**：表格加了「上一层」（直接父节点，点开可在同一空间里换父节点 = `nodes.move`，连同子孙一起移动）、「下一层」（直接子节点）、「层级」（在读者看得到的树里是第几层，空间根 = 0）。层级由树自动算，不手填，不会和真实位置不一致；用 `redactNode` 之后的 depth，所以 cxuq 看到的 EverHarvest 层数从 EverHarvest 根算起，不泄露上面有几层私人节点。
 - **今日视图（2026-12-01）**：首页 `#/` 换成真的今日视图（`convex/today.ts` + `src/features/today/`），和任务表同一套跨空间合并 + 按空间筛选。规则：「我的」= 指派给我或没有指派人；**逾期** = 截止日早于今天且未完成；**今天要做** = 今天到期，或开始日已到且未过截止日，或正在进行，外加今天完成的（打勾留在列表末尾）；**进行中的项目** = type=project、未完成、状态是进行中或已有部分子任务完成；**愿景** = 第一条 type=vision 的非根节点。「今天」按浏览器本地日期，由前端传 `today` 和本地零点时间戳。为此加了 `by_workspace_type` 索引。

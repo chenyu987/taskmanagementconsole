@@ -83,6 +83,8 @@ export const all = authedQuery({
         noteDoc: r.noteText ? parseJson(await readNoteJson(ctx, r._id)) : null,
         collapsed: r.collapsed ?? false,
         notionPageId: r.notionPageId ?? null,
+        // 领域（多选）：只导出读者看得到的；null = 没设过（按树推算）
+        areaIds: r.areaIds ? r.areaIds.filter((id) => visibleIds.has(id)) : null,
         createdAt: r.createdAt,
         updatedAt: r.updatedAt,
       });

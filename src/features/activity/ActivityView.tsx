@@ -207,6 +207,16 @@ export function Entry({
       sentence = <Trans>{who} 去掉了 {what} 对 {other} 的依赖</Trans>;
       break;
     }
+    case "area_add": {
+      const other = <Title node={item.other} />;
+      sentence = <Trans>{who} 给 {what} 加了领域 {other}</Trans>;
+      break;
+    }
+    case "area_remove": {
+      const other = <Title node={item.other} />;
+      sentence = <Trans>{who} 去掉了 {what} 的领域 {other}</Trans>;
+      break;
+    }
     case "comment":
       sentence = <Trans>{who} 评论了 {what}</Trans>;
       break;

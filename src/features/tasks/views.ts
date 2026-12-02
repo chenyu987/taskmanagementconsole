@@ -67,7 +67,8 @@ function fieldValue(t: Task, field: FilterField): string {
     case "workspace":
       return t.workspaceId;
     case "area":
-      return t.area?._id ?? "";
+      // 多选：筛选时单独按「包含」判断（见 matchRule），这里只用来判断空不空
+      return t.areas.map((a) => a._id).join(",");
     case "priority":
       return t.priority ?? "";
     case "project":
@@ -86,6 +87,10 @@ function fieldValue(t: Task, field: FilterField): string {
 /** 一个条件；值还没填的条件不生效（当作满足），编辑时不会一下把所有行都筛掉 */
 function matchRule(t: Task, r: FilterRule, today: string): boolean {
   const v = fieldValue(t, r.field);
+  if (r.field === "area" && r.value && (r.op === "is" || r.op === "isNot")) {
+    const has = t.areas.some((a) => a._id === r.value);
+    return r.op === "is" ? has : !has;
+  }
   if (r.op === "isEmpty") return v === "";
   if (r.op === "isNotEmpty") return v !== "";
   if (r.value === undefined || r.value === "") return true;

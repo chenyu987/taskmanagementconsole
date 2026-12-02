@@ -62,7 +62,14 @@ export type TasksActions = {
   move: (id: string, parentId: string) => Promise<void>;
   /** 「上一层」的候选节点（任务所在空间里的全部节点） */
   parentOptions: (workspaceId: string) => Promise<NodeOption[]>;
+  /** 设置任务的领域（整份列表，convex/areas.ts） */
+  setAreas?: (id: string, areaIds: string[]) => Promise<void>;
+  /** 在空间根下面新建一个领域，返回新领域的 id */
+  createArea?: (workspaceId: string, title: string) => Promise<string | null>;
 };
+
+/** 可选的领域（读者各空间里 type = area 的节点） */
+export type AreaOption = { _id: string; title: string; workspaceId: string };
 
 export type Workspace = { _id: string; name: string };
 
@@ -122,6 +129,8 @@ function tasksErrorText(code: string | undefined) {
       return tGlobal`不能这样连：会让两个任务互相等待。`;
     case "TOO_LONG":
       return tGlobal`内容太长了。`;
+    case "INVALID_AREA":
+      return tGlobal`只能选领域类型的节点。`;
     case "OFFLINE":
       return tGlobal`离线时不能修改。`;
     case "CROSS_WORKSPACE":
@@ -324,6 +333,7 @@ export function TasksView({
   onSaveColumnWidths,
   layouts,
   onSaveLayouts,
+  areaOptions,
 }: {
   tasks: Task[] | undefined;
   people: Person[];
@@ -342,6 +352,8 @@ export function TasksView({
   /** 每个视图的列显示设置（convex/savedViews.ts 的 layouts）；不传就不能用表头菜单 */
   layouts?: Layouts;
   onSaveLayouts?: (layouts: Layouts) => void;
+  /** 领域的候选（convex/areas.ts 的 options）；不传就只能看，不能改 */
+  areaOptions?: AreaOption[];
 }) {
   const { t } = useLingui();
   const cols = useColumnWidths(columnWidths, onSaveColumnWidths);
@@ -509,6 +521,7 @@ export function TasksView({
     defaults: saved ? viewDefaults(saved) : presetDefaults(presetId),
     open: renderDetail ? setOpenId : undefined,
     cols,
+    areaOptions: areaOptions ?? [],
     grid: makeGrid(cols, layout, tableWidth * 0.7),
     layout,
     view: viewActions,
@@ -681,6 +694,8 @@ type Ctx = {
   open?: (id: string) => void;
   /** 列宽 */
   cols: Columns;
+  /** 可选的领域 */
+  areaOptions: AreaOption[];
   /** 当前视图显示哪些列、冻结 */
   grid: Grid;
   /** 当前视图的列显示设置（计算等） */
@@ -1270,12 +1285,7 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
       <StatusPicker status={task.status} onPick={(status) => up({ status })} />
       </>,
     ],
-    area: [
-      cell,
-      <>
-      {task.area && <span className={cn(TAG, "truncate")}>{task.area.title}</span>}
-      </>,
-    ],
+    area: [cn(cell, "min-w-0"), <AreaPicker ctx={ctx} task={task} />],
     estimate: [
       cn(cell, "justify-end"),
       <>
@@ -1745,6 +1755,123 @@ function AssigneePicker({ ctx, task, onPick }: { ctx: Ctx; task: Task; onPick: (
       value={task.assigneeId ?? null}
       onPick={onPick}
     />
+  );
+}
+
+/**
+ * 领域（多选，像 Notion 的 multi-select）：格子里是领域标签；点开可以搜索、勾选 / 取消，
+ * 输入一个没有的名字可以直接新建（建在任务所在空间的根下面，type = area）。
+ */
+function AreaPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const { setAreas, createArea } = ctx.actions;
+  const editable = !!setAreas;
+  const chosen = task.areas.map((a) => a._id);
+  const set = (ids: string[]) => setAreas && ctx.run(() => setAreas(task._id, ids));
+  const toggle = (id: string) => set(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+
+  const q = query.trim();
+  // 任务所在空间的领域排在前面
+  const options = [...ctx.areaOptions]
+    .filter((o) => !q || o.title.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => Number(b.workspaceId === task.workspaceId) - Number(a.workspaceId === task.workspaceId));
+  const exact = ctx.areaOptions.some((o) => o.workspaceId === task.workspaceId && o.title === q);
+  /** 新建一个叫 q 的领域并加到这个任务上 */
+  const add = () => {
+    if (!q || !createArea) return;
+    setQuery("");
+    ctx.run(async () => {
+      const id = await createArea(task.workspaceId, q);
+      if (id && setAreas) await setAreas(task._id, [...chosen, id]);
+    });
+  };
+
+  const tags = task.areas.map((a) => (
+    <span key={a._id} className={cn(TAG, "shrink-0")}>
+      {a.title}
+    </span>
+  ));
+  if (!editable) return <span className="flex min-w-0 gap-1 overflow-hidden">{tags}</span>;
+  return (
+    <div className="relative w-full">
+      <button
+        type="button"
+        aria-label={t`领域`}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-7 w-full min-w-0 items-center gap-1 overflow-hidden rounded-sm text-left text-sm"
+      >
+        {tags.length ? tags : <span className="text-ink-3 opacity-0 group-hover/row:opacity-100">—</span>}
+      </button>
+      {open && (
+        <Popover
+          onClose={() => {
+            setOpen(false);
+            setQuery("");
+          }}
+        >
+          {task.areas.length > 0 && (
+            <div className="flex flex-wrap gap-1 px-1 pb-1.5 pt-0.5">
+              {task.areas.map((a) => (
+                <span key={a._id} className={cn(TAG, "gap-1 pr-0.5")}>
+                  {a.title}
+                  <button
+                    type="button"
+                    onClick={() => toggle(a._id)}
+                    aria-label={t`去掉领域 ${a.title}`}
+                    className="grid size-4 place-items-center rounded-sm text-ink-3 hover:bg-line/60 hover:text-ink"
+                  >
+                    <X size={10} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <input
+            autoFocus
+            value={query}
+            aria-label={t`搜索或新建领域`}
+            placeholder={t`搜索或新建领域…`}
+            onChange={(e) => setQuery(e.target.value.slice(0, 60))}
+            onKeyDown={(e) => {
+              // 回车：有同名的就勾上 / 取消，没有就新建
+              if (e.key !== "Enter" || e.nativeEvent.isComposing || !q) return;
+              e.preventDefault();
+              const hit = options.find((o) => o.title === q);
+              if (hit) toggle(hit._id);
+              else add();
+            }}
+            className="mb-1 w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink outline-none placeholder:text-ink-3 focus:border-accent"
+          />
+          {options.map((o) => (
+            <button key={o._id} type="button" role="menuitemcheckbox" aria-checked={chosen.includes(o._id)} className={MENU_ITEM} onClick={() => toggle(o._id)}>
+              <span className="flex min-w-0 items-center gap-2">
+                <span className={cn(TAG, "truncate")}>{o.title}</span>
+                {ctx.multiSpace && o.workspaceId !== task.workspaceId && ctx.wsName[o.workspaceId] !== o.title && (
+                  <span className="truncate text-xs text-ink-3">{ctx.wsName[o.workspaceId]}</span>
+                )}
+              </span>
+              {chosen.includes(o._id) && <Check size={12} className="shrink-0" />}
+            </button>
+          ))}
+          {q && !exact && createArea && (
+            <button
+              type="button"
+              role="menuitem"
+              className={cn(MENU_ITEM, "justify-start")}
+              onClick={add}
+            >
+              <Plus size={12} className="shrink-0 text-ink-3" />
+              <span className="truncate">
+                <Trans>新建领域「{q}」</Trans>
+              </span>
+            </button>
+          )}
+        </Popover>
+      )}
+    </div>
   );
 }
 

@@ -18,6 +18,8 @@ export type Action =
   | "restore"
   | "link_add"
   | "link_remove"
+  | "area_add"
+  | "area_remove"
   | "comment"
   | "note";
 

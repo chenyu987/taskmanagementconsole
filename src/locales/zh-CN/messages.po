@@ -45,6 +45,10 @@ msgid "{who} 去掉了 {what} 对 {other} 的依赖"
 msgstr "{who} 去掉了 {what} 对 {other} 的依赖"
 
 #: src/features/activity/ActivityView.tsx
+msgid "{who} 去掉了 {what} 的领域 {other}"
+msgstr "{who} 去掉了 {what} 的领域 {other}"
+
+#: src/features/activity/ActivityView.tsx
 msgid "{who} 恢复了 {what}"
 msgstr "{who} 恢复了 {what}"
 
@@ -55,6 +59,10 @@ msgstr "{who} 把 {what} 移到了 {to} 下面"
 #: src/features/activity/ActivityView.tsx
 msgid "{who} 新建了 {what}"
 msgstr "{who} 新建了 {what}"
+
+#: src/features/activity/ActivityView.tsx
+msgid "{who} 给 {what} 加了领域 {other}"
+msgstr "{who} 给 {what} 加了领域 {other}"
 
 #: src/features/activity/ActivityView.tsx
 msgid "{who} 编辑了 {what} 的笔记"
@@ -338,6 +346,11 @@ msgstr "去任务列表安排"
 msgid "去掉依赖"
 msgstr "去掉依赖"
 
+#. placeholder {0}: a.title
+#: src/features/tasks/TasksView.tsx
+msgid "去掉领域 {0}"
+msgstr "去掉领域 {0}"
+
 #: src/features/tasks/TaskDetailView.tsx
 msgid "发表"
 msgstr "发表"
@@ -369,6 +382,10 @@ msgstr "变更记录"
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能管理成员。"
 msgstr "只有所有者能管理成员。"
+
+#: src/features/tasks/TasksView.tsx
+msgid "只能选领域类型的节点。"
+msgstr "只能选领域类型的节点。"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -571,6 +588,14 @@ msgid "排序字段"
 msgstr "排序字段"
 
 #: src/features/tasks/TasksView.tsx
+msgid "搜索或新建领域"
+msgstr "搜索或新建领域"
+
+#: src/features/tasks/TasksView.tsx
+msgid "搜索或新建领域…"
+msgstr "搜索或新建领域…"
+
+#: src/features/tasks/TasksView.tsx
 msgid "搜索要挂到哪个节点下面"
 msgstr "搜索要挂到哪个节点下面"
 
@@ -614,6 +639,10 @@ msgstr "新建任务"
 #: src/features/tasks/TasksView.tsx
 msgid "新建视图"
 msgstr "新建视图"
+
+#: src/features/tasks/TasksView.tsx
+msgid "新建领域「{q}」"
+msgstr "新建领域「{q}」"
 
 #: src/features/tasks/TasksView.tsx
 msgid "新视图"

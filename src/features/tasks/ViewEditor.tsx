@@ -53,7 +53,7 @@ export function ViewEditor({
       status: STATUS_ORDER.map((s) => ({ value: s, label: statusLabel(s) })),
       assignee: [...people.map((p) => ({ value: p.userId, label: p.name })), { value: AI_ASSIGNEE, label: "AI" }],
       workspace: workspaces.map((w) => ({ value: w._id, label: w.name })),
-      area: uniq(tasks.map((x) => x.area)),
+      area: uniq(tasks.flatMap((x) => x.areas)),
       priority: PRIORITIES.map((p) => ({ value: p, label: p.toUpperCase() })),
       project: uniq(tasks.map((x) => x.project)),
     } as Partial<Record<FilterField, { value: string; label: string }[]>>;

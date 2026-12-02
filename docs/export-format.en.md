@@ -23,7 +23,7 @@
                    "members": [{ "userId" /* null if not signed up */, "email", "name", "role" }] }],
   "nodes":      [{ "_id", "workspaceId", "parentId", "sortKey", "title", "type", "status", "assigneeId",
                    "priority", "startDate", "dueDate", "estimatedHours", "actualHours",
-                   "startedAt", "completedAt", "notes", "noteText", "noteDoc", "collapsed", "notionPageId",
+                   "startedAt", "completedAt", "notes", "noteText", "noteDoc", "collapsed", "notionPageId", "areaIds",
                    "createdAt", "updatedAt" }],
   "links":      [{ "_id", "fromId", "toId", "kind" /* depends_on | serves */, "createdAt" }],
   "layouts":    [{ "nodeId", "view" /* mindmap | tree | deps */, "x", "y" }],

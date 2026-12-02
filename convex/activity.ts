@@ -38,7 +38,7 @@ async function present(ctx: QueryCtx, viewer: Viewer, row: Row) {
     other?: NonNullable<Ref>;
     body?: string;
   } = {};
-  if (row.action === "link_add" || row.action === "link_remove") {
+  if (row.action === "link_add" || row.action === "link_remove" || row.action === "area_add" || row.action === "area_remove") {
     const o = await other(changes.otherId);
     if (!o) return null;
     detail = { other: o };

@@ -25,6 +25,18 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
   const move = useMutation(api.nodes.move);
   const convex = useConvex();
   const addDependency = useMutation(api.links.addDependency);
+  const areaOptions = useQuery(api.areas.options);
+  // 改领域立刻显示（乐观更新）：按候选里的标题换掉这一行的 areas
+  const setAreas = useMutation(api.areas.set).withOptimisticUpdate((store, { nodeId, areaIds }) => {
+    const cur = store.getQuery(api.tasks.list, {});
+    const opts = store.getQuery(api.areas.options, {});
+    if (!cur || !opts) return;
+    const areas = areaIds.flatMap((id) => {
+      const o = opts.find((x) => x._id === id);
+      return o ? [{ _id: o._id, title: o.title }] : [];
+    });
+    store.setQuery(api.tasks.list, {}, cur.map((r) => (r._id === nodeId ? { ...r, areas, area: areas[0] ?? null } : r)));
+  });
   const removeDependency = useMutation(api.links.remove);
 
   const workspaces = useMemo(() => me?.workspaces ?? [], [me]);
@@ -79,8 +91,16 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       },
       parentOptions: (workspaceId) =>
         convex.query(api.tasks.parentOptions, { workspaceId: workspaceId as Id<"workspaces"> }),
+      setAreas: async (id, areaIds) => {
+        await setAreas({ nodeId: id as Id<"nodes">, areaIds: areaIds as Id<"nodes">[] });
+      },
+      createArea: async (workspaceId, title) => {
+        const ws = workspaces.find((w) => w._id === workspaceId);
+        if (!ws?.rootNodeId) return null;
+        return await create({ parentId: ws.rootNodeId, title, type: "area" });
+      },
     }),
-    [update, create, addDependency, removeDependency, move, convex, workspaces],
+    [update, create, addDependency, removeDependency, move, convex, workspaces, setAreas],
   );
 
   return (
@@ -103,6 +123,7 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       columnWidths={columnWidths}
       onSaveColumnWidths={(widths) => void saveWidths({ widths })}
       layouts={layouts}
+      areaOptions={areaOptions}
       // JSON 往返去掉 undefined 字段（Convex 不收 undefined）
       onSaveLayouts={(layouts) => void saveLayouts({ layouts: JSON.parse(JSON.stringify(layouts)) as Layouts })}
     />

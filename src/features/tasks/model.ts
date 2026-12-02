@@ -34,6 +34,8 @@ export type Task = {
   project: Ref | null;
   /** 领域：最近的 type = area 的祖先（对应 Notion 的 Area；EverHarvest 的根就是一个领域） */
   area: Ref | null;
+  /** 领域（多选）：明确设过的，或按树推算出的那一个（convex/areas.ts） */
+  areas: Ref[];
   /** 同级排序键；表格里同一状态内按它排，对应 Notion 的手动顺序 */
   sortKey: string;
   /** 上一层：直接父节点（读者看不到时为 null） */

@@ -105,6 +105,8 @@ export default defineSchema({
     deletedAt: v.optional(v.number()),
     // 阶段 5：Notion 重复导入去重
     notionPageId: v.optional(v.string()),
+    // 领域（多选，对应 Notion 的 Area）：type = area 的节点 id。没设过时按树推算（最近的 area 祖先），见 convex/areas.ts
+    areaIds: v.optional(v.array(v.id("nodes"))),
     createdAt: v.number(),
     updatedAt: v.number(),
   })

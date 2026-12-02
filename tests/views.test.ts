@@ -11,6 +11,7 @@ const base = (p: Partial<Task> & Pick<Task, "_id" | "status">): Task => ({
   createdAt: 0,
   project: null,
   area: null,
+  areas: [],
   sortKey: p._id,
   parent: null,
   children: [],
@@ -125,5 +126,24 @@ describe("表头菜单的列设置（layout.ts）", () => {
     });
     expect(normalizeLayouts(null)).toEqual({});
     expect(normalizeLayouts([])).toEqual({});
+  });
+});
+
+describe("领域多选的筛选", () => {
+  test("是 / 不是 = 包含 / 不包含；为空 = 一个领域都没有", () => {
+    const rows = [
+      base({ _id: "m", status: "pending", areas: [{ _id: "work", title: "事业" }, { _id: "health", title: "健康" }] }),
+      base({ _id: "n", status: "pending", areas: [{ _id: "work", title: "事业" }] }),
+      base({ _id: "o", status: "pending" }),
+    ];
+    const v = newView("x");
+    const run = (rule: Parameters<typeof matchFilter>[1]["rules"][number]) => {
+      v.filter = { op: "and", rules: [rule] };
+      return applySavedView(rows, v, null, TODAY).map((t) => t._id).sort();
+    };
+    expect(run({ field: "area", op: "is", value: "health" })).toEqual(["m"]);
+    expect(run({ field: "area", op: "isNot", value: "health" })).toEqual(["n", "o"]);
+    expect(run({ field: "area", op: "isEmpty" })).toEqual(["o"]);
+    expect(run({ field: "area", op: "isNotEmpty" })).toEqual(["m", "n"]);
   });
 });

@@ -76,3 +76,21 @@ describe("tasks / links", () => {
     expect(rows.some((r) => r._id === ids.teamChild)).toBe(false);
   });
 });
+
+describe("areas（领域多选）", () => {
+  test("没设过就按树推算；设过之后以设的为准（可以清空），变更记录里有加 / 去掉领域", async () => {
+    const { lyc, ids } = await setup();
+    await lyc.mutation(api.nodes.update, { nodeId: ids.teamChild, status: "pending" });
+    const row = async () => (await lyc.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
+    expect((await row()).areas.map((a) => a._id)).toEqual([ids.teamRoot]);
+    const ops = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "运营", type: "area" });
+    await lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [ops, ids.teamRoot, ops] });
+    expect((await row()).areas.map((a) => a.title)).toEqual(["运营", "EverHarvest"]);
+    expect((await row()).area?._id).toBe(ops);
+    await lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [] });
+    expect((await row()).areas).toEqual([]);
+    const history = await lyc.query(api.activity.forNode, { nodeId: ids.teamChild });
+    expect(history.filter((h) => h.action === "area_add").map((h) => h.other?.title)).toEqual(["运营"]);
+    expect(history.filter((h) => h.action === "area_remove").map((h) => h.other?.title).sort()).toEqual(["EverHarvest", "运营"]);
+  });
+});

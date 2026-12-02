@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { TaskDetailView, type Comment } from "@/features/tasks/TaskDetailView";
-import { TasksView, type TaskPatch, type TasksActions } from "@/features/tasks/TasksView";
+import { TasksView, type AreaOption, type TaskPatch, type TasksActions } from "@/features/tasks/TasksView";
 import { sampleActivity } from "./activitySample";
 import type { Layouts } from "@/features/tasks/layout";
 import type { SavedView } from "@/features/tasks/views";
@@ -37,7 +37,7 @@ const PLAIN: Plain[] = [
   { _id: "season", title: season.title, type: "project", workspaceId: E, parentId: "e-root" },
 ];
 
-type Seed = Partial<Task> & Pick<Task, "_id" | "title" | "workspaceId" | "status">;
+type Seed = Partial<Omit<Task, "areas">> & Pick<Task, "_id" | "title" | "workspaceId" | "status"> & { areaIds?: string[] };
 const SEED: Seed[] = [
   { _id: "ikon", title: "更新 Ikon Pass 价格表", workspaceId: E, status: "in_progress", assigneeId: "team", priority: "p0", startDate: "2026-11-23", dueDate: "2026-11-26", estimatedHours: 3, actualHours: 2, project: season },
   { _id: "epic", title: "确认 Epic Pass 团购报价", workspaceId: E, status: "blocked", assigneeId: "lyc", priority: "p0", dueDate: "2026-11-24", estimatedHours: 1, project: season, notes: "等 Vail 回邮件", hasNote: true },
@@ -77,7 +77,8 @@ function ancestors(nodes: Map<string, TreeNode>, id: string): string[] {
   return out;
 }
 
-function derive(base: Seed[], deps: { id: string; from: string; to: string }[]): Task[] {
+function derive(base: Seed[], deps: { id: string; from: string; to: string }[], extraAreas: AreaOption[]): Task[] {
+  const areaTitle = new Map([...PLAIN.filter((n) => n.type === "area"), ...extraAreas].map((a) => [a._id, a.title]));
   const byId = new Map(base.map((t) => [t._id, t]));
   const nodes = new Map(treeNodes(base).map((n) => [n._id, n]));
   const ref = (id: string, linkId: string) => {
@@ -92,12 +93,17 @@ function derive(base: Seed[], deps: { id: string; from: string; to: string }[]):
     const anc = ancestors(nodes, t._id);
     const projectId = [...anc].reverse().find((a) => nodes.get(a)?.type === "project");
     const areaId = [...anc].reverse().find((a) => nodes.get(a)?.type === "area");
+    // 领域：设过就用设的，没设过按树推算（和 convex/areas.ts 一样）
+    const areas = (t.areaIds ?? (areaId ? [areaId] : [])).flatMap((id) => (areaTitle.has(id) ? [{ _id: id, title: areaTitle.get(id)! }] : []));
+    const { areaIds: _ignored, ...rest } = t;
+    void _ignored;
     return {
       type: "task",
       createdAt: 0,
-      ...t,
+      ...rest,
       project: projectId ? { _id: projectId, title: nodes.get(projectId)!.title } : null,
-      area: areaId ? { _id: areaId, title: nodes.get(areaId)!.title } : null,
+      area: areas[0] ?? null,
+      areas,
       sortKey: String(i).padStart(4, "0"),
       parentId: parent?._id,
       parent: parent ? treeRef(parent) : null,
@@ -129,7 +135,12 @@ export default function TasksPreview() {
     },
   ]);
   const [deps, setDeps] = useState(DEPS.map(([from, to], i) => ({ id: `l${i}`, from, to })));
-  const tasks = useMemo(() => derive(rows, deps), [rows, deps]);
+  const [extraAreas, setExtraAreas] = useState<AreaOption[]>([]);
+  const areaOptions = useMemo(
+    () => [...PLAIN.filter((n) => n.type === "area").map((n) => ({ _id: n._id, title: n.title, workspaceId: n.workspaceId })), ...extraAreas],
+    [extraAreas],
+  );
+  const tasks = useMemo(() => derive(rows, deps, extraAreas), [rows, deps, extraAreas]);
 
   const actions: TasksActions = {
     update: async (id, patch: TaskPatch) => {
@@ -160,6 +171,15 @@ export default function TasksPreview() {
     },
     move: async (id, parentId) => {
       setRows((rs) => rs.map((r) => (r._id === id ? { ...r, parentId, project: undefined } : r)));
+    },
+    setAreas: async (id, areaIds) => {
+      setRows((rs) => rs.map((r) => (r._id === id ? { ...r, areaIds } : r)));
+    },
+    createArea: async (workspaceId, title) => {
+      counter += 1;
+      const id = `area-new-${counter}`;
+      setExtraAreas((as) => [...as, { _id: id, title, workspaceId }]);
+      return id;
     },
     parentOptions: async (workspaceId): Promise<NodeOption[]> => {
       const all = treeNodes(rows);
@@ -209,6 +229,7 @@ export default function TasksPreview() {
       savedViews={views}
       onSaveViews={setViews}
       layouts={layouts}
+      areaOptions={areaOptions}
       onSaveLayouts={setLayouts}
     />
   );

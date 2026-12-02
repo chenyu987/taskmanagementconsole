@@ -85,7 +85,7 @@ function cellValue(t: Task, col: ColumnId): string | number | undefined {
     case "status":
       return t.status;
     case "area":
-      return t.area?._id;
+      return t.areas.length > 0 ? String(t.areas.length) : undefined;
     case "estimate":
       return t.estimatedHours;
     case "actual":

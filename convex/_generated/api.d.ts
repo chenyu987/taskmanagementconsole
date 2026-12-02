@@ -11,6 +11,7 @@
 import type * as activity from "../activity.js";
 import type * as admin from "../admin.js";
 import type * as apiTokens from "../apiTokens.js";
+import type * as areas from "../areas.js";
 import type * as auth from "../auth.js";
 import type * as comments from "../comments.js";
 import type * as exportData from "../exportData.js";
@@ -48,6 +49,7 @@ declare const fullApi: ApiFromModules<{
   activity: typeof activity;
   admin: typeof admin;
   apiTokens: typeof apiTokens;
+  areas: typeof areas;
   auth: typeof auth;
   comments: typeof comments;
   exportData: typeof exportData;
