@@ -2907,11 +2907,20 @@ function ParentPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
         aria-label={t`上一层`}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        title={task.parent?.title}
+        title={[task.parent?.title, ...(task.alsoParents ?? []).map((p) => t`${p.title}（同时服务于）`)].filter(Boolean).join("\n")}
         className="flex h-7 w-full min-w-0 items-center rounded-sm text-left text-sm text-ink-2 transition-colors duration-150 hover:text-ink"
       >
-        {task.parent ? (
-          <span className="truncate">{task.parent.title}</span>
+        {task.parent || task.alsoParents?.length ? (
+          // 真正的父节点在前；「同时服务于」指向这个任务的几项接在后面，颜色淡一点（点开换的只是真正的父节点）
+          <span className="truncate">
+            {task.parent?.title}
+            {task.alsoParents?.length ? (
+              <span className="text-ink-3">
+                {task.parent ? "、" : ""}
+                {task.alsoParents.map((p) => p.title).join("、")}
+              </span>
+            ) : null}
+          </span>
         ) : (
           <span className="text-ink-3 opacity-0 group-hover/row:opacity-100">—</span>
         )}
@@ -2960,19 +2969,23 @@ function ParentPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
 }
 
 /** 下一层：直接子节点（子任务、要点等），最多显示三个，其余显示数量 */
+/** 下一层：直接子节点（实底标签）+「同时服务于」指向的（虚线框标签，LYC 2026-12-03） */
 function Children({ task }: { task: Task }) {
-  const shown = task.children.slice(0, 3);
-  const more = task.children.length - shown.length;
+  const { t } = useLingui();
+  const all = [...task.children.map((c) => ({ ...c, serves: false })), ...(task.alsoChildren ?? []).map((c) => ({ ...c, serves: true }))];
+  const shown = all.slice(0, 3);
+  const more = all.length - shown.length;
   return (
     <>
       {shown.map((c) => {
         const done = c.status === "done" || c.status === "cancelled";
         return (
           <span
-            key={c._id}
-            title={c.title}
+            key={`${c.serves ? "s" : "c"}:${c._id}`}
+            title={c.serves ? t`${c.title}（同时服务于）` : c.title}
             className={cn(
-              "inline-flex max-w-32 items-center rounded-sm bg-fill px-1.5 py-0.5 text-xs",
+              "inline-flex max-w-32 items-center rounded-sm px-1.5 py-0.5 text-xs",
+              c.serves ? "border border-dashed border-line" : "bg-fill",
               done ? "text-ink-3" : "text-ink-2",
             )}
           >

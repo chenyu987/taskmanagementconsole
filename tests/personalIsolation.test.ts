@@ -559,6 +559,26 @@ describe("图的坐标（graph.layouts / saveLayouts / clearLayouts）", () => {
     await expectError(cxuq.mutation(api.links.remove, { linkId: cross }), "NOT_FOUND");
   });
 
+  test("tasks.list 的上一层 / 下一层（「同时服务于」）：另一端是私人节点时 cxuq 看不到", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild];
+    await lyc.mutation(api.links.addServes, { fromId: ids.personalChild, toId: ids.teamChild });
+    const team = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "团队任务" });
+    await lyc.mutation(api.nodes.update, { nodeId: team, type: "task" });
+    await lyc.mutation(api.links.addServes, { fromId: ids.teamChild, toId: team });
+    await lyc.mutation(api.links.addServes, { fromId: team, toId: ids.personalChild });
+
+    const rows = await cxuq.query(api.tasks.list, {});
+    const child = rows.find((r) => r._id === ids.teamChild)!;
+    expect(child.alsoParents).toEqual([]);
+    expect(child.alsoChildren.map((c) => c._id)).toEqual([team]);
+    expect(rows.find((r) => r._id === team)!.alsoChildren).toEqual([]);
+    expectNoPrivateData(rows, privateIds);
+
+    const mine = (await lyc.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
+    expect(mine.alsoParents.map((p) => p._id)).toEqual([ids.personalChild]);
+  });
+
   test("graph.style：每人一份，cxuq 读不到 LYC 的样式；不认识的值被拒绝", async () => {
     const { lyc, cxuq } = await setup();
     expect(await lyc.query(api.graph.style, {})).toBeNull();

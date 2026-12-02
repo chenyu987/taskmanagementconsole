@@ -45,6 +45,9 @@ export type Task = {
   parent: TreeRef | null;
   /** 下一层：直接子节点 */
   children: TreeRef[];
+  /** 「同时服务于」：指向这个任务的（另外的上一层）、这个任务指向的（另外的下一层）。旧的离线快照里没有 */
+  alsoParents?: TreeRef[];
+  alsoChildren?: TreeRef[];
   /** 层级：在读者看得到的树里是第几层（空间根 = 0） */
   depth: number;
   dependsOn: Ref[];

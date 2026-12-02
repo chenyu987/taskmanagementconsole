@@ -6,7 +6,7 @@ import type { Layouts } from "@/features/tasks/layout";
 import type { PropertyDef } from "@/features/tasks/properties";
 import type { SavedView } from "@/features/tasks/views";
 import { AI_ASSIGNEE, type NodeOption, type Person, type Task } from "@/features/tasks/model";
-import { LAYERS_LEVEL_NAMES, LAYERS_WS, layersNodes } from "./layersSeed";
+import { LAYERS_LEVEL_NAMES, LAYERS_LINKS, LAYERS_WS, layersNodes } from "./layersSeed";
 
 const PreviewNote = lazy(() => import("./PreviewNote").then((m) => ({ default: m.PreviewNote })));
 
@@ -69,6 +69,8 @@ type Dataset = {
   seed: Seed[];
   deps: [from: string, to: string][];
   levelNames: Record<string, Record<string, string>>;
+  /** 「同时服务于」[from, to]：表格的上一层 / 下一层也显示 */
+  serves?: [from: string, to: string][];
 };
 const DEFAULT_DATA: Dataset = { workspaces: WORKSPACES, plain: PLAIN, seed: SEED, deps: DEPS, levelNames: { [P]: { "3": "任务" } } };
 
@@ -89,7 +91,7 @@ function layersData(): Dataset {
       // 标了 * 的是重点
       priority: n.title.startsWith("*") ? "p0" : undefined,
     }));
-  return { workspaces: [{ _id: LAYERS_WS, name: "分层示例" }], plain, seed, deps: [], levelNames: { [LAYERS_WS]: LAYERS_LEVEL_NAMES } };
+  return { workspaces: [{ _id: LAYERS_WS, name: "分层示例" }], plain, seed, deps: [], levelNames: { [LAYERS_WS]: LAYERS_LEVEL_NAMES }, serves: LAYERS_LINKS.map((l) => [l.fromId, l.toId]) };
 }
 
 export function LayersTasksPreview() {
@@ -113,7 +115,7 @@ function ancestors(nodes: Map<string, TreeNode>, id: string): string[] {
   return out;
 }
 
-function derive(base: Seed[], deps: { id: string; from: string; to: string }[], extraAreas: AreaOption[], plain: Plain[]): Task[] {
+function derive(base: Seed[], deps: { id: string; from: string; to: string }[], extraAreas: AreaOption[], plain: Plain[], serves: readonly [string, string][] = []): Task[] {
   const areaTitle = new Map([...plain.filter((n) => n.type === "area"), ...extraAreas].map((a) => [a._id, a.title]));
   const byId = new Map(base.map((t) => [t._id, t]));
   const nodes = new Map(treeNodes(base, plain).map((n) => [n._id, n]));
@@ -144,6 +146,8 @@ function derive(base: Seed[], deps: { id: string; from: string; to: string }[], 
       parentId: parent?._id,
       parent: parent ? treeRef(parent) : null,
       children: [...nodes.values()].filter((n) => n.parentId === t._id).map(treeRef),
+      alsoParents: serves.filter(([, to]) => to === t._id).flatMap(([from]) => (nodes.has(from) ? [treeRef(nodes.get(from)!)] : [])),
+      alsoChildren: serves.filter(([from]) => from === t._id).flatMap(([, to]) => (nodes.has(to) ? [treeRef(nodes.get(to)!)] : [])),
       depth: anc.length,
       dependsOn,
       blocking,
@@ -153,7 +157,7 @@ function derive(base: Seed[], deps: { id: string; from: string; to: string }[], 
 }
 
 export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }) {
-  const [{ plain }] = useState(data);
+  const [{ plain, serves }] = useState(data);
   const [rows, setRows] = useState<Seed[]>(data.seed.map((s, i) => ({ ...s, createdAt: i })));
   // 详情抽屉的评论（内存里），先放一条示例
   const [comments, setComments] = useState<Record<string, Comment[]>>(() => ({
@@ -177,7 +181,7 @@ export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }
     () => [...plain.filter((n) => n.type === "area").map((n) => ({ _id: n._id, title: n.title, workspaceId: n.workspaceId })), ...extraAreas],
     [extraAreas, plain],
   );
-  const tasks = useMemo(() => derive(rows, deps, extraAreas, plain), [rows, deps, extraAreas, plain]);
+  const tasks = useMemo(() => derive(rows, deps, extraAreas, plain, serves), [rows, deps, extraAreas, plain, serves]);
   // 自定义属性（内存里）：EverHarvest 一个「渠道」单选
   const [properties, setProperties] = useState<PropertyDef[]>([
     {

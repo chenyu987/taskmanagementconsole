@@ -19,6 +19,12 @@ msgstr "(untitled)"
 msgid "{0} 个空间"
 msgstr "{0} spaces"
 
+#. placeholder {0}: c.title
+#. placeholder {0}: p.title
+#: src/features/tasks/TasksView.tsx
+msgid "{0}（同时服务于）"
+msgstr "{0} (also serves)"
+
 #: src/features/tasks/TasksView.tsx
 msgid "{base} 副本"
 msgstr "{base} copy"
