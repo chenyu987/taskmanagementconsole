@@ -121,7 +121,7 @@ export const links = authedQuery({
  */
 const STYLE_VIEW = "graphStyle";
 const graphStyle = v.object({
-  colorBy: v.union(v.literal("none"), v.literal("status"), v.literal("type"), v.literal("workspace")),
+  colorBy: v.union(v.literal("none"), v.literal("status"), v.literal("type"), v.literal("workspace"), v.literal("assignee")),
   shape: v.union(v.literal("rounded"), v.literal("pill"), v.literal("plain")),
   edge: v.union(v.literal("curve"), v.literal("step"), v.literal("straight")),
   // 树状图的方向（down = 根在上；up = 根在下，往上长）；旧数据没有这个字段

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DEFAULT_STYLE, edgeType, nodeColor, normalizeStyle, spaceOrder } from "../src/features/graph/style";
+import { assigneeOrder, DEFAULT_STYLE, edgeType, nodeColor, normalizeStyle, spaceOrder } from "../src/features/graph/style";
 import type { OutlineNode } from "../src/features/outline/tree";
 
 /** 图的样式设置：校验、连线类型、着色规则 */
@@ -31,5 +31,15 @@ describe("graph style", () => {
     const spaces = spaceOrder([n({ workspaceId: "p" }), n({ workspaceId: "e" }), n({ workspaceId: "p" })]);
     expect(spaces).toEqual(["p", "e"]);
     expect(nodeColor(n({ workspaceId: "p" }), bySpace, spaces)).not.toBe(nodeColor(n({ workspaceId: "e" }), bySpace, spaces));
+  });
+
+  test("nodeColor 按负责人：没有负责人不着色；不同的人不撞色；顺序和节点先后无关", () => {
+    const byWho = normalizeStyle({ colorBy: "assignee" });
+    expect(byWho.colorBy).toBe("assignee");
+    const who = assigneeOrder([n({ assigneeId: "u2" }), n({}), n({ assigneeId: "ai" }), n({ assigneeId: "u2" })]);
+    expect(who).toEqual(["ai", "u2"]);
+    expect(assigneeOrder([n({ assigneeId: "ai" }), n({ assigneeId: "u2" })])).toEqual(who);
+    expect(nodeColor(n({}), byWho, [], who)).toBeNull();
+    expect(nodeColor(n({ assigneeId: "ai" }), byWho, [], who)).not.toBe(nodeColor(n({ assigneeId: "u2" }), byWho, [], who));
   });
 });

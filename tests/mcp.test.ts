@@ -74,6 +74,9 @@ describe("MCP 服务器", () => {
     const link = await call(lycToken, "link", { from_id: id, to_id: ids.teamChild, kind: "depends_on" });
     expect(link.data.link_id).toBeTruthy();
 
+    const found = await call(lycToken, "search", { query: "AI 建的任务" });
+    expect(found.data[0]).toMatchObject({ id, space: "EverHarvest", type: "task" });
+
     const listed = await call(lycToken, "list_tasks", { query: "AI 建的" });
     expect(listed.data.tasks[0]).toMatchObject({ id, status: "in_progress", space: "EverHarvest", assignee: expect.any(String) });
     expect(listed.data.tasks[0].depends_on[0].id).toBe(ids.teamChild);
@@ -95,6 +98,8 @@ describe("MCP 服务器", () => {
       ["list_tasks", { include_done: true, limit: 500 }],
       ["today", { date: "2026-12-03" }],
       ["get_node", { id: ids.teamRoot }],
+      ["search", { query: SECRET }],
+      ["search", { query: "健康" }],
     ] as const) {
       const r = await call(cxuqToken, name, args);
       expect(r.error, name).toBeNull();

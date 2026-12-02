@@ -109,6 +109,16 @@ export const TOOLS = [
     },
   },
   {
+    name: "search",
+    description: "全文搜索：标题和长笔记正文，几个空间一起搜（包括项目、要点、目标等非任务节点）。标题命中排在前面；笔记命中带一小段上下文。",
+    inputSchema: {
+      type: "object",
+      properties: { query: { type: "string" }, limit: { type: "number", description: "最多返回几条（默认 20，最多 50）" } },
+      required: ["query"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "get_node",
     description: "读一个节点（任务、项目、要点……）的全部字段、长笔记的纯文本、直接子节点和评论。",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false },
@@ -128,7 +138,12 @@ export const TOOLS = [
     description: "修改一个节点的字段。只改传了的字段；传 null 清空。",
     inputSchema: {
       type: "object",
-      properties: { id: { type: "string" }, type: { type: "string", description: "类型标签：task / project / area / bullet / note / goal / vision …" }, ...TASK_FIELDS },
+      properties: {
+        id: { type: "string" },
+        type: { type: "string", description: "类型标签：task / project / area / bullet / note / goal / vision …" },
+        ...TASK_FIELDS,
+        logged: { type: "boolean", description: "已写入日历（做完的事记进日历了没有）" },
+      },
       required: ["id"],
       additionalProperties: false,
     },
@@ -260,6 +275,7 @@ async function callTool(c: Ctx, name: string, a: Args): Promise<Json> {
           due_date: r.dueDate ?? null,
           estimated_hours: r.estimatedHours ?? null,
           actual_hours: r.actualHours ?? null,
+          logged: r.logged ?? false,
           notes: r.notes ?? null,
           has_note: r.hasNote,
           project: r.project?.title ?? null,
@@ -298,6 +314,22 @@ async function callTool(c: Ctx, name: string, a: Args): Promise<Json> {
         today: data.today.map(row),
         projects: data.projects.map((p) => ({ id: p._id, title: p.title, space: names.get(p.workspaceId) ?? null, done: p.done, total: p.total })),
       };
+    }
+
+    case "search": {
+      const { workspaces } = await me(c);
+      const names = new Map(workspaces.map((w) => [w._id as string, w.name]));
+      const limit = typeof a.limit === "number" && Number.isFinite(a.limit) ? a.limit : undefined;
+      const found = await ctx.runQuery(api.search.nodes, { apiToken, q: str(a, "query", true)!, limit });
+      return found.map((x) => ({
+        id: x._id,
+        title: x.title,
+        type: x.type,
+        status: x.status ?? null,
+        space: names.get(x.workspaceId) ?? null,
+        path: x.crumbs,
+        note_snippet: x.snippet,
+      }));
     }
 
     case "get_node": {
@@ -357,7 +389,9 @@ async function callTool(c: Ctx, name: string, a: Args): Promise<Json> {
       const nodeId = str(a, "id", true) as Id<"nodes">;
       const { userId } = await me(c);
       const people = (await ctx.runQuery(api.tasks.people, { apiToken })) as Person[];
-      const patch = defined({ ...taskFields(a), type: str(a, "type"), assigneeId: resolveAssignee(clearableStr(a, "assignee"), people, userId) });
+      if (a.logged !== undefined && typeof a.logged !== "boolean") throw new ToolError("参数 logged 应该是 true 或 false");
+      const logged = a.logged as boolean | undefined;
+      const patch = defined({ ...taskFields(a), type: str(a, "type"), logged, assigneeId: resolveAssignee(clearableStr(a, "assignee"), people, userId) });
       if (Object.keys(patch).length === 0) throw new ToolError("没有要改的字段");
       await ctx.runMutation(api.nodes.update, { apiToken, nodeId, ...patch });
       return { ok: true };

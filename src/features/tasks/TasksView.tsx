@@ -26,6 +26,8 @@ import {
 import { isSubItem, nestRows } from "./model";
 import { ViewEditor } from "./ViewEditor";
 import { Timeline } from "./Timeline";
+import { Calendar as CalendarView } from "./Calendar";
+import { LogToCalendar } from "./LogToCalendar";
 import {
   COLUMN_FILTER,
   COLUMN_GROUP,
@@ -33,6 +35,9 @@ import {
   COLUMN_SORT,
   calcFns,
   calculate,
+  DEFAULT_HIDDEN,
+  defaultLayout,
+  hiddenColumns,
   insertColumn,
   orderColumns,
   normalizeLayouts,
@@ -62,6 +67,8 @@ import {
 } from "./properties";
 import { loadUndoHistory, saveUndoHistory, UNDO_MAX } from "@/lib/undoHistory";
 import { inSpaces, useCurrentSpaces } from "@/lib/currentSpace";
+import { onOpenNode, takePendingOpen } from "@/lib/openNode";
+import { navigate } from "@/lib/useHashRoute";
 import { MENU_ITEM, Popover } from "./Popover";
 import { SpacePicker } from "./SpacePicker";
 import { applySavedView, isGroup, newView, normalizeViews, opsFor, sortByRules, type FilterField, type FilterRule, type SavedView, type SortRule } from "./views";
@@ -76,6 +83,8 @@ export type TaskPatch = {
   estimatedHours?: number | null;
   actualHours?: number | null;
   notes?: string | null;
+  /** 已写入日历（Notion 的 Logged） */
+  logged?: boolean;
 };
 
 /** 表格 / 看板的全部写操作。真数据页接 Convex，示例页接内存实现。失败时抛带 code 的错误。 */
@@ -176,6 +185,10 @@ function presetLabel(id: PresetId) {
       return tGlobal`按人看板`;
     case "timeline":
       return tGlobal`时间线`;
+    case "calendar":
+      return tGlobal`日历`;
+    case "unlogged":
+      return tGlobal`待写日历`;
     case "ai":
       return tGlobal`AI 待办`;
     case "done":
@@ -270,7 +283,11 @@ function presetRules(id: PresetId): FilterRule[] {
     case "ai":
       return [{ field: "assignee", op: "is", value: AI_ASSIGNEE }, ...open];
     case "done":
+    case "unlogged":
+      // 「还没写进日历」写不成筛选条件，存成命名视图时只带「已完成」
       return [{ field: "status", op: "is", value: "done" }];
+    case "calendar":
+      return [];
     case "board":
     case "timeline":
     case "deps":
@@ -471,8 +488,14 @@ export function TasksView({
   const { t } = useLingui();
   const [active, setActive] = useState<string>(loadActive);
   const [editing, setEditing] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // ⌘K 搜索打开的节点（src/lib/openNode.ts）：任务表里有就打开详情，没有（项目、要点……）就去大纲放大到它
+  const [openId, setOpenId] = useState<string | null>(takePendingOpen);
+  useEffect(() => onOpenNode(setOpenId), []);
   const openTask = openId ? tasks?.find((x) => x._id === openId) : undefined;
+  const openMissing = !!openId && tasks !== undefined && !openTask;
+  useEffect(() => {
+    if (openMissing && openId) navigate(`/outline/${openId}`);
+  }, [openMissing, openId]);
   // 当前空间：和图、大纲共用（src/lib/currentSpace.ts）
   const [spaces, setSpaces] = useCurrentSpaces(workspaces);
   // 只勾了一个空间：新建任务、新建属性都在这个空间里
@@ -504,7 +527,7 @@ export function TasksView({
     return () => ro.disconnect();
   }, []);
   const allLayouts = layouts ?? {};
-  const layout = allLayouts[viewKey] ?? {};
+  const layout = allLayouts[viewKey] ?? defaultLayout(viewKey);
   const kind = saved ? saved.kind : preset.kind;
   // 预设视图的排序 / 分组可以在表头菜单里改，改动存在 layout 里；命名视图直接改在视图上
   const group = saved ? saved.group : (layout.group ?? preset.group);
@@ -645,10 +668,12 @@ export function TasksView({
   };
   // 删除内置属性 = 在所有视图里都不显示（数据还在），记在 layouts 的 "*" 里；「已隐藏」里可以加回来
   const removedBuiltins = allLayouts[ALL_VIEWS]?.hidden ?? [];
-  const hiddenHere = [...new Set([...(layout.hidden ?? []), ...removedBuiltins])].filter((c) => allColumns.includes(c));
+  const hiddenHere = [...new Set([...hiddenColumns(layout), ...removedBuiltins])].filter((c) => allColumns.includes(c));
   const showColumns = (cols: ColumnId[]) => {
     const keep = (l: ViewLayout | undefined) => cleanLayout({ ...l, hidden: (l?.hidden ?? []).filter((c) => !cols.includes(c)) });
-    saveAllLayouts({ ...allLayouts, [viewKey]: keep(layout), [ALL_VIEWS]: keep(allLayouts[ALL_VIEWS]) }, t`已显示隐藏的列`);
+    // 默认隐藏的列（已写入日历）要记一笔「这个视图里显示」
+    const shown = [...new Set([...(layout.shown ?? []), ...cols.filter((c) => DEFAULT_HIDDEN.includes(c))])];
+    saveAllLayouts({ ...allLayouts, [viewKey]: cleanLayout({ ...keep(layout), shown }), [ALL_VIEWS]: keep(allLayouts[ALL_VIEWS]) }, t`已显示隐藏的列`);
   };
   // 「完成」列按最近完成排（recent 本身是新的在前），升序 = 早的在前，所以方向反过来
   const flip = (col: ColumnId, dir: "asc" | "desc") => (col === "done" ? (dir === "asc" ? "desc" : "asc") : dir);
@@ -695,8 +720,8 @@ export function TasksView({
       const base = presetLabel(presetId);
       const v = { ...newView(t`${base} 副本`), kind: preset.kind, group, sort: currentSort, filter: { op: "and" as const, rules: [...presetRules(presetId), rule] } };
       onSaveViews?.([...views, v]);
-      const display: ViewLayout = { order: layout.order, hidden: layout.hidden, frozen: layout.frozen, calc: layout.calc };
-      if (display.order || display.hidden || display.frozen || display.calc) onSaveLayouts?.({ ...allLayouts, [`saved:${v.id}`]: display });
+      const display: ViewLayout = { order: layout.order, hidden: layout.hidden, shown: layout.shown, frozen: layout.frozen, calc: layout.calc };
+      if (display.order || display.hidden || display.shown || display.frozen || display.calc) onSaveLayouts?.({ ...allLayouts, [`saved:${v.id}`]: cleanLayout(display) });
       setActive(`saved:${v.id}`);
       setEditing(true);
     },
@@ -717,7 +742,10 @@ export function TasksView({
     hidden: hiddenHere,
     show: showColumns,
     hide: (col) =>
-      setLayout({ hidden: [...(layout.hidden ?? []), col], frozen: layout.frozen === col ? undefined : layout.frozen }, t`已隐藏「${columnLabel(col)}」`),
+      setLayout(
+        { hidden: [...(layout.hidden ?? []), col], shown: (layout.shown ?? []).filter((c) => c !== col), frozen: layout.frozen === col ? undefined : layout.frozen },
+        t`已隐藏「${columnLabel(col)}」`,
+      ),
     move: (from, to, side) => {
       if (from === to || from === "title") return;
       setLayout({ order: insertColumn(allColumns, layout.order, to, from, side) }, t`已调整列顺序`);
@@ -843,7 +871,7 @@ export function TasksView({
   /** 复制预设视图 = 新建一个命名视图，带上预设的筛选、排序、分组和列设置 */
   const duplicatePreset = (id: PresetId) => {
     const p = PRESETS.find((x) => x.id === id)!;
-    const l = allLayouts[id] ?? {};
+    const l = allLayouts[id] ?? defaultLayout(id);
     const v: SavedView = {
       ...newView(t`${presetLabel(id)} 副本`.slice(0, 60)),
       kind: p.kind,
@@ -852,8 +880,8 @@ export function TasksView({
       filter: { op: "and", rules: presetRules(id) },
     };
     onSaveViews?.([...views, v]);
-    const display: ViewLayout = { order: l.order, hidden: l.hidden, frozen: l.frozen, calc: l.calc, subItems: l.subItems };
-    if (display.order || display.hidden || display.frozen || display.calc || display.subItems)
+    const display: ViewLayout = { order: l.order, hidden: l.hidden, shown: l.shown, frozen: l.frozen, calc: l.calc, subItems: l.subItems };
+    if (display.order || display.hidden || display.shown || display.frozen || display.calc || display.subItems)
       onSaveLayouts?.({ ...allLayouts, [`saved:${v.id}`]: cleanLayout(display) });
     setActive(`saved:${v.id}`);
   };
@@ -1002,6 +1030,14 @@ export function TasksView({
                 onPick={(v) => setLayout({ subItems: v }, v === "nested" ? t`子任务：嵌套显示` : v === "parents" ? t`子任务：只看上层` : t`子任务：平铺`)}
               />
             )}
+            {presetId === "unlogged" && !saved && (
+              <LogToCalendar
+                rows={rows}
+                today={ctx.today}
+                className={ICON_BTN}
+                onMarkLogged={(ids) => ctx.run(() => Promise.all(ids.map((id) => actions.update(id, { logged: true }))))}
+              />
+            )}
             {kind === "table" && onSaveLayouts && hiddenHere.length > 0 && <HiddenColumns hidden={hiddenHere} label={columnLabel} onShow={showColumns} />}
             {saved && onSaveViews && (
               <button type="button" onClick={() => setEditing(true)} aria-label={t`编辑视图`} title={t`编辑视图`} className={ICON_BTN}>
@@ -1028,6 +1064,8 @@ export function TasksView({
             <Table ctx={ctx} rows={rows} group={group} />
           ) : kind === "timeline" ? (
             <TimelineView ctx={ctx} rows={rows} group={group} />
+          ) : kind === "calendar" ? (
+            <CalendarView tasks={rows} today={ctx.today} onUpdate={(id, patch) => ctx.run(() => ctx.actions.update(id, patch))} onOpen={ctx.open} />
           ) : rows.length === 0 ? (
             <p className="py-10 text-sm text-ink-3">
               <Trans>这个视图里没有任务。</Trans>
@@ -1214,6 +1252,7 @@ const COLUMNS = [
   ["children", 192],
   ["depth", 96],
   ["notes", 224],
+  ["logged", 96],
 ] as const;
 export type ColumnWidths = Partial<Record<string, number>>;
 const MIN_COL = 40;
@@ -1277,6 +1316,7 @@ const COLUMN_META: Record<BuiltinColumn, { icon: LucideIcon; right?: boolean; la
   children: { icon: ArrowUpRight, label: () => tGlobal`下一层` },
   depth: { icon: Hash, right: true, label: () => tGlobal`层级` },
   notes: { icon: Text, label: () => tGlobal`备注` },
+  logged: { icon: SquareCheck, label: () => tGlobal`已写入日历` },
 };
 
 /** 自定义属性按类型的图标（和 Notion 的属性类型图标对应） */
@@ -2366,6 +2406,18 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
         ariaLabel={t`备注`}
         onSave={(notes) => up({ notes: notes || null })}
         className="text-ink-2"
+      />
+      </>,
+    ],
+    logged: [
+      cell,
+      <>
+      <input
+        type="checkbox"
+        checked={!!task.logged}
+        aria-label={t`已写入日历`}
+        onChange={(e) => up({ logged: e.target.checked })}
+        className="size-4 cursor-pointer accent-accent"
       />
       </>,
     ],

@@ -1,10 +1,11 @@
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { ExportButton } from "@/features/export/ExportButton";
 import { authClient } from "@/lib/auth-client";
 import { LocaleSwitch } from "@/lib/LocaleSwitch";
 import { clearSnapshot } from "@/lib/offlineSnapshot";
+import { openSearch } from "@/lib/openNode";
 import { cn } from "@/lib/utils";
 
 /**
@@ -12,6 +13,7 @@ import { cn } from "@/lib/utils";
  * LYC 2026-12-03：任务表是首页（像他的 Notion Tasks），今日视图是其中一页。
  */
 export function AppNav({ current }: { current: "tasks" | "today" }) {
+  const { t } = useLingui();
   const saveLocale = useMutation(api.prefs.setLocale);
   const link = "text-sm text-ink-3 transition-colors duration-150 hover:text-ink";
   return (
@@ -25,6 +27,9 @@ export function AppNav({ current }: { current: "tasks" | "today" }) {
           <Trans>今天</Trans>
         </a>
       )}
+      <button type="button" onClick={openSearch} className={link} title={t`搜索（⌘K）`}>
+        <Trans>搜索</Trans>
+      </button>
       <a href="#/outline" className={link}>
         <Trans>大纲</Trans>
       </a>

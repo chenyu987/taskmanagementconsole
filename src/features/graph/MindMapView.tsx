@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import type { GraphLink } from "./deps";
 import { autoLayout, canDropOn, centerOnServes, itemSize, mapItems, mergeManual, subtreeIds, textWidth, type Elk, type MapItem, type MapMode, type Point, type Size } from "./mindmap";
 import { StyleMenu } from "./StyleMenu";
-import { edgeType, nodeBoxClass, nodeColor, spaceOrder, type GraphStyle } from "./style";
+import { assigneeOrder, edgeType, nodeBoxClass, nodeColor, spaceOrder, type GraphStyle } from "./style";
 import "./graph.css";
 
 export type Position2 = { nodeId: string; x: number; y: number };
@@ -72,6 +72,7 @@ type MindNodeType = Node<MindData, "mind">;
 type Ctx = {
   style: GraphStyle;
   spaces: string[];
+  assignees: string[];
   editingId: string | null;
   dropId: string | null;
   commit: (id: string, title: string | null) => void;
@@ -114,6 +115,7 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
   const up = mode === "tree" && style.treeDir === "up";
   const items = useMemo(() => mapItems(tree, rootId, mode, style.treeDir), [tree, rootId, mode, style.treeDir]);
   const spaces = useMemo(() => spaceOrder(nodes ?? []), [nodes]);
+  const assignees = useMemo(() => assigneeOrder(nodes ?? []), [nodes]);
   // 字体（标题字体按需分片下载）加载完后重新量宽度，否则标题会被截断
   const [fontsLoaded, setFontsLoaded] = useState(0);
   useEffect(() => {
@@ -310,6 +312,7 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
     wrap: mode === "tree",
     style,
     spaces,
+    assignees,
     editingId,
     dropId,
     startEdit: (id) => {
@@ -661,7 +664,7 @@ function MindNode({ id, data, selected }: NodeProps<MindNodeType>) {
   const r = n?.rollup;
   // 折叠按钮放在朝外的一边
   const outward = item.side === "down" || item.side === "up" ? item.side : item.side === "left" ? "left" : "right";
-  const color = n && !root ? nodeColor(n, ctx.style, ctx.spaces) : null;
+  const color = n && !root ? nodeColor(n, ctx.style, ctx.spaces, ctx.assignees) : null;
   const shape = ctx.style.shape;
   return (
     <div

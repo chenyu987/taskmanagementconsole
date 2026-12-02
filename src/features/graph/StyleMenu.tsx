@@ -25,7 +25,7 @@ export function StyleMenu({ style, onChange, treeDir }: { style: GraphStyle; onC
     };
   }, [open]);
 
-  const colorLabel: Record<ColorBy, string> = { none: t`不着色`, status: t`状态`, type: t`类型`, workspace: t({ message: "空间", context: "colorBy" }) };
+  const colorLabel: Record<ColorBy, string> = { none: t`不着色`, status: t`状态`, type: t`类型`, workspace: t({ message: "空间", context: "colorBy" }), assignee: t`负责人` };
   const shapeLabel: Record<Shape, string> = { rounded: t`圆角`, pill: t`胶囊`, plain: t`只有文字` };
   const edgeLabel: Record<EdgeStyle, string> = { curve: t`曲线`, step: t`折线`, straight: t`直线` };
   const dirLabel: Record<TreeDir, string> = { down: t`根在上，往下长`, up: t`根在下，往上长` };

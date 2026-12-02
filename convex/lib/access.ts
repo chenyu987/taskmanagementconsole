@@ -66,10 +66,16 @@ async function viewerForUserId(ctx: QueryCtx, userId: string): Promise<Viewer> {
     .query("memberships")
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .collect();
+  // 删除了的空间（workspaces.remove）对所有人都视为不存在；成员资格留着，所有者恢复时用
+  const live = [];
+  for (const m of memberships) {
+    const ws = await ctx.db.get(m.workspaceId);
+    if (ws && ws.deletedAt === undefined) live.push(m);
+  }
   return {
     userId,
-    workspaceIds: new Set(memberships.map((m) => m.workspaceId)),
-    roles: new Map(memberships.map((m) => [m.workspaceId, m.role])),
+    workspaceIds: new Set(live.map((m) => m.workspaceId)),
+    roles: new Map(live.map((m) => [m.workspaceId, m.role])),
   };
 }
 

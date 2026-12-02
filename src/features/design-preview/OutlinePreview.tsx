@@ -36,12 +36,15 @@ const SEED: Seed[] = [
   ["idea", "life", "想法：做一个雪场天气提醒", "bullet", "p"],
 ];
 
+/** 示例负责人（假数据），图「按负责人着色」用 */
+const ASSIGNEE: Record<string, string> = { run: "lyc", checkup: "lyc", epic: "team", ikon: "lyc", refund: "team", "cs-1": "ai" };
+
 export function seedNodes(): OutlineNode[] {
   const last = new Map<string, string | null>();
   return SEED.map(([id, parent, title, type, ws, status, collapsed]) => {
     const key = generateKeyBetween(last.get(parent ?? "") ?? null, null);
     last.set(parent ?? "", key);
-    return { _id: id, parentId: parent ?? undefined, title, type, workspaceId: ws, sortKey: key, status, collapsed, hasNote: WITH_NOTE.has(id) };
+    return { _id: id, parentId: parent ?? undefined, title, type, workspaceId: ws, sortKey: key, status, collapsed, hasNote: WITH_NOTE.has(id), assigneeId: ASSIGNEE[id] };
   });
 }
 

@@ -28,7 +28,7 @@ import "./graph.css";
 import { StyleMenu } from "./StyleMenu";
 import { SpacePicker } from "@/features/tasks/SpacePicker";
 import { useCurrentSpaces } from "@/lib/currentSpace";
-import { edgeType, nodeBoxClass, nodeColor, type GraphStyle } from "./style";
+import { assigneeOrder, edgeType, nodeBoxClass, nodeColor, type GraphStyle } from "./style";
 
 export type DepsActions = {
   addLink: (kind: LinkKind, fromId: string, toId: string) => Promise<void>;
@@ -57,7 +57,7 @@ type DepData = { node: OutlineNode; waiting: number };
 type DepNodeType = Node<DepData, "dep">;
 
 const ShowSpace = createContext<Record<string, string> | null>(null);
-const StyleCtx = createContext<{ style: GraphStyle; spaces: string[] } | null>(null);
+const StyleCtx = createContext<{ style: GraphStyle; spaces: string[]; assignees: string[] } | null>(null);
 
 export function DepsView(props: Props) {
   return (
@@ -91,6 +91,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
   const run = (p: Promise<unknown>) => p.catch((e) => say(linkErrorText(errorCode(e))));
 
   const byId = useMemo(() => new Map((nodes ?? []).map((n) => [n._id, n])), [nodes]);
+  const assignees = useMemo(() => assigneeOrder(nodes ?? []), [nodes]);
   const wsName = useMemo(() => Object.fromEntries(workspaces.map((w) => [w._id, w.name])), [workspaces]);
   const multi = workspaces.length > 1 && !space;
   const allEdges = useMemo(() => toEdges(links ?? [], showServes), [links, showServes]);
@@ -241,7 +242,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
   const loading = nodes === undefined || links === undefined || !positions;
 
   return (
-    <StyleCtx value={{ style, spaces: workspaces.map((w) => w._id) }}>
+    <StyleCtx value={{ style, spaces: workspaces.map((w) => w._id), assignees }}>
     <ShowSpace value={multi ? wsName : null}>
       <main className="flex h-dvh flex-col">
         <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pb-3 pt-6">
@@ -366,7 +367,7 @@ function DepNode({ data, selected }: NodeProps<DepNodeType>) {
   const { node: n, waiting } = data;
   const done = n.status === "done";
   const cancelled = n.status === "cancelled";
-  const color = nodeColor(n, look.style, look.spaces);
+  const color = nodeColor(n, look.style, look.spaces, look.assignees);
   return (
     <div
       style={color ? ({ "--node-color": color } as CSSProperties) : undefined}

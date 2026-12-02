@@ -30,6 +30,8 @@ export type Task = {
   completedAt?: number;
   estimatedHours?: number;
   actualHours?: number;
+  /** 已写入日历（Notion 的 Logged） */
+  logged?: boolean;
   notes?: string;
   /** 有长笔记（convex/notes.ts） */
   hasNote?: boolean;
@@ -72,11 +74,11 @@ export type GroupBy = "assignee" | "status" | "workspace" | "priority" | "projec
 /** manual = 手动顺序（sortKey），对应 Notion 里没有排序条件时的行顺序 */
 export type SortKey = "status" | "priority" | "dueDate" | "startDate" | "title" | "recent" | "manual" | "estimate" | "actual" | PropKey;
 
-export type ViewKind = "table" | "board" | "timeline";
+export type ViewKind = "table" | "board" | "timeline" | "calendar";
 
 /** 预设视图筛选时要知道的：今天（浏览器本地日期 YYYY-MM-DD）和我是谁 */
 export type PresetEnv = { today: string; me?: string };
-export type PresetId = "all" | "today" | "board" | "timeline" | "ai" | "done" | "deps";
+export type PresetId = "all" | "today" | "board" | "timeline" | "calendar" | "ai" | "done" | "unlogged" | "deps";
 
 export type Preset = {
   id: PresetId;
@@ -90,7 +92,7 @@ export type Preset = {
 
 const open = (t: Task) => t.status !== "done" && t.status !== "cancelled";
 
-/** 对照 LYC 的 Notion Tasks 复刻的视图（时间线、待写日历在阶段 3 / 6） */
+/** 对照 LYC 的 Notion Tasks 复刻的视图（时间线、日历、待写日历是 2026-12-03 加的） */
 export const PRESETS: Preset[] = [
   // 和 Notion「Default view」一样：按负责人分组，只按状态排（In Progress → Blocked → Pending → Done → Backlog），同状态保持手动顺序
   { id: "all", kind: "table", filter: () => true, sort: ["status", "manual"], group: "assignee" },
@@ -99,6 +101,8 @@ export const PRESETS: Preset[] = [
   { id: "board", kind: "board", filter: open, sort: ["priority", "dueDate"], group: "assignee", subGroup: "status" },
   // 时间线（甘特图，LYC 2026-12-03）：没完成的任务按开始日排，没排期的在最后
   { id: "timeline", kind: "timeline", filter: open, sort: ["startDate", "dueDate"], group: "none" },
+  // 日历（阶段 6）：全部任务按截止日放进月历，同一天里按状态、优先级排
+  { id: "calendar", kind: "calendar", filter: () => true, sort: ["status", "priority"], group: "none" },
   { id: "ai", kind: "table", filter: (t) => t.assigneeId === AI_ASSIGNEE && open(t), sort: ["priority", "dueDate"], group: "none" },
   {
     id: "done",
@@ -107,6 +111,8 @@ export const PRESETS: Preset[] = [
     sort: ["recent"],
     group: "none",
   },
+  // 待写日历（Notion 的「📅 待写日历」）：做完了、还没写进日历（Logged）的
+  { id: "unlogged", kind: "table", filter: (t) => t.status === "done" && !t.logged, sort: ["recent"], group: "none" },
   {
     id: "deps",
     kind: "table",

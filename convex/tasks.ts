@@ -137,6 +137,7 @@ export const list = authedQuery({
             completedAt: n.completedAt,
             estimatedHours: n.estimatedHours,
             actualHours: n.actualHours,
+            logged: n.logged,
             notes: n.notes,
             // 有长笔记：表格标题后面显示笔记图标（只给布尔值，正文要打开详情走 notes.getSnapshot）
             hasNote: !!n.noteText,

@@ -25,6 +25,7 @@ export const COLUMN_IDS = [
   "children",
   "depth",
   "notes",
+  "logged",
 ] as const;
 export type BuiltinColumn = (typeof COLUMN_IDS)[number];
 /** 列：内置的，或自定义属性 "p:<属性 id>" */
@@ -36,6 +37,8 @@ export type ViewLayout = {
   /** 列的顺序（在左侧 / 右侧插入属性时记下）；没列出的列按默认顺序排在后面 */
   order?: ColumnId[];
   hidden?: ColumnId[];
+  /** 默认不显示的列（DEFAULT_HIDDEN，例如「已写入日历」）在这个视图里显示了 */
+  shown?: ColumnId[];
   /** 从第一列冻结到这一列（横向滚动时固定在左边） */
   frozen?: ColumnId;
   calc?: Partial<Record<ColumnId, CalcFn>>;
@@ -130,7 +133,28 @@ function cellValue(t: Task, col: ColumnId, defs?: PropDefs): string | number | u
       return t.depth;
     case "notes":
       return t.notes || undefined;
+    case "logged":
+      return t.logged ? "1" : undefined;
   }
+}
+
+/**
+ * 默认不显示的列：「已写入日历」（Logged）只在「待写日历」里有用，其他视图要在「已隐藏的列」里加回来才显示
+ * （加在 2026-12-03，不在已经存过的视图里突然多出一列）。
+ */
+export const DEFAULT_HIDDEN: readonly ColumnId[] = ["logged"];
+
+/** 还没存过设置的视图的默认设置：「待写日历」对齐 Notion 的「📅 待写日历」（标题、负责人、领域、实际工时、完成、已写入日历） */
+export function defaultLayout(viewKey: string): ViewLayout {
+  if (viewKey !== "unlogged") return {};
+  const order: ColumnId[] = ["title", "assignee", "area", "actual", "done", "logged"];
+  return { order, shown: ["logged"], hidden: COLUMN_IDS.filter((c) => !order.includes(c)) };
+}
+
+/** 这个视图实际隐藏的列：自己隐藏的 + 默认隐藏而这个视图没打开的 */
+export function hiddenColumns(layout: ViewLayout): ColumnId[] {
+  const shown = new Set(layout.shown ?? []);
+  return [...new Set([...(layout.hidden ?? []), ...DEFAULT_HIDDEN.filter((c) => !shown.has(c))])];
 }
 
 /** 算一列；结果是数字（百分比返回 0–100），没有可算的值时返回 null */
@@ -181,6 +205,10 @@ export function normalizeLayouts(raw: unknown): Layouts {
     if (Array.isArray(o.hidden)) {
       const hidden = o.hidden.filter((c): c is ColumnId => isColumn(c) && c !== "title");
       if (hidden.length) l.hidden = [...new Set(hidden)];
+    }
+    if (Array.isArray(o.shown)) {
+      const shown = o.shown.filter((c): c is ColumnId => DEFAULT_HIDDEN.includes(c as ColumnId));
+      if (shown.length) l.shown = [...new Set(shown)];
     }
     if (isColumn(o.frozen)) l.frozen = o.frozen;
     if (o.calc && typeof o.calc === "object") {

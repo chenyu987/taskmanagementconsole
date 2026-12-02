@@ -149,6 +149,8 @@ describe("cxuq 碰不到私人空间", () => {
       ["list_tasks", { include_done: true, limit: 500 }],
       ["today", { date: "2026-12-03" }],
       ["get_node", { id: ids.teamRoot }],
+      ["search", { query: SECRET }],
+      ["search", { query: "健康" }],
       ["get_node", { id: ids.teamChild }],
     ] as const) {
       const r = await call(name, args);
@@ -463,6 +465,42 @@ describe("今日视图（today.get）", () => {
     const mine = await lyc.query(api.today.get, args);
     expect(mine.vision).toContain(SECRET);
     expect(mine.overdue.map((t) => t._id)).toEqual([privLate]);
+  });
+});
+
+describe("全文搜索（search.nodes）", () => {
+  test("cxuq 搜私人标题和私人笔记里的词都搜不到；EverHarvest 任务的面包屑不带私人祖先", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const sub = await lyc.mutation(api.nodes.create, { parentId: ids.teamChild, title: "雪票 子任务", type: "task" });
+    const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild];
+    for (const q of [SECRET, "健康", "人生", "雪票"]) {
+      const r = await cxuq.query(api.search.nodes, { q });
+      expectNoPrivateData(r, privateIds);
+      expect(JSON.stringify(r)).not.toContain(SECRET);
+    }
+    const team = await cxuq.query(api.search.nodes, { q: "雪票" });
+    expect(team.map((x) => x._id).sort()).toEqual([ids.teamChild, sub].sort());
+    expect(team.find((x) => x._id === sub)!.crumbs).toEqual(["雪票采购"]);
+    // LYC 同一个接口能搜到私人标题和私人笔记
+    const mine = await lyc.query(api.search.nodes, { q: "健康" });
+    expect(mine.map((x) => x._id)).toContain(ids.personalChild);
+    // 回收站里的不返回
+    await lyc.mutation(api.nodes.remove, { nodeId: sub });
+    expect((await lyc.query(api.search.nodes, { q: "子任务" })).map((x) => x._id)).not.toContain(sub);
+  });
+});
+
+describe("已删除的空间（workspaces.deleted / restore）", () => {
+  test("cxuq 看不到 LYC 删掉的私人空间，也恢复不了；EverHarvest 被删后他也看不到这个列表", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const { workspaceId, rootNodeId } = await lyc.mutation(api.workspaces.create, { name: `家里 ${SECRET}` });
+    await lyc.mutation(api.workspaces.remove, { workspaceId });
+    await lyc.mutation(api.workspaces.remove, { workspaceId: ids.teamWs });
+    const theirs = await cxuq.query(api.workspaces.deleted, {});
+    expect(theirs).toEqual([]);
+    expectNoPrivateData(theirs, [workspaceId, rootNodeId, ids.personalWs]);
+    await expectError(cxuq.mutation(api.workspaces.restore, { workspaceId }), "NOT_FOUND");
+    await expectError(cxuq.mutation(api.workspaces.restore, { workspaceId: ids.teamWs }), "NOT_FOUND");
   });
 });
 

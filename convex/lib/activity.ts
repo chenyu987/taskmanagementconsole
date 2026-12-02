@@ -37,6 +37,7 @@ export const TRACKED_FIELDS = [
   "dueDate",
   "estimatedHours",
   "actualHours",
+  "logged",
   "notes",
 ] as const;
 

@@ -268,6 +268,8 @@ function fieldLabel(f: string) {
       return tGlobal`实际工时`;
     case "notes":
       return tGlobal`备注`;
+    case "logged":
+      return tGlobal`已写入日历`;
     default:
       return f;
   }
@@ -276,6 +278,7 @@ function fieldLabel(f: string) {
 function fieldValue(f: string, v: unknown, people: Map<string, string>): string {
   if (v === null || v === undefined || v === "") return "—";
   if (f === "status") return statusLabel(v as Status);
+  if (f === "logged") return v ? tGlobal`是` : tGlobal`否`;
   if (f === "assigneeId") return v === AI_ASSIGNEE ? "AI" : (people.get(String(v)) ?? "—");
   if (f === "priority" && PRIORITIES.includes(v as never)) return String(v).toUpperCase();
   if ((f === "startDate" || f === "dueDate") && typeof v === "string") return `${+v.slice(5, 7)}/${+v.slice(8, 10)}`;

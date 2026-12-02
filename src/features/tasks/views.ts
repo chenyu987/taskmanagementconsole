@@ -287,7 +287,7 @@ export function normalizeViews(raw: unknown): SavedView[] {
       {
         id: o.id,
         name: o.name.slice(0, 60),
-        kind: o.kind === "board" || o.kind === "timeline" ? o.kind : "table",
+        kind: o.kind === "board" || o.kind === "timeline" || o.kind === "calendar" ? o.kind : "table",
         filter: group(o.filter, 0),
         sort: (Array.isArray(o.sort) ? o.sort : [])
           .filter((s): s is SortRule => !!s && isSortKey((s as SortRule).key))

@@ -7,13 +7,24 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#: src/features/offline/OfflineApp.tsx
+msgid "· {pending} 个任务的修改等联网后同步"
+msgstr "· changes to {pending} tasks will sync when you're back online"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/graph/DepsView.tsx
 #: src/features/graph/MindMapView.tsx
+#: src/features/search/SearchPalette.tsx
+#: src/features/tasks/Calendar.tsx
 #: src/features/tasks/TaskDetailView.tsx
 #: src/features/tasks/Timeline.tsx
 msgid "（无标题）"
 msgstr "(untitled)"
+
+#. placeholder {0}: result.failed
+#: src/features/offline/OfflineSync.tsx
+msgid "{0} 个任务已经不在了或没有权限，没有同步。"
+msgstr "{0} tasks no longer exist or you lost access, so they weren't synced."
 
 #. placeholder {0}: nest.kids
 #: src/features/tasks/TasksView.tsx
@@ -29,6 +40,11 @@ msgstr "{0} spaces"
 #: src/features/tasks/TasksView.tsx
 msgid "{0} 副本"
 msgstr "{0} copy"
+
+#. placeholder {0}: result.conflicts
+#: src/features/offline/OfflineSync.tsx
+msgid "{0} 处离线期间别人改过，保留了服务器上的值。"
+msgstr "{0} fields were changed by someone else while you were offline; their values were kept."
 
 #. placeholder {0}: c.title
 #. placeholder {0}: p.title
@@ -156,6 +172,10 @@ msgstr "The item above it was deleted. Restore that first."
 msgid "上一行 / 下一行"
 msgstr "Previous / next line"
 
+#: src/features/tasks/Calendar.tsx
+msgid "上个月"
+msgstr "Previous month"
+
 #: src/features/outline/OutlineView.tsx
 msgid "上移 / 下移"
 msgstr "Move up / down"
@@ -163,6 +183,10 @@ msgstr "Move up / down"
 #: src/features/tasks/TasksView.tsx
 msgid "下一层"
 msgstr "Children"
+
+#: src/features/tasks/Calendar.tsx
+msgid "下个月"
+msgstr "Next month"
 
 #: src/features/outline/OutlineView.tsx
 msgid "下面挂着别的空间，不能整个删除。"
@@ -233,6 +257,7 @@ msgstr "Person"
 #: src/features/activity/ActivityView.tsx
 #: src/features/home/AppNav.tsx
 #: src/features/offline/OfflineApp.tsx
+#: src/features/tasks/Calendar.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
 #: src/features/today/TodayView.tsx
@@ -313,6 +338,10 @@ msgstr "Descending"
 msgid "值"
 msgstr "Value"
 
+#: src/features/tasks/LogToCalendar.tsx
+msgid "先不标"
+msgstr "Not yet"
+
 #: src/features/graph/MindMapView.tsx
 msgid "全部"
 msgstr "All"
@@ -334,6 +363,7 @@ msgid "全部空间"
 msgstr "All spaces"
 
 #: src/features/notes/NoteDrawer.tsx
+#: src/features/offline/OfflineSync.tsx
 #: src/features/tasks/TaskDetailView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "关闭"
@@ -404,6 +434,16 @@ msgstr "Duplicate property"
 msgid "删除"
 msgstr "Delete"
 
+#. placeholder {0}: ws.name
+#: src/features/members/MembersView.tsx
+msgid "删除「{0}」？里面的全部内容会一起进回收站，所有成员都看不到了。之后可以在下面「已删除的空间」里恢复。"
+msgstr "Delete “{0}”? Everything in it goes to the trash and no member can see it anymore. You can restore it later under “Deleted spaces” below."
+
+#. placeholder {0}: new Date(d.deletedAt).toLocaleDateString()
+#: src/features/members/MembersView.tsx
+msgid "删除于 {0}"
+msgstr "Deleted {0}"
+
 #: src/features/tasks/TasksView.tsx
 msgid "删除属性"
 msgstr "Delete property"
@@ -424,6 +464,10 @@ msgstr "Remove group"
 msgid "删除视图"
 msgstr "Delete view"
 
+#: src/features/members/MembersView.tsx
+msgid "删除空间"
+msgstr "Delete space"
+
 #: src/features/outline/OutlineView.tsx
 msgid "删除这一行"
 msgstr "Delete this line"
@@ -431,6 +475,10 @@ msgstr "Delete this line"
 #: src/features/tasks/ViewEditor.tsx
 msgid "删除这个视图"
 msgstr "Delete this view"
+
+#: src/features/members/MembersView.tsx
+msgid "删除这个空间…"
+msgstr "Delete this space…"
 
 #: src/features/graph/DepsView.tsx
 msgid "删除这条线"
@@ -570,6 +618,10 @@ msgstr "Also serves"
 msgid "名字不能为空，也不能超过 60 个字。"
 msgstr "The name can't be empty or longer than 60 characters."
 
+#: src/features/activity/ActivityView.tsx
+msgid "否"
+msgstr "No"
+
 #: src/features/tasks/Timeline.tsx
 msgid "周"
 msgstr "Week"
@@ -668,6 +720,10 @@ msgstr "Child"
 msgid "字段"
 msgstr "Field"
 
+#: src/features/members/MembersView.tsx
+msgid "它原来挂在一个已删除的空间下面，要先恢复那个空间。"
+msgstr "It was nested under a space that has been deleted. Restore that space first."
+
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksPage.tsx
 #: src/features/tasks/TasksView.tsx
@@ -684,17 +740,35 @@ msgstr "Actual"
 msgid "实际工时"
 msgstr "Actual hours"
 
+#. placeholder {0}: r.actualHours
+#: src/features/tasks/LogToCalendar.tsx
+msgid "实际工时 {0} 小时"
+msgstr "Actual time {0} h"
+
 #: src/features/auth/SignIn.tsx
 msgid "密码"
 msgstr "Password"
+
+#: src/features/tasks/LogToCalendar.tsx
+msgid "导出 .ics，导进 Google Calendar 等日历"
+msgstr "Export an .ics file to import into Google Calendar or any calendar"
 
 #: src/features/export/ExportButton.tsx
 msgid "导出 JSON"
 msgstr "Export JSON"
 
+#: src/features/tasks/LogToCalendar.tsx
+msgid "导出到日历（{count}）"
+msgstr "Export to calendar ({count})"
+
 #: src/features/export/ExportButton.tsx
 msgid "导出失败，再试一次"
 msgstr "Export failed, try again"
+
+#. placeholder {0}: exported.length
+#: src/features/tasks/LogToCalendar.tsx
+msgid "导进日历以后，把这 {0} 项标成「已写入日历」？"
+msgstr "After importing, mark these {0} tasks as logged to calendar?"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "小于"
@@ -752,6 +826,11 @@ msgstr "Changed the options of “{name}”"
 msgid "已修改分组"
 msgstr "Changed grouping"
 
+#: src/features/activity/ActivityView.tsx
+#: src/features/tasks/TasksView.tsx
+msgid "已写入日历"
+msgstr "Logged"
+
 #. placeholder {0}: columnLabel(col)
 #: src/features/tasks/TasksView.tsx
 msgid "已冻结到「{0}」"
@@ -781,6 +860,10 @@ msgstr "Deleted property “{label}”"
 msgid "已删除的属性"
 msgstr "Deleted property"
 
+#: src/features/members/MembersView.tsx
+msgid "已删除的空间"
+msgstr "Deleted spaces"
+
 #. placeholder {0}: presetLabel(id)
 #: src/features/tasks/TasksView.tsx
 msgid "已删除视图「{0}」"
@@ -789,6 +872,10 @@ msgstr "Deleted view “{0}”"
 #: src/features/tasks/TasksView.tsx
 msgid "已删除视图「{name}」"
 msgstr "Deleted view “{name}”"
+
+#: src/features/members/MembersView.tsx
+msgid "已删除空间「{name}」。"
+msgstr "Deleted space “{name}”."
 
 #: src/features/graph/DepsView.tsx
 msgid "已删除连线"
@@ -820,6 +907,11 @@ msgstr "Removed grouping"
 msgid "已同步离线时写的内容。"
 msgstr "Synced what you wrote offline."
 
+#. placeholder {0}: result.synced
+#: src/features/offline/OfflineSync.tsx
+msgid "已同步离线时的修改：{0} 处。"
+msgstr "Synced your offline changes: {0}."
+
 #: src/features/tasks/TasksView.tsx
 msgid "已填写"
 msgstr "Filled"
@@ -834,6 +926,11 @@ msgstr "% filled"
 #: src/features/today/TodayView.tsx
 msgid "已完成"
 msgstr "Done"
+
+#. placeholder {0}: d.name
+#: src/features/members/MembersView.tsx
+msgid "已恢复空间「{0}」。"
+msgstr "Restored space “{0}”."
 
 #: src/features/tasks/TasksView.tsx
 msgid "已恢复默认排序和分组"
@@ -925,6 +1022,10 @@ msgstr "Start"
 msgid "形状"
 msgstr "Shape"
 
+#: src/features/tasks/TasksView.tsx
+msgid "待写日历"
+msgstr "To log"
+
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "待开始"
@@ -938,6 +1039,10 @@ msgstr "Shortcuts"
 #: src/features/home/AppNav.tsx
 msgid "思维导图"
 msgstr "Mind map"
+
+#: src/features/members/MembersView.tsx
+msgid "恢复"
+msgstr "Restore"
 
 #: src/features/tasks/TasksView.tsx
 msgid "恢复默认排序和分组"
@@ -999,6 +1104,10 @@ msgstr "Collapse / expand"
 msgid "折线"
 msgstr "Elbow"
 
+#: src/features/tasks/Calendar.tsx
+msgid "拖到某一天，就排成那天截止。"
+msgstr "Drag onto a day to make it due that day."
+
 #: src/features/tasks/TasksView.tsx
 msgid "拖动换层"
 msgstr "Drag to another level"
@@ -1031,6 +1140,11 @@ msgstr "Sort"
 msgid "排序字段"
 msgstr "Sort field"
 
+#: src/features/home/AppNav.tsx
+#: src/features/search/SearchPalette.tsx
+msgid "搜索"
+msgstr "Search"
+
 #: src/features/tasks/TasksView.tsx
 msgid "搜索，加一个上一层"
 msgstr "Search to add a parent"
@@ -1038,6 +1152,10 @@ msgstr "Search to add a parent"
 #: src/features/tasks/TasksView.tsx
 msgid "搜索，加一个下一层"
 msgstr "Search to add a child"
+
+#: src/features/home/AppNav.tsx
+msgid "搜索（⌘K）"
+msgstr "Search (⌘K)"
 
 #: src/features/tasks/TasksView.tsx
 msgid "搜索或新建选项"
@@ -1054,6 +1172,10 @@ msgstr "Search or create an area"
 #: src/features/tasks/TasksView.tsx
 msgid "搜索或新建领域…"
 msgstr "Search or create an area…"
+
+#: src/features/search/SearchPalette.tsx
+msgid "搜索标题和笔记…"
+msgstr "Search titles and notes…"
 
 #: src/features/tasks/TasksView.tsx
 msgid "搜索要等的任务"
@@ -1083,6 +1205,10 @@ msgstr "Invited and new here? Set a password"
 #: src/features/auth/SignIn.tsx
 msgid "收到邀请的邮箱，第一次来请先设置密码。"
 msgstr "If your email was invited, set a password on your first visit."
+
+#: src/features/tasks/Calendar.tsx
+msgid "收起"
+msgstr "Show less"
 
 #: src/features/tasks/TasksView.tsx
 msgid "收起子任务"
@@ -1187,6 +1313,11 @@ msgstr "No status"
 
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
+msgid "日历"
+msgstr "Calendar"
+
+#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "日期"
 msgstr "Date"
 
@@ -1212,6 +1343,7 @@ msgstr "Yesterday"
 msgid "昨天到今天"
 msgstr "Yesterday to today"
 
+#: src/features/activity/ActivityView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "是"
 msgstr "is"
@@ -1243,6 +1375,10 @@ msgstr "Change type"
 #: src/features/tasks/Timeline.tsx
 msgid "月"
 msgstr "Month"
+
+#: src/features/search/SearchPalette.tsx
+msgid "有笔记"
+msgstr "Has a note"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "未勾选"
@@ -1291,6 +1427,10 @@ msgstr "Mark done / not done"
 msgid "标为未完成"
 msgstr "Mark not done"
 
+#: src/features/tasks/LogToCalendar.tsx
+msgid "标成已写入"
+msgstr "Mark as logged"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
@@ -1338,6 +1478,10 @@ msgstr "Loading…"
 msgid "正在导出…"
 msgstr "Exporting…"
 
+#: src/features/search/SearchPalette.tsx
+msgid "正在搜索…"
+msgstr "Searching…"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "正序"
 msgstr "Ascending"
@@ -1350,6 +1494,11 @@ msgstr "Every space needs at least one owner."
 msgid "求和"
 msgstr "Sum"
 
+#. placeholder {0}: unscheduled.length
+#: src/features/tasks/Calendar.tsx
+msgid "没排期（{0}）"
+msgstr "Unscheduled ({0})"
+
 #: src/features/tasks/TasksView.tsx
 msgid "没有优先级"
 msgstr "No priority"
@@ -1360,6 +1509,7 @@ msgstr "No priority"
 msgid "没有成功，请重试。"
 msgstr "That didn’t work. Please try again."
 
+#: src/features/search/SearchPalette.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "没有找到"
 msgstr "Nothing found"
@@ -1441,8 +1591,8 @@ msgid "视图名称"
 msgstr "View name"
 
 #: src/features/offline/OfflineApp.tsx
-msgid "离线中 · 显示的是 {time} 的数据；笔记可以接着写，其他内容联网后才能改"
-msgstr "Offline · showing data from {time}. You can keep writing notes; everything else can be changed once you're back online"
+msgid "离线中 · 显示的是 {time} 的数据；任务的字段和笔记可以改，联网后自动同步；新建、移动、连线要联网"
+msgstr "Offline · showing data from {time}. You can edit task fields and notes; they sync when you're back online. Creating, moving and linking need a connection."
 
 #: src/features/tasks/TasksView.tsx
 msgid "离线时不能修改。"
@@ -1596,6 +1746,10 @@ msgstr "Pill"
 msgid "自动排版"
 msgstr "Auto layout"
 
+#: src/features/members/MembersView.tsx
+msgid "至少要留一个空间。"
+msgstr "You need to keep at least one space."
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "表格"
 msgstr "Table"
@@ -1649,6 +1803,7 @@ msgid "调整列宽"
 msgstr "Resize column"
 
 #: src/features/activity/ActivityView.tsx
+#: src/features/graph/StyleMenu.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "负责人"
@@ -1670,6 +1825,11 @@ msgstr "Back"
 #: src/features/outline/OutlineView.tsx
 msgid "返回今天"
 msgstr "Back to Today"
+
+#. placeholder {0}: list.length - MAX_PER_DAY
+#: src/features/tasks/Calendar.tsx
+msgid "还有 {0} 项"
+msgstr "{0} more"
 
 #: src/features/graph/DepsView.tsx
 msgid "还有 {waiting} 个前置任务没完成"
@@ -1715,6 +1875,14 @@ msgstr "That value doesn't fit the property's type."
 #: src/features/tasks/Timeline.tsx
 msgid "这个视图里没有任务。"
 msgstr "No tasks in this view."
+
+#: src/features/tasks/Calendar.tsx
+msgid "这个视图里的任务都排上日期了。"
+msgstr "Every task in this view has a date."
+
+#: src/features/members/MembersView.tsx
+msgid "这个空间下面还挂着别的空间，要先删除或挪走那个空间。"
+msgstr "Another space is nested under this one. Delete or move that space first."
 
 #: src/features/today/TodayView.tsx
 msgid "这个账号还没有加入任何空间。"

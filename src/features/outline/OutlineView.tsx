@@ -63,7 +63,7 @@ export function outlineErrorText(code: string | undefined) {
   }
 }
 
-function typeLabels(): [string, string][] {
+export function typeLabels(): [string, string][] {
   return [
     ["bullet", tGlobal`要点`],
     ["task", tGlobal`任务`],

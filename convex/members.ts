@@ -37,7 +37,7 @@ async function rootParentWorkspace(
 async function childWorkspaces(ctx: QueryCtx, workspaceId: Id<"workspaces">) {
   const result: Doc<"workspaces">[] = [];
   for (const ws of await ctx.db.query("workspaces").collect()) {
-    if (ws._id !== workspaceId && (await rootParentWorkspace(ctx, ws)) === workspaceId) {
+    if (ws._id !== workspaceId && ws.deletedAt === undefined && (await rootParentWorkspace(ctx, ws)) === workspaceId) {
       result.push(ws);
     }
   }

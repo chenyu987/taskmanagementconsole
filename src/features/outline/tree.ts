@@ -10,6 +10,8 @@ export type OutlineNode = {
   sortKey: string;
   workspaceId: string;
   status?: Status;
+  /** 负责人（用户 id、"ai" 或 "invite:<邮箱>"），图按负责人着色用 */
+  assigneeId?: string;
   collapsed?: boolean;
   rollup?: { done: number; total: number };
   /** 有长笔记（convex/notes.ts） */
