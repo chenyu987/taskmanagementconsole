@@ -17,6 +17,10 @@ msgid "{base} 副本"
 msgstr "{base} 副本"
 
 #: src/features/tasks/TasksView.tsx
+msgid "{count} 列已隐藏"
+msgstr "{count} 列已隐藏"
+
+#: src/features/tasks/TasksView.tsx
 msgid "{days} 天前"
 msgstr "{days} 天前"
 
@@ -132,6 +136,10 @@ msgstr "不能移到它自己下面。"
 msgid "不能这样连：会让两个任务互相等待。"
 msgstr "不能这样连：会让两个任务互相等待。"
 
+#: src/features/tasks/TasksView.tsx
+msgid "不计算"
+msgstr "不计算"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "为空"
 msgstr "为空"
@@ -209,6 +217,10 @@ msgstr "全部"
 msgid "全部任务"
 msgstr "全部任务"
 
+#: src/features/tasks/TasksView.tsx
+msgid "全部显示"
+msgstr "全部显示"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "全部满足"
 msgstr "全部满足"
@@ -231,6 +243,14 @@ msgstr "内容太长了。"
 #: src/features/tasks/TasksView.tsx
 msgid "再点一次：改名、复制、删除"
 msgstr "再点一次：改名、复制、删除"
+
+#: src/features/tasks/TasksView.tsx
+msgid "最大值"
+msgstr "最大值"
+
+#: src/features/tasks/TasksView.tsx
+msgid "最小值"
+msgstr "最小值"
 
 #: src/features/activity/ActivityView.tsx
 msgid "最近 7 天"
@@ -255,6 +275,10 @@ msgstr "写评论"
 #: src/features/tasks/TaskDetailView.tsx
 msgid "写评论，⌘ + 回车发表"
 msgstr "写评论，⌘ + 回车发表"
+
+#: src/features/tasks/TasksView.tsx
+msgid "冻结到这一列"
+msgstr "冻结到这一列"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "分组"
@@ -297,6 +321,10 @@ msgstr "加依赖"
 msgid "包含"
 msgstr "包含"
 
+#: src/features/tasks/TasksView.tsx
+msgid "升序"
+msgstr "升序"
+
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "卡住了"
@@ -323,6 +351,14 @@ msgstr "取消"
 msgctxt "action"
 msgid "取消"
 msgstr "取消"
+
+#: src/features/tasks/TasksView.tsx
+msgid "取消冻结"
+msgstr "取消冻结"
+
+#: src/features/tasks/TasksView.tsx
+msgid "取消分组"
+msgstr "取消分组"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/home/Home.tsx
@@ -367,6 +403,7 @@ msgstr "实际"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "实际工时"
 msgstr "实际工时"
 
@@ -407,6 +444,14 @@ msgid "已同步离线时写的内容。"
 msgstr "已同步离线时写的内容。"
 
 #: src/features/tasks/TasksView.tsx
+msgid "已填写"
+msgstr "已填写"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已填写百分比"
+msgstr "已填写百分比"
+
+#: src/features/tasks/TasksView.tsx
 #: src/features/today/TodayView.tsx
 msgid "已完成"
 msgstr "已完成"
@@ -427,6 +472,10 @@ msgstr "已邀请，等对方注册"
 msgid "布局"
 msgstr "布局"
 
+#: src/features/tasks/TasksView.tsx
+msgid "平均值"
+msgstr "平均值"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -441,6 +490,10 @@ msgstr "待开始"
 #: src/features/outline/OutlineView.tsx
 msgid "快捷键"
 msgstr "快捷键"
+
+#: src/features/tasks/TasksView.tsx
+msgid "恢复默认排序和分组"
+msgstr "恢复默认排序和分组"
 
 #: src/features/outline/OutlineView.tsx
 msgid "愿景"
@@ -504,6 +557,10 @@ msgstr "按人看板"
 #: src/features/today/TodayView.tsx
 msgid "按空间筛选"
 msgstr "按空间筛选"
+
+#: src/features/tasks/TasksView.tsx
+msgid "按这一列分组"
+msgstr "按这一列分组"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "排序"
@@ -615,6 +672,10 @@ msgstr "更多"
 msgid "未命名视图"
 msgstr "未命名视图"
 
+#: src/features/tasks/TasksView.tsx
+msgid "未填写"
+msgstr "未填写"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "未完成依赖"
 msgstr "未完成依赖"
@@ -678,6 +739,10 @@ msgstr "正序"
 #: src/features/members/MembersView.tsx
 msgid "每个空间至少要留一个所有者。"
 msgstr "每个空间至少要留一个所有者。"
+
+#: src/features/tasks/TasksView.tsx
+msgid "求和"
+msgstr "求和"
 
 #: src/features/tasks/TasksView.tsx
 msgid "没有优先级"
@@ -810,9 +875,14 @@ msgstr "等 {deps} 项"
 msgid "等于"
 msgstr "等于"
 
+#: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "筛选"
 msgstr "筛选"
+
+#: src/features/tasks/TasksView.tsx
+msgid "筛选（新建视图）"
+msgstr "筛选（新建视图）"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/outline/OutlineView.tsx
@@ -843,6 +913,14 @@ msgstr "要点"
 #: src/features/members/MembersView.tsx
 msgid "角色"
 msgstr "角色"
+
+#: src/features/tasks/TasksView.tsx
+msgid "计数"
+msgstr "计数"
+
+#: src/features/tasks/TasksView.tsx
+msgid "计算"
+msgstr "计算"
 
 #: src/features/auth/SignIn.tsx
 msgid "设置失败，请重试"
@@ -978,6 +1056,14 @@ msgstr "邮箱"
 msgid "邮箱格式不对。"
 msgstr "邮箱格式不对。"
 
+#: src/features/tasks/TasksView.tsx
+msgid "降序"
+msgstr "降序"
+
+#: src/features/tasks/TasksView.tsx
+msgid "隐藏"
+msgstr "隐藏"
+
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -990,6 +1076,7 @@ msgstr "预估"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "预估工时"
 msgstr "预估工时"
 

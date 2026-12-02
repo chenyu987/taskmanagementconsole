@@ -332,6 +332,19 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     expect(await lyc.query(api.savedViews.widths, {})).toEqual({ title: 520, notes: 40, depth: 1200 });
   });
 
+  test("savedViews.layouts：列显示设置每人一份，和列宽 / 命名视图互不覆盖", async () => {
+    const { lyc, cxuq } = await tableSetup();
+    await lyc.mutation(api.savedViews.saveWidths, { widths: { title: 520 } });
+    const layouts = { all: { hidden: ["notes"], frozen: "title", calc: { estimate: "sum" } }, [`saved:${SECRET}`]: { hidden: ["depth"] } };
+    await lyc.mutation(api.savedViews.saveLayouts, { layouts });
+    expect(await lyc.query(api.savedViews.layouts, {})).toEqual(layouts);
+    expect(await lyc.query(api.savedViews.widths, {})).toEqual({ title: 520 });
+    const seen = await cxuq.query(api.savedViews.layouts, {});
+    expect(seen).toEqual({});
+    expectNoPrivateData(seen, []);
+    await expect(lyc.mutation(api.savedViews.saveLayouts, { layouts: { x: "y".repeat(70_000) } })).rejects.toThrow(/TOO_LONG/);
+  });
+
   test("links：cxuq 不能连到私人任务，也不能删跨空间的连线", async () => {
     const { cxuq, ids, personalTask, crossLink } = await tableSetup();
     await expectError(cxuq.mutation(api.links.addDependency, { fromId: ids.teamChild, toId: personalTask }), "NOT_FOUND");

@@ -122,7 +122,7 @@ export function ViewEditor({
 }
 
 const GROUPS: GroupBy[] = ["assignee", "status", "workspace", "priority", "project", "none"];
-const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "title", "recent", "manual"];
+const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "estimate", "actual", "title", "recent", "manual"];
 const FIELDS = Object.keys(FIELD_OPS) as FilterField[];
 
 function Section({ title, children }: { title: ReactNode; children: ReactNode }) {
@@ -427,6 +427,10 @@ export function sortLabel(k: SortKey) {
       return tGlobal`最近完成 / 新建`;
     case "manual":
       return tGlobal`手动顺序`;
+    case "estimate":
+      return tGlobal`预估工时`;
+    case "actual":
+      return tGlobal`实际工时`;
   }
 }
 

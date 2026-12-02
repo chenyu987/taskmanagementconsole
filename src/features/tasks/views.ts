@@ -120,8 +120,33 @@ export function matchFilter(t: Task, g: FilterGroup, today: string): boolean {
 export function applySavedView(tasks: readonly Task[], view: SavedView, space: string | null, today: string): Task[] {
   const rows = tasks.filter((t) => (space ? t.workspaceId === space : true) && matchFilter(t, view.filter, today));
   if (view.sort.length === 0) return sortTasks(rows, ["status", "manual"]);
+  return sortByRules(rows, view.sort);
+}
+
+/** 这一列没填（排序时不管正序倒序都放最后，像 Notion） */
+function emptyFor(t: Task, key: SortKey): boolean {
+  switch (key) {
+    case "priority":
+      return !t.priority;
+    case "dueDate":
+    case "startDate":
+      return !t[key];
+    case "estimate":
+      return t.estimatedHours === undefined;
+    case "actual":
+      return t.actualHours === undefined;
+    default:
+      return false;
+  }
+}
+
+/** 多列排序（每列正序 / 倒序；没填的总在最后） */
+export function sortByRules(rows: readonly Task[], sort: readonly SortRule[]): Task[] {
   return [...rows].sort((a, b) => {
-    for (const s of view.sort) {
+    for (const s of sort) {
+      const ea = emptyFor(a, s.key);
+      const eb = emptyFor(b, s.key);
+      if (ea !== eb) return ea ? 1 : -1;
       const c = compareTasks(a, b, s.key);
       if (c !== 0) return s.dir === "asc" ? c : -c;
     }
@@ -147,7 +172,7 @@ export function newView(name: string): SavedView {
 }
 
 const GROUPS: GroupBy[] = ["assignee", "status", "workspace", "priority", "project", "none"];
-const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "title", "recent", "manual"];
+const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "title", "recent", "manual", "estimate", "actual"];
 const FIELDS = Object.keys(FIELD_OPS) as FilterField[];
 
 /** 从数据库读出来的设置不可信（旧版本、手改过）：只留认得的部分 */

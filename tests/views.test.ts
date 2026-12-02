@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Task } from "../src/features/tasks/model";
-import { applySavedView, matchFilter, newView, normalizeViews, type SavedView } from "../src/features/tasks/views";
+import { calcFns, calculate, normalizeLayouts, sortFirst } from "../src/features/tasks/layout";
+import { applySavedView, matchFilter, newView, normalizeViews, sortByRules, type SavedView } from "../src/features/tasks/views";
 
 const TODAY = "2026-12-01";
 const base = (p: Partial<Task> & Pick<Task, "_id" | "status">): Task => ({
@@ -80,5 +81,49 @@ describe("命名视图（筛选 / 排序）", () => {
     expect(v).toMatchObject({ id: "1", kind: "board", group: "status", sort: [{ key: "dueDate", dir: "desc" }] });
     expect(v.filter).toEqual({ op: "or", rules: [{ field: "status", op: "is", value: "done" }, { op: "and", rules: [{ field: "title", op: "contains", value: "a" }] }] });
     expect(normalizeViews(null)).toEqual([]);
+  });
+});
+
+describe("表头菜单的列设置（layout.ts）", () => {
+  const hours = [
+    base({ _id: "x", status: "pending", estimatedHours: 2, actualHours: 1 }),
+    base({ _id: "y", status: "pending", estimatedHours: 1.5 }),
+    base({ _id: "z", status: "pending" }),
+  ];
+  test("计算：计数 / 已填写 / 百分比 / 求和 / 平均 / 最小 / 最大", () => {
+    expect(calculate(hours, "estimate", "count")).toBe(3);
+    expect(calculate(hours, "estimate", "filled")).toBe(2);
+    expect(calculate(hours, "estimate", "empty")).toBe(1);
+    expect(calculate(hours, "estimate", "percentFilled")).toBe(67);
+    expect(calculate(hours, "estimate", "sum")).toBe(3.5);
+    expect(calculate(hours, "estimate", "avg")).toBe(1.75);
+    expect(calculate(hours, "estimate", "min")).toBe(1.5);
+    expect(calculate(hours, "actual", "max")).toBe(1);
+    expect(calculate([], "actual", "sum")).toBeNull();
+    expect(calcFns("title")).not.toContain("sum");
+  });
+
+  test("按预估工时排序：没填的排最后，正倒序都一样", () => {
+    expect(sortByRules(hours, [{ key: "estimate", dir: "asc" }]).map((t) => t._id)).toEqual(["y", "x", "z"]);
+    expect(sortByRules(hours, [{ key: "estimate", dir: "desc" }]).map((t) => t._id)).toEqual(["x", "y", "z"]);
+    expect(sortFirst([{ key: "status", dir: "asc" }, { key: "title", dir: "asc" }], "title", "desc")).toEqual([
+      { key: "title", dir: "desc" },
+      { key: "status", dir: "asc" },
+    ]);
+  });
+
+  test("normalizeLayouts：只留认得的；标题列不能隐藏；数字计算只在数字列", () => {
+    expect(
+      normalizeLayouts({
+        all: { hidden: ["title", "notes", "notes", "bogus"], frozen: "status", calc: { estimate: "sum", title: "sum", status: "count" }, group: "status", sort: [{ key: "estimate", dir: "desc" }, { key: "x" }] },
+        bad: "x",
+        "saved:v1": { frozen: "nope" },
+      }),
+    ).toEqual({
+      all: { hidden: ["notes"], frozen: "status", calc: { estimate: "sum", status: "count" }, group: "status", sort: [{ key: "estimate", dir: "desc" }] },
+      "saved:v1": {},
+    });
+    expect(normalizeLayouts(null)).toEqual({});
+    expect(normalizeLayouts([])).toEqual({});
   });
 });

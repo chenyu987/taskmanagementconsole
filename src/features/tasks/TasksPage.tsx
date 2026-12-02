@@ -5,6 +5,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { TaskDetail } from "./TaskDetail";
 import { TasksView, type TasksActions } from "./TasksView";
+import { normalizeLayouts, type Layouts } from "./layout";
 import { normalizeViews } from "./views";
 
 /** 多维表格（真数据）。路由：#/tasks */
@@ -41,6 +42,11 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
 
   // 列宽：拖动表头边缘，松手后存到服务器（每人一份，所有表格视图共用）
   const columnWidths = useQuery(api.savedViews.widths);
+  const rawLayouts = useQuery(api.savedViews.layouts);
+  const layouts = useMemo(() => normalizeLayouts(rawLayouts), [rawLayouts]);
+  const saveLayouts = useMutation(api.savedViews.saveLayouts).withOptimisticUpdate((store, args) => {
+    store.setQuery(api.savedViews.layouts, {}, args.layouts);
+  });
   const saveWidths = useMutation(api.savedViews.saveWidths).withOptimisticUpdate((store, { widths }) => {
     store.setQuery(api.savedViews.widths, {}, widths);
   });
@@ -96,6 +102,9 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       onSaveViews={(views) => void saveViews({ views })}
       columnWidths={columnWidths}
       onSaveColumnWidths={(widths) => void saveWidths({ widths })}
+      layouts={layouts}
+      // JSON 往返去掉 undefined 字段（Convex 不收 undefined）
+      onSaveLayouts={(layouts) => void saveLayouts({ layouts: JSON.parse(JSON.stringify(layouts)) as Layouts })}
     />
   );
 }

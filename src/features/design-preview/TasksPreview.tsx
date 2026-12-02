@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { TaskDetailView, type Comment } from "@/features/tasks/TaskDetailView";
 import { TasksView, type TaskPatch, type TasksActions } from "@/features/tasks/TasksView";
 import { sampleActivity } from "./activitySample";
+import type { Layouts } from "@/features/tasks/layout";
 import type { SavedView } from "@/features/tasks/views";
 import { AI_ASSIGNEE, type NodeOption, type Person, type Task } from "@/features/tasks/model";
 
@@ -116,6 +117,7 @@ export default function TasksPreview() {
     epic: [{ _id: "c1", authorId: "team", body: "Vail 那边说周三前回复，先别改价格。", createdAt: Date.now() - 3600_000, mine: false }],
   }));
   // 命名视图存在内存里；先放一个示例「我的进行中」
+  const [layouts, setLayouts] = useState<Layouts>({ all: { calc: { estimate: "sum", actual: "sum" } } });
   const [views, setViews] = useState<SavedView[]>([
     {
       id: "mine",
@@ -206,6 +208,8 @@ export default function TasksPreview() {
       )}
       savedViews={views}
       onSaveViews={setViews}
+      layouts={layouts}
+      onSaveLayouts={setLayouts}
     />
   );
 }

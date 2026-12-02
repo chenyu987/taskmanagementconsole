@@ -59,7 +59,7 @@ export const PRIORITIES: Priority[] = ["p0", "p1", "p2"];
 
 export type GroupBy = "assignee" | "status" | "workspace" | "priority" | "project" | "none";
 /** manual = 手动顺序（sortKey），对应 Notion 里没有排序条件时的行顺序 */
-export type SortKey = "status" | "priority" | "dueDate" | "startDate" | "title" | "recent" | "manual";
+export type SortKey = "status" | "priority" | "dueDate" | "startDate" | "title" | "recent" | "manual" | "estimate" | "actual";
 
 export type ViewKind = "table" | "board";
 export type PresetId = "all" | "board" | "ai" | "done" | "deps";
@@ -122,6 +122,17 @@ export function compareTasks(a: Task, b: Task, key: SortKey): number {
       return (b.completedAt ?? b.createdAt) - (a.completedAt ?? a.createdAt);
     case "manual":
       return a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0;
+    case "estimate":
+    case "actual": {
+      // 没填的排最后
+      const field = key === "estimate" ? "estimatedHours" : "actualHours";
+      const x = a[field];
+      const y = b[field];
+      if (x === y) return 0;
+      if (x === undefined) return 1;
+      if (y === undefined) return -1;
+      return x - y;
+    }
   }
 }
 
