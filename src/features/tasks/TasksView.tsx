@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowDown, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDot, Copy, Eye, EyeOff, FileText, Hash, ListFilter, Loader, PanelRightOpen, Pin, Plus, Rows3, Sigma, SlidersHorizontal, Text, Trash2, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDot, Copy, Eye, EyeOff, FileText, Hash, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, Rows3, Sigma, SlidersHorizontal, Text, Trash2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -288,6 +288,15 @@ export function TasksView({
   const presetId: PresetId = saved ? "all" : PRESETS.some((p) => p.id === active) ? (active as PresetId) : "all";
   const preset = PRESETS.find((p) => p.id === presetId)!;
   const viewKey = saved ? `saved:${saved.id}` : presetId;
+  const [tableWidth, setTableWidth] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = contentRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => setTableWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const allLayouts = layouts ?? {};
   const layout = allLayouts[viewKey] ?? {};
   const kind = saved ? saved.kind : preset.kind;
@@ -338,6 +347,9 @@ export function TasksView({
     group,
     frozen: layout.frozen,
     sortDir: (col) => {
+      // 默认排序（按状态 + 手动顺序）不显示箭头，免得表头一直挂着一个箭头
+      if (!saved && !layout.sort) return undefined;
+      if (saved && JSON.stringify(saved.sort) === JSON.stringify(newView("").sort)) return undefined;
       const key = COLUMN_SORT[col];
       const first = currentSort[0];
       return key && first?.key === key ? flip(col, first.dir) : undefined;
@@ -429,7 +441,7 @@ export function TasksView({
     defaults: saved ? viewDefaults(saved) : presetDefaults(presetId),
     open: renderDetail ? setOpenId : undefined,
     cols,
-    grid: makeGrid(cols, layout),
+    grid: makeGrid(cols, layout, tableWidth * 0.7),
     layout,
     view: viewActions,
   };
@@ -549,6 +561,7 @@ export function TasksView({
         )}
       </header>
 
+      <div ref={contentRef}>
       {tasks === undefined ? (
         <p className="text-sm text-ink-3">
           <Trans>正在加载…</Trans>
@@ -567,6 +580,7 @@ export function TasksView({
           )}
         </>
       )}
+      </div>
 
       {openTask && renderDetail?.(openTask, () => setOpenId(null))}
       {saved && editing && (
@@ -638,11 +652,14 @@ type Grid = {
 };
 
 /** 按当前视图的隐藏列和冻结列算出表格网格 */
-function makeGrid(cols: Columns, layout: ViewLayout): Grid {
+function makeGrid(cols: Columns, layout: ViewLayout, maxFrozen: number): Grid {
   const hidden = new Set(layout.hidden ?? []);
   const visible = COLUMN_IDS.filter((id) => !hidden.has(id));
   const template = visible.map((id) => `${cols.width(id)}px`).join(" ");
-  const frozenAt = layout.frozen ? visible.indexOf(layout.frozen) : -1;
+  let frozenAt = layout.frozen ? visible.indexOf(layout.frozen) : -1;
+  // 冻结的部分太宽（窗口窄）就先不冻结，否则右边的列滚不出来（Notion 也是这样）
+  const frozenWidth = visible.slice(0, frozenAt + 1).reduce((sum, id) => sum + cols.width(id), 0);
+  if (frozenWidth > maxFrozen) frozenAt = -1;
   const left = new Map<ColumnId, number>();
   let x = 0;
   for (let i = 0; i <= frozenAt; i++) {
@@ -764,7 +781,12 @@ function Head({ ctx, col }: { ctx: Ctx; col: ColumnId }) {
   const sticky = ctx.grid.sticky(col);
   const sortDir = ctx.view?.sortDir(col);
   return (
-    <span role="columnheader" className={cn("relative flex min-w-0", sticky?.className)} style={sticky?.style}>
+    <span
+      role="columnheader"
+      // 菜单打开时整格提到最上层，不被下面行里冻结的格子盖住
+      className={cn("relative flex min-w-0", sticky?.className, menu && "z-30")}
+      style={sticky?.style}
+    >
       <button
         type="button"
         disabled={!ctx.view}
@@ -906,10 +928,19 @@ function ColumnMenu({ view, col, onClose }: { view: ViewActions; col: ColumnId; 
         </span>
       </button>
       <div className="my-1 h-px bg-line" />
-      <button type="button" role="menuitem" className={item} onClick={run(() => view.freeze(view.frozen === col ? null : col))}>
-        <Pin className={icon} />
-        {view.frozen === col ? <Trans>取消冻结</Trans> : <Trans>冻结到这一列</Trans>}
-      </button>
+      {view.frozen !== col && (
+        <button type="button" role="menuitem" className={item} onClick={run(() => view.freeze(col))}>
+          <Pin className={icon} />
+          <Trans>冻结到这一列</Trans>
+        </button>
+      )}
+      {/* 任何一列的菜单里都能取消冻结（冻结的那一列可能已经滚出去了） */}
+      {view.frozen && (
+        <button type="button" role="menuitem" className={item} onClick={run(() => view.freeze(null))}>
+          <PinOff className={icon} />
+          <Trans>取消冻结</Trans>
+        </button>
+      )}
       {col !== "title" && (
         <button type="button" role="menuitem" className={item} onClick={run(() => view.hide(col))}>
           <EyeOff className={icon} />
@@ -1058,7 +1089,7 @@ function CalcRow({ ctx, tasks }: { ctx: Ctx; tasks: Task[] }) {
   const calc = ctx.layout.calc ?? {};
   if (!ctx.grid.visible.some((id) => calc[id])) return null;
   return (
-    <div role="row" className="grid border-b border-line/70" style={{ gridTemplateColumns: ctx.grid.template }}>
+    <div role="row" className="grid" style={{ gridTemplateColumns: ctx.grid.template }}>
       {ctx.grid.visible.map((id) => {
         const fn = calc[id];
         const value = fn ? calculate(tasks, id, fn) : null;
@@ -1068,14 +1099,14 @@ function CalcRow({ ctx, tasks }: { ctx: Ctx; tasks: Task[] }) {
             key={id}
             role="cell"
             title={fn ? calcLabel(fn) : undefined}
-            className={cn("flex min-h-8 min-w-0 items-center justify-end gap-1.5 whitespace-nowrap px-2 text-xs", sticky?.className)}
+            className={cn("flex min-h-7 min-w-0 items-center justify-end gap-1.5 whitespace-nowrap px-2 text-xs", sticky?.className)}
             style={sticky?.style}
           >
-            {fn && (
+            {fn && value !== null && (
               <>
                 {/* 窄列只显示数字，名字放在悬停提示里 */}
                 {ctx.cols.width(id) >= 112 && <span className="truncate text-ink-3">{calcLabel(fn)}</span>}
-                <span className="font-mono text-ink-2">{value === null ? "—" : fn === "percentFilled" ? `${value}%` : value}</span>
+                <span className="font-mono text-ink-2">{fn === "percentFilled" ? `${value}%` : value}</span>
               </>
             )}
           </div>
