@@ -7,12 +7,13 @@ import {
   ReactFlowProvider,
   useNodesState,
   useReactFlow,
+  ViewportPortal,
   type Edge,
   type Node,
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/base.css";
-import { Check, ChevronLeft, Crosshair, LayoutGrid, Maximize } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Crosshair, LayoutGrid, Maximize } from "lucide-react";
 import { generateKeyBetween } from "fractional-indexing";
 import { createContext, use, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
@@ -20,7 +21,7 @@ import { ancestorsOf, buildTree, DISPLAY_TYPES, VIRTUAL_ROOT, type OutlineNode }
 import { errorCode } from "@/lib/errorCode";
 import { cn } from "@/lib/utils";
 import type { GraphLink } from "./deps";
-import { autoLayout, canDropOn, itemSize, mapItems, mergeManual, subtreeIds, type Elk, type MapItem, type MapMode, type Point, type Size } from "./mindmap";
+import { autoLayout, canDropOn, centerOnServes, itemSize, mapItems, mergeManual, subtreeIds, textWidth, type Elk, type MapItem, type MapMode, type Point, type Size } from "./mindmap";
 import { StyleMenu } from "./StyleMenu";
 import { edgeType, nodeBoxClass, nodeColor, spaceOrder, type GraphStyle } from "./style";
 import "./graph.css";
@@ -56,6 +57,8 @@ type Props = {
   actions: MapActions;
   onBack: () => void;
   elk: Elk;
+  /** 每一层的名字（savedViews.levelNames：空间 id → 层级号 → 名字）：树状图在每一层左边标出来，用这一行节点所在空间的名字 */
+  levelNames?: Record<string, Record<string, string>>;
 };
 
 type MindData = { item: MapItem };
@@ -85,7 +88,7 @@ const isDisplay = (n: OutlineNode) => DISPLAY_TYPES.has(n.type);
 /** 草稿节点的 id（还没新建） */
 const DRAFT = "__draft__";
 
-function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, links, focusId, onFocus, actions, onBack, elk }: Props) {
+function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, links, focusId, onFocus, actions, onBack, elk, levelNames }: Props) {
   const { t } = useLingui();
   const flow = useReactFlow();
   // 草稿：按 Tab / Enter 后先在图上出现一个输入框，确认了才真的新建（不用等服务器，打字不会丢）
@@ -101,7 +104,9 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
     return buildTree([...list, fake], rootIds);
   }, [nodes, rootIds, draft]);
   const rootId = focusId && tree.byId.has(focusId) ? focusId : rootIds.length === 1 ? rootIds[0] : VIRTUAL_ROOT;
-  const items = useMemo(() => mapItems(tree, rootId, mode), [tree, rootId, mode]);
+  // 树状图「往上长」：手动坐标按「往下长」存（同一份 view = "tree"），显示时上下镜像，切换方向不乱
+  const up = mode === "tree" && style.treeDir === "up";
+  const items = useMemo(() => mapItems(tree, rootId, mode, style.treeDir), [tree, rootId, mode, style.treeDir]);
   const spaces = useMemo(() => spaceOrder(nodes ?? []), [nodes]);
   // 字体（标题字体按需分片下载）加载完后重新量宽度，否则标题会被截断
   const [fontsLoaded, setFontsLoaded] = useState(0);
@@ -137,8 +142,41 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutKey, elk, nodes === undefined]);
 
-  const manual = useMemo(() => new Map((layouts ?? []).map((l) => [l.nodeId, { x: l.x, y: l.y }])), [layouts]);
-  const positions = useMemo(() => (auto ? mergeManual(items, auto.pos, manual, sizes) : null), [items, auto, manual, sizes]);
+  const manual = useMemo(
+    () => new Map((layouts ?? []).map((l) => [l.nodeId, { x: l.x, y: up ? -l.y - (sizes.get(l.nodeId)?.height ?? 0) : l.y }])),
+    [layouts, up, sizes],
+  );
+  // 树状图：被好几项指向的节点放到它们正中间（centerOnServes）
+  const servesPairs = useMemo(
+    () => (mode === "tree" ? (links ?? []).filter((l) => l.kind === "serves").map((l) => [l.fromId, l.toId] as const) : []),
+    [mode, links],
+  );
+  const autoPos = useMemo(
+    () => (auto ? (servesPairs.length ? centerOnServes(items, auto.pos, sizes, servesPairs) : auto.pos) : null),
+    [auto, items, sizes, servesPairs],
+  );
+  const positions = useMemo(() => (autoPos ? mergeManual(items, autoPos, manual, sizes) : null), [items, autoPos, manual, sizes]);
+
+  // 树状图每一层左边的名字（像手绘分层图左边的箭头）：层级号是在整棵树里的层数（空间根 = 0），
+  // 只看某一枝时也一样；标在这一层最左边节点的左边，竖直方向对齐这一层
+  const levelLabels = useMemo(() => {
+    if (mode !== "tree" || !positions || !levelNames || Object.keys(levelNames).length === 0) return [];
+    const base = rootId === VIRTUAL_ROOT ? -1 : crumbs.length;
+    let minX = Infinity;
+    const rows = new Map<number, { top: number; bottom: number; name?: string }>();
+    for (const it of items) {
+      const p = positions.get(it.id);
+      const s = sizes.get(it.id);
+      if (!p || !s || it.id === VIRTUAL_ROOT) continue;
+      minX = Math.min(minX, p.x);
+      const level = it.depth + base;
+      const r = rows.get(level);
+      // 这一行里第一个有名字的空间说了算（一行通常只有一个空间）
+      const name = r?.name ?? (it.node ? levelNames[it.node.workspaceId]?.[String(level)] : undefined);
+      rows.set(level, r ? { top: Math.min(r.top, p.y), bottom: Math.max(r.bottom, p.y + s.height), name } : { top: p.y, bottom: p.y + s.height, name });
+    }
+    return [...rows].flatMap(([level, r]) => (r.name ? [{ level, name: r.name, x: minX - 32, y: (r.top + r.bottom) / 2 }] : []));
+  }, [mode, positions, levelNames, rootId, crumbs, items, sizes]);
 
   // ── 状态 ──
   const [selected, setSelected] = useState<string | null>(null);
@@ -186,25 +224,50 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
           id: `e:${it.id}`,
           source: it.parentId!,
           target: it.id,
-          sourceHandle: it.side === "down" ? "b-s" : it.side === "left" ? "l-s" : "r-s",
-          targetHandle: it.side === "down" ? "t-t" : it.side === "left" ? "r-t" : "l-t",
+          sourceHandle: it.side === "down" ? "b-s" : it.side === "up" ? "t-s" : it.side === "left" ? "l-s" : "r-s",
+          targetHandle: it.side === "down" ? "t-t" : it.side === "up" ? "b-t" : it.side === "left" ? "r-t" : "l-t",
           type: edgeType(style),
           selectable: false,
           focusable: false,
         }))
-        .concat(servesEdges(links, items, positions, sizes, style)),
-    [items, links, positions, sizes, style],
+        .concat(servesEdges(links, items, positions, sizes, style, mode === "tree")),
+    [items, links, positions, sizes, style, mode],
   );
 
-  // 第一次排好、换了放大的节点时，整张图放进窗口
-  // （刚打开的一小会儿里布局还会变：字体下载完重新量宽度，所以这段时间里每次变都重新放一次）
-  const fitWindow = useRef<{ root: string; until: number } | null>(null);
+  // 第一次排好、换了放大的节点、换了树的方向时，整张图放进窗口
+  // （刚打开的一小会儿里布局还会变：字体下载完重新量宽度、ELK 重算，大图要好几秒。所以每变一次就再放一次，
+  //  并把期限往后延 1.5 秒；用户自己拖动 / 缩放画布之后就不再自动放）
+  const fitWindow = useRef<{ root: string; up: boolean; until: number } | null>(null);
+  // 整张图放进窗口。树状图左边有层级名字时也要放进来（React Flow 的 fitView 只算节点），所以自己算范围
+  const fitAll = (duration: number) => {
+    if (levelLabels.length === 0 || !positions) return void flow.fitView({ padding: 48, maxZoom: 1.1, duration });
+    const pane = wrapRef.current?.querySelector(".react-flow")?.getBoundingClientRect();
+    if (!pane) return;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const it of items) {
+      const p = positions.get(it.id);
+      const sz = sizes.get(it.id);
+      if (!p || !sz) continue;
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x + sz.width);
+      y1 = Math.max(y1, p.y + sz.height);
+    }
+    // 标签：文字 + 左右内边距 + 箭头图标
+    for (const l of levelLabels) x0 = Math.min(x0, l.x - textWidth(l.name, 14, 500) - 40);
+    const pad = 48;
+    const zoom = Math.max(0.2, Math.min(1.1, (pane.width - pad * 2) / (x1 - x0), (pane.height - pad * 2) / (y1 - y0)));
+    void flow.setViewport({ x: pane.width / 2 - ((x0 + x1) / 2) * zoom, y: pane.height / 2 - ((y0 + y1) / 2) * zoom, zoom }, { duration });
+  };
   useEffect(() => {
     if (!positions || rfNodes.length === 0) return;
-    if (fitWindow.current?.root !== rootId) fitWindow.current = { root: rootId, until: Date.now() + 1500 };
+    if (fitWindow.current?.root !== rootId || fitWindow.current.up !== up) fitWindow.current = { root: rootId, up, until: Date.now() + 1500 };
     if (Date.now() > fitWindow.current.until) return;
-    requestAnimationFrame(() => void flow.fitView({ padding: 48, maxZoom: 1.1, duration: 0 }));
-  }, [positions, rfNodes.length, rootId, flow]);
+    fitWindow.current.until = Date.now() + 1500;
+    requestAnimationFrame(() => fitAll(0));
+    // fitAll 每次渲染都是新的，依赖它会每次都放
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [positions, rfNodes.length, rootId, up, flow, levelLabels]);
 
   // ── 拖动：整枝一起动；放到另一个节点上 = 移到它下面，放空白处 = 记住位置 ──
   const drag = useRef<{ ids: Set<string>; start: Map<string, Point> } | null>(null);
@@ -290,9 +353,10 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
   };
   const neighbor = (it: MapItem, dir: "left" | "right" | "up" | "down"): string | null => {
     if (mode === "tree") {
-      // 树状图：上 = 父节点，下 = 第一个子节点，左右 = 兄弟
-      if (dir === "up") return it.parentId;
-      if (dir === "down") return it.collapsed ? null : (items.find((c) => c.parentId === it.id)?.id ?? null);
+      // 树状图：朝根 = 父节点，背离根 = 第一个子节点，左右 = 兄弟（往上长时上下反过来）
+      const toParent = up ? "down" : "up";
+      if (dir === toParent) return it.parentId;
+      if (dir !== "left" && dir !== "right") return it.collapsed ? null : (items.find((c) => c.parentId === it.id)?.id ?? null);
       const sibs = items.filter((c) => c.parentId === it.parentId);
       const i = sibs.findIndex((c) => c.id === it.id);
       return sibs[dir === "left" ? i - 1 : i + 1]?.id ?? null;
@@ -410,12 +474,12 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
               <Crosshair size={14} />
               <Trans>只看这一枝</Trans>
             </button>
-            <StyleMenu style={style} onChange={onStyle} />
+            <StyleMenu style={style} onChange={onStyle} treeDir={mode === "tree"} />
             <button type="button" className={btn} onClick={resetLayout} disabled={!items.some((it) => manual.has(it.id))} title={t`去掉手动拖过的位置，回到自动排版`}>
               <LayoutGrid size={14} />
               <Trans>自动排版</Trans>
             </button>
-            <button type="button" className={btn} onClick={() => void flow.fitView({ padding: 48, maxZoom: 1.1, duration: 200 })} title={t`整张图放进窗口`}>
+            <button type="button" className={btn} onClick={() => fitAll(200)} title={t`整张图放进窗口`}>
               <Maximize size={14} />
               <Trans>适应窗口</Trans>
             </button>
@@ -447,6 +511,10 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
               minZoom={0.2}
               maxZoom={2}
               proOptions={{ hideAttribution: true }}
+              onMoveStart={(e) => {
+                // 用户自己动了画布（程序调用 fitView 时 e 为 null）：不再自动放进窗口
+                if (e && fitWindow.current) fitWindow.current.until = 0;
+              }}
               onPaneClick={() => setSelected(null)}
               onNodeClick={(_, n) => {
                 setSelected(n.id);
@@ -508,9 +576,32 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
                   snapBack();
                   return;
                 }
-                void run(actions.saveLayouts([...d.ids].map((id) => ({ nodeId: id, x: d.start.get(id)!.x + dx, y: d.start.get(id)!.y + dy }))));
+                void run(
+                  actions.saveLayouts(
+                    [...d.ids].map((id) => {
+                      const y = d.start.get(id)!.y + dy;
+                      return { nodeId: id, x: d.start.get(id)!.x + dx, y: up ? -y - (sizes.get(id)?.height ?? 0) : y };
+                    }),
+                  ),
+                );
               }}
-            />
+            >
+              {levelLabels.length > 0 && (
+                <ViewportPortal>
+                  {levelLabels.map((l) => (
+                    <div
+                      key={l.level}
+                      title={t`第 ${l.level} 层`}
+                      style={{ transform: `translate(${l.x}px, ${l.y}px) translate(-100%, -50%)` }}
+                      className="pointer-events-none absolute left-0 top-0 flex items-center gap-1.5 whitespace-nowrap rounded-sm bg-fill py-1 pl-2.5 pr-2 text-sm font-medium text-ink-2"
+                    >
+                      {l.name}
+                      <ChevronRight size={14} className="text-ink-3" />
+                    </div>
+                  ))}
+                </ViewportPortal>
+              )}
+            </ReactFlow>
           )}
           <p className="pointer-events-none absolute bottom-3 left-6 hidden text-xs text-ink-3 sm:block">
             <Trans>Tab 加子节点 · Enter 加同级 · 双击改名 · 拖到另一个节点上 = 移过去 · Delete 删除</Trans>
@@ -553,7 +644,7 @@ function MindNode({ id, data, selected }: NodeProps<MindNodeType>) {
   const editing = ctx.editingId === id;
   const r = n?.rollup;
   // 折叠按钮放在朝外的一边
-  const outward = item.side === "down" ? "down" : item.side === "left" ? "left" : "right";
+  const outward = item.side === "down" || item.side === "up" ? item.side : item.side === "left" ? "left" : "right";
   const color = n && !root ? nodeColor(n, ctx.style, ctx.spaces) : null;
   const shape = ctx.style.shape;
   return (
@@ -573,6 +664,8 @@ function MindNode({ id, data, selected }: NodeProps<MindNodeType>) {
       <Handle type="target" id="l-t" position={Position.Left} isConnectable={false} />
       <Handle type="source" id="b-s" position={Position.Bottom} isConnectable={false} />
       <Handle type="target" id="t-t" position={Position.Top} isConnectable={false} />
+      <Handle type="source" id="t-s" position={Position.Top} isConnectable={false} />
+      <Handle type="target" id="b-t" position={Position.Bottom} isConnectable={false} />
       {n?.status && !root && (
         <span
           aria-label={done ? t`已完成` : undefined}
@@ -623,6 +716,8 @@ function MindNode({ id, data, selected }: NodeProps<MindNodeType>) {
             "nodrag absolute top-1/2 z-10 grid h-4 min-w-4 -translate-y-1/2 place-items-center rounded-full bg-canvas px-1 font-mono text-[10px] tabular-nums leading-none text-ink-3 ring-1 ring-line transition-opacity duration-150 hover:text-ink hover:ring-ink-3",
             outward === "down"
               ? "-bottom-2 left-1/2 top-auto -translate-x-1/2 translate-y-full"
+              : outward === "up"
+                ? "-top-2 left-1/2 -translate-x-1/2 -translate-y-full"
               : outward === "right"
                 ? "-right-2 translate-x-full"
                 : "-left-2 -translate-x-full",
@@ -670,13 +765,15 @@ function servesEdges(
   positions: ReadonlyMap<string, Point> | null | undefined,
   sizes: ReadonlyMap<string, Size>,
   style: GraphStyle,
+  /** 树状图：不在同一层的一律从上下两边连（和树的连线一样直上直下） */
+  tree = false,
 ): Edge[] {
   if (!links?.length || !positions) return [];
   const shown = new Set(items.map((it) => it.id));
   const center = (id: string) => {
     const p = positions.get(id);
     const s = sizes.get(id);
-    return p && s ? p.x + s.width / 2 : null;
+    return p && s ? { x: p.x + s.width / 2, y: p.y + s.height / 2, h: s.height } : null;
   };
   const out: Edge[] = [];
   for (const l of links) {
@@ -684,13 +781,16 @@ function servesEdges(
     const a = center(l.fromId);
     const b = center(l.toId);
     if (a === null || b === null) continue;
-    const rightward = b >= a;
+    // 上下隔得比左右远（树状图里跨层的线）：从上下两边连；否则从左右两边连
+    const vertical = Math.abs(b.y - a.y) > Math.max(a.h, b.h) && (tree || Math.abs(b.y - a.y) > Math.abs(b.x - a.x) / 2);
+    const rightward = b.x >= a.x;
+    const upward = b.y < a.y;
     out.push({
       id: `s:${l._id}`,
       source: l.fromId,
       target: l.toId,
-      sourceHandle: rightward ? "r-s" : "l-s",
-      targetHandle: rightward ? "l-t" : "r-t",
+      sourceHandle: vertical ? (upward ? "t-s" : "b-s") : rightward ? "r-s" : "l-s",
+      targetHandle: vertical ? (upward ? "b-t" : "t-t") : rightward ? "l-t" : "r-t",
       className: "lifeos-serves",
       type: edgeType(style),
       markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },

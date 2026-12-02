@@ -4,19 +4,22 @@
  * - colorBy：节点按什么着色。默认不着色（DESIGN.md：一套灰 + 一个主色）；按状态用已有的状态色；
  *   按类型 / 空间用图专用的标记色 mark-1…6（index.css，浅色 / 深色各一套）。
  * - shape：节点形状。edge：连线画法。
+ * - treeDir：树状图往哪边长。down = 根在最上面（默认）；up = 根在最下面，第 1 层在它上面，一层层往上（像手绘的分层图）。
  */
 import type { OutlineNode } from "../outline/tree";
 
 export type ColorBy = "none" | "status" | "type" | "workspace";
 export type Shape = "rounded" | "pill" | "plain";
 export type EdgeStyle = "curve" | "step" | "straight";
-export type GraphStyle = { colorBy: ColorBy; shape: Shape; edge: EdgeStyle };
+export type TreeDir = "down" | "up";
+export type GraphStyle = { colorBy: ColorBy; shape: Shape; edge: EdgeStyle; treeDir: TreeDir };
 
-export const DEFAULT_STYLE: GraphStyle = { colorBy: "none", shape: "rounded", edge: "curve" };
+export const DEFAULT_STYLE: GraphStyle = { colorBy: "none", shape: "rounded", edge: "curve", treeDir: "down" };
 
 export const COLOR_BY: readonly ColorBy[] = ["none", "status", "type", "workspace"];
 export const SHAPES: readonly Shape[] = ["rounded", "pill", "plain"];
 export const EDGES: readonly EdgeStyle[] = ["curve", "step", "straight"];
+export const TREE_DIRS: readonly TreeDir[] = ["down", "up"];
 
 /** 存的设置读出来先过一遍：不认识的值换成默认 */
 export function normalizeStyle(raw: unknown): GraphStyle {
@@ -26,6 +29,7 @@ export function normalizeStyle(raw: unknown): GraphStyle {
     colorBy: pick(r.colorBy, COLOR_BY, DEFAULT_STYLE.colorBy),
     shape: pick(r.shape, SHAPES, DEFAULT_STYLE.shape),
     edge: pick(r.edge, EDGES, DEFAULT_STYLE.edge),
+    treeDir: pick(r.treeDir, TREE_DIRS, DEFAULT_STYLE.treeDir),
   };
 }
 

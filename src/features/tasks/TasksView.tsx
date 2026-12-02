@@ -505,9 +505,9 @@ export function TasksView({
   /** 内置列改过的名字（每人一份，convex/savedViews.ts 的 names） */
   columnNames?: Record<string, string>;
   onSaveColumnNames?: (names: Record<string, string>) => void;
-  /** 「层级」每一层的名字（每人一份，convex/savedViews.ts 的 levelNames）；不传就只显示数字 */
-  levelNames?: Record<string, string>;
-  onSaveLevelNames?: (names: Record<string, string>) => void;
+  /** 「层级」每一层的名字，按空间分开（每人一份，convex/savedViews.ts 的 levelNames：空间 id → 层级号 → 名字）；不传就只显示数字 */
+  levelNames?: Record<string, Record<string, string>>;
+  onSaveLevelNames?: (workspaceId: string, names: Record<string, string>) => void;
   /** 在空间筛选里新建空间（不传就没有这个按钮） */
   onCreateSpace?: (name: string) => Promise<{ id: string } | { error: string }>;
   /** 撤销记录存在本机的键（按人区分）；不传就只在这次打开期间有效（示例页） */
@@ -1072,9 +1072,9 @@ type Ctx = {
   /** 表头菜单（不能保存设置时为空，表头只能看） */
   view?: ViewActions;
   /** 层级的名字（层级数字 → 名字） */
-  levelNames: Record<string, string>;
+  levelNames: Record<string, Record<string, string>>;
   /** 改层级的名字（不能保存时为空，只能看） */
-  saveLevelNames?: (names: Record<string, string>) => void;
+  saveLevelNames?: (workspaceId: string, names: Record<string, string>) => void;
 };
 
 type Grid = {
@@ -2265,7 +2265,7 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
     depth: [
       cn(cell, "justify-end"),
       <>
-      <LevelCell ctx={ctx} depth={task.depth} />
+      <LevelCell ctx={ctx} depth={task.depth} ws={task.workspaceId} />
       </>,
     ],
     notes: [
@@ -2890,15 +2890,16 @@ function AreaPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
 }
 
 /**
- * 层级：数字 + 这一层的名字（如「3 任务」）。点开给每一层起名字（每人一份，所有任务共用）：
+ * 层级：数字 + 这一层的名字（如「3 任务」）。点开给每一层起名字（每人一份，按空间分开：改的是这个任务所在空间的）：
  * 列出 0 到表里最深的一层再多一层，当前这一层排在焦点上。
  */
-function LevelCell({ ctx, depth }: { ctx: Ctx; depth: number }) {
+function LevelCell({ ctx, depth, ws }: { ctx: Ctx; depth: number; ws: string }) {
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
   /** 正在拖的层 / 拖到的位置 */
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
-  const name = ctx.levelNames[String(depth)];
+  const levelNames = ctx.levelNames[ws] ?? {};
+  const name = levelNames[String(depth)];
   const label = (
     <span className="flex min-w-0 items-baseline justify-end gap-1.5">
       <span className="font-mono text-xs text-ink-3">{depth}</span>
@@ -2906,12 +2907,12 @@ function LevelCell({ ctx, depth }: { ctx: Ctx; depth: number }) {
     </span>
   );
   if (!ctx.saveLevelNames) return label;
-  const save = ctx.saveLevelNames;
-  const max = Math.max(depth, ...ctx.tasks.map((x) => x.depth), ...Object.keys(ctx.levelNames).map(Number)) + 1;
+  const save = (next: Record<string, string>) => ctx.saveLevelNames?.(ws, next);
+  const max = Math.max(depth, ...ctx.tasks.filter((x) => x.workspaceId === ws).map((x) => x.depth), ...Object.keys(levelNames).map(Number)) + 1;
   /** 把第 from 层的名字挪到第 to 层，中间的名字依次让开（像拖动列表排序） */
   const moveName = (from: number, to: number) => {
     if (from === to) return;
-    const list = Array.from({ length: max + 1 }, (_, i) => ctx.levelNames[String(i)] ?? "");
+    const list = Array.from({ length: max + 1 }, (_, i) => levelNames[String(i)] ?? "");
     const [item] = list.splice(from, 1);
     list.splice(to, 0, item);
     const next: Record<string, string> = {};
@@ -2972,16 +2973,16 @@ function LevelCell({ ctx, depth }: { ctx: Ctx; depth: number }) {
               </span>
               <span className="w-5 shrink-0 text-right font-mono text-xs text-ink-3">{level}</span>
               <input
-                key={ctx.levelNames[String(level)] ?? ""}
+                key={levelNames[String(level)] ?? ""}
                 autoFocus={level === depth}
-                defaultValue={ctx.levelNames[String(level)] ?? ""}
+                defaultValue={levelNames[String(level)] ?? ""}
                 maxLength={30}
                 aria-label={t`第 ${level} 层的名字`}
                 placeholder={level === 0 ? t`如：人生` : level === 1 ? t`如：领域` : level === 2 ? t`如：项目` : level === 3 ? t`如：任务` : ""}
                 onBlur={(e) => {
                   const v = e.currentTarget.value.trim();
-                  if (v === (ctx.levelNames[String(level)] ?? "")) return;
-                  const next = { ...ctx.levelNames };
+                  if (v === (levelNames[String(level)] ?? "")) return;
+                  const next = { ...levelNames };
                   if (v) next[String(level)] = v;
                   else delete next[String(level)];
                   save(next);

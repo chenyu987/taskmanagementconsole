@@ -1036,6 +1036,7 @@ msgstr "新选项"
 msgid "新选项…"
 msgstr "新选项…"
 
+#: src/features/graph/StyleMenu.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "方向"
 msgstr "方向"
@@ -1169,6 +1170,14 @@ msgstr "树状图"
 #: src/features/graph/StyleMenu.tsx
 msgid "样式"
 msgstr "样式"
+
+#: src/features/graph/StyleMenu.tsx
+msgid "根在上，往下长"
+msgstr "根在上，往下长"
+
+#: src/features/graph/StyleMenu.tsx
+msgid "根在下，往上长"
+msgstr "根在下，往上长"
 
 #: src/App.tsx
 #: src/features/activity/ActivityView.tsx
@@ -1368,6 +1377,11 @@ msgstr "笔记"
 #: src/features/notes/NoteEditor.tsx
 msgid "笔记暂时没同步上，会自动重试。"
 msgstr "笔记暂时没同步上，会自动重试。"
+
+#. placeholder {0}: l.level
+#: src/features/graph/MindMapView.tsx
+msgid "第 {0} 层"
+msgstr "第 {0} 层"
 
 #: src/features/tasks/TasksView.tsx
 msgid "第 {level} 层的名字"

@@ -1,6 +1,6 @@
 import ELK from "elkjs/lib/elk.bundled.js";
 import { describe, expect, test } from "vitest";
-import { autoLayout, canDropOn, mapItems, mergeManual, subtreeIds, type Size } from "../src/features/graph/mindmap";
+import { autoLayout, canDropOn, centerOnServes, mapItems, mergeManual, subtreeIds, type Size } from "../src/features/graph/mindmap";
 import { buildTree, VIRTUAL_ROOT, type OutlineNode } from "../src/features/outline/tree";
 
 /** 思维导图的纯函数：展开、左右分边、拖放规则、自动布局 + 手动坐标 */
@@ -120,5 +120,55 @@ describe("树状图（mode = tree）", () => {
   test("还没算出来的新节点放在父节点正下方", () => {
     const out = mergeManual(items, new Map([["root", { x: 0, y: 0 }]]), new Map(), sizes);
     expect(out.get("a")).toEqual({ x: 0, y: 34 + 40 });
+  });
+});
+
+describe("树状图往上长（treeDir = up）", () => {
+  const items = mapItems(tree, "root", "tree", "up");
+  const sizes = new Map<string, Size>(items.map((i) => [i.id, { width: 80, height: 34 }]));
+
+  test("所有节点 side = up；子节点在父节点上面（和往下长上下镜像），兄弟顺序不变", async () => {
+    expect(items.filter((i) => i.depth > 0).every((i) => i.side === "up")).toBe(true);
+    const pos = await autoLayout(new ELK(), items, sizes);
+    const down = await autoLayout(new ELK(), mapItems(tree, "root", "tree"), sizes);
+    expect(pos.get("a")!.y + 34).toBeLessThan(pos.get("root")!.y);
+    expect(pos.get("a1")!.y + 34).toBeLessThan(pos.get("a")!.y);
+    for (const id of ["a", "a1", "b", "c"]) {
+      expect(pos.get(id)!.x).toBe(down.get(id)!.x);
+      expect(pos.get(id)!.y).toBe(-down.get(id)!.y - 34);
+    }
+  });
+
+  test("还没算出来的新节点放在父节点正上方", () => {
+    const out = mergeManual(items, new Map([["root", { x: 0, y: 0 }]]), new Map(), sizes);
+    expect(out.get("a")).toEqual({ x: 0, y: -40 - 34 });
+  });
+});
+
+describe("centerOnServes：被好几项指向的节点放到它们正中间", () => {
+  // root 下面一行 p、q、r；x 挂在 p 下面（上面还有 x1），q、r 也指向 x
+  const it = (id: string, parentId: string | null, depth: number) => ({ id, node: null, parentId, side: "down" as const, depth, childCount: 0, collapsed: false });
+  const items = [it("root", null, 0), it("p", "root", 1), it("x", "p", 2), it("x1", "x", 3), it("q", "root", 1), it("r", "root", 1)];
+  const sizes = new Map(items.map((i) => [i.id, { width: 40, height: 20 }]));
+  const auto = new Map([
+    ["root", { x: 100, y: 0 }],
+    ["p", { x: 0, y: 60 }],
+    ["q", { x: 100, y: 60 }],
+    ["r", { x: 200, y: 60 }],
+    ["x", { x: 0, y: 120 }],
+    ["x1", { x: 0, y: 180 }],
+  ]);
+
+  test("挪到父节点和指向它的几项的中间，上面整枝一起挪", () => {
+    const out = centerOnServes(items, auto, sizes, [["q", "x"], ["r", "x"]]);
+    expect(out.get("x")).toEqual({ x: 100, y: 120 });
+    expect(out.get("x1")).toEqual({ x: 100, y: 180 });
+    expect(out.get("q")).toEqual({ x: 100, y: 60 });
+  });
+
+  test("不在同一行、或者挪过去会重叠，就不挪", () => {
+    expect(centerOnServes(items, auto, sizes, [["root", "x"]]).get("x")).toEqual({ x: 0, y: 120 });
+    const crowded = new Map(auto).set("q", { x: 100, y: 120 });
+    expect(centerOnServes(items, crowded, sizes, [["r", "x"]]).get("x")).toEqual({ x: 0, y: 120 });
   });
 });

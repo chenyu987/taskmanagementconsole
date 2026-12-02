@@ -26,6 +26,8 @@ export function MindMapPage({
   const data = useQuery(api.nodes.outline);
   const layouts = useQuery(api.graph.layouts, { view: VIEW });
   const links = useQuery(api.graph.links);
+  // 层级的名字（和任务表「层级」列同一份，每人一份）：树状图在每一层左边标出来
+  const levelNames = useQuery(api.savedViews.levelNames, mode === "tree" ? {} : "skip");
   const create = useMutation(api.nodes.create);
   const update = useMutation(api.nodes.update).withOptimisticUpdate((store, args) => {
     const cur = store.getQuery(api.nodes.outline, {});
@@ -88,6 +90,7 @@ export function MindMapPage({
       onStyle={setStyle}
       rootIds={data?.rootIds ?? []}
       links={links}
+      levelNames={levelNames}
       nodes={data?.nodes}
       layouts={layouts}
       focusId={focusId}

@@ -4,12 +4,13 @@
  * - 自动布局用 ELK（layered，从左到右，保持兄弟顺序）。像 XMind：根在中间，第一层的前一半放右边、后一半放左边，
  *   左边那一半按从右到左排（镜像）。
  * - 树状图（mode = "tree"）用同一套：根在最上面，子节点往下排（ELK 从上到下），所有节点 side = "down"。
+ *   方向选「往上长」时 side = "up"：先按往下排算，再上下镜像（和左边镜像右边一样）。
  * - 手动拖过的节点坐标存在 nodeLayouts（view = "mindmap" / "tree"），优先于自动布局。
  */
 import type { ElkNode } from "elkjs/lib/elk-api";
 import { VIRTUAL_ROOT, type OutlineNode, type Tree } from "../outline/tree";
 
-export type Side = "right" | "left" | "down";
+export type Side = "right" | "left" | "down" | "up";
 export type MapMode = "mindmap" | "tree";
 export type Size = { width: number; height: number };
 export type Point = { x: number; y: number };
@@ -27,7 +28,7 @@ export type MapItem = {
 };
 
 /** 从 rootId 往下展开（折叠的节点不展开子孙）；rootId 可以是 VIRTUAL_ROOT（多个顶层时） */
-export function mapItems(tree: Tree, rootId: string, mode: MapMode = "mindmap"): MapItem[] {
+export function mapItems(tree: Tree, rootId: string, mode: MapMode = "mindmap", treeDir: "down" | "up" = "down"): MapItem[] {
   const out: MapItem[] = [];
   const rootNode = rootId === VIRTUAL_ROOT ? null : (tree.byId.get(rootId) ?? null);
   const first = tree.children.get(rootId) ?? [];
@@ -39,7 +40,7 @@ export function mapItems(tree: Tree, rootId: string, mode: MapMode = "mindmap"):
     out.push({ id: n._id, node: n, parentId, side, depth, childCount: kids.length, collapsed });
     if (!collapsed) for (const k of kids) walk(k, n._id, side, depth + 1);
   };
-  first.forEach((n, i) => walk(n, rootId, mode === "tree" ? "down" : i < half ? "right" : "left", 1));
+  first.forEach((n, i) => walk(n, rootId, mode === "tree" ? treeDir : i < half ? "right" : "left", 1));
   return out;
 }
 
@@ -92,11 +93,15 @@ export function textWidth(text: string, px: number, weight = 400, display = fals
 export function itemSize(it: MapItem, display: (n: OutlineNode) => boolean): Size {
   if (it.depth === 0) {
     const title = it.node?.title || "LifeOS";
-    return { width: Math.min(ROOT_MAX_WIDTH, Math.max(96, textWidth(title, 18, 600, true) + 40)), height: ROOT_HEIGHT };
+    // 进度数字也在根节点里，要算进宽度，不然标题被截断
+    const r = it.node?.rollup;
+    const extra = r ? textWidth(`${r.done}/${r.total}`, 11) + 10 : 0;
+    return { width: Math.min(ROOT_MAX_WIDTH, Math.max(96, textWidth(title, 18, 600, true) + 40 + extra)), height: ROOT_HEIGHT };
   }
   const n = it.node!;
   const big = display(n);
-  let w = textWidth(n.title || "（无标题）", big ? 15 : 14, big ? 600 : 400, big) + 24;
+  // +28：左右内边距 24，再留 4px 余量（canvas 量出来的宽度和实际渲染差一两像素，短标题会被截成「薄…」）
+  let w = textWidth(n.title || "（无标题）", big ? 15 : 14, big ? 600 : 400, big) + 28;
   if (n.status) w += 18;
   if (n.rollup) w += textWidth(`${n.rollup.done}/${n.rollup.total}`, 11) + 10;
   return { width: Math.min(MAX_WIDTH, Math.max(56, w)), height: NODE_HEIGHT };
@@ -139,12 +144,12 @@ export async function autoLayout(elk: Elk, items: readonly MapItem[], sizes: Rea
   const pos = new Map<string, Point>();
   const rs = sizes.get(root.id)!;
   pos.set(root.id, { x: -rs.width / 2, y: -rs.height / 2 });
-  for (const side of ["right", "left", "down"] as const) {
+  for (const side of ["right", "left", "down", "up"] as const) {
     const part = items.filter((it) => it.side === side);
     if (part.length === 0) continue;
     const graph: ElkNode = {
       id: "g",
-      layoutOptions: side === "down" ? TREE_OPTIONS : LAYOUT_OPTIONS,
+      layoutOptions: side === "down" || side === "up" ? TREE_OPTIONS : LAYOUT_OPTIONS,
       children: [root, ...part].map((it) => ({ id: it.id, ...sizes.get(it.id)! })),
       edges: part.map((it) => ({ id: `e:${it.id}`, sources: [it.parentId!], targets: [it.id] })),
     };
@@ -159,7 +164,54 @@ export async function autoLayout(elk: Elk, items: readonly MapItem[], sizes: Rea
       const s = sizes.get(it.id)!;
       const x = (c.x ?? 0) - cx;
       const y = (c.y ?? 0) - cy;
-      pos.set(it.id, { x: side === "left" ? -x - s.width : x, y });
+      pos.set(it.id, { x: side === "left" ? -x - s.width : x, y: side === "up" ? -y - s.height : y });
+    }
+  }
+  return pos;
+}
+
+/**
+ * 树状图：被好几项「同时服务于」指向的节点（像「精力」← 睡眠 / 运动 / 饮食），
+ * 放到这几项（加上它在树里的父节点）的正中间，比只对齐父节点好看。连同上面的整枝一起挪。
+ * 只在父节点和这几项都在同一行时挪；挪过去会和这一枝以外的节点重叠就不挪。浅的先挪（深的按挪过的位置算）。
+ * links：[from, to]，from 服务于 to。
+ */
+export function centerOnServes(
+  items: readonly MapItem[],
+  auto: ReadonlyMap<string, Point>,
+  sizes: ReadonlyMap<string, Size>,
+  links: readonly (readonly [string, string])[],
+): Map<string, Point> {
+  const pos = new Map(auto);
+  const sources = new Map<string, string[]>();
+  for (const [from, to] of links) sources.set(to, [...(sources.get(to) ?? []), from]);
+  const cx = (id: string) => pos.get(id)!.x + sizes.get(id)!.width / 2;
+  const box = (id: string) => {
+    const p = pos.get(id)!;
+    const s = sizes.get(id)!;
+    return { x0: p.x, x1: p.x + s.width, y0: p.y, y1: p.y + s.height };
+  };
+  for (const it of [...items].sort((a, b) => a.depth - b.depth)) {
+    const from = sources.get(it.id);
+    if (!from || !it.parentId || !pos.has(it.id)) continue;
+    const group = [it.parentId, ...from.filter((f) => f !== it.parentId)];
+    if (group.length < 2 || !group.every((g) => pos.has(g) && sizes.has(g))) continue;
+    const rowY = pos.get(it.parentId)!.y;
+    if (!group.every((g) => Math.abs(pos.get(g)!.y - rowY) < 1)) continue;
+    const centers = group.map(cx);
+    const dx = (Math.min(...centers) + Math.max(...centers)) / 2 - cx(it.id);
+    if (Math.abs(dx) < 1) continue;
+    const branch = subtreeIds(items, it.id);
+    const moved = [...branch].filter((id) => pos.has(id) && sizes.has(id)).map((id) => {
+      const b = box(id);
+      return { x0: b.x0 + dx, x1: b.x1 + dx, y0: b.y0, y1: b.y1 };
+    });
+    const others = items.filter((o) => !branch.has(o.id) && pos.has(o.id) && sizes.has(o.id)).map((o) => box(o.id));
+    const overlap = moved.some((m) => others.some((o) => m.x0 < o.x1 + 8 && o.x0 < m.x1 + 8 && m.y0 < o.y1 && o.y0 < m.y1));
+    if (overlap) continue;
+    for (const id of branch) {
+      const p = pos.get(id);
+      if (p) pos.set(id, { x: p.x + dx, y: p.y });
     }
   }
   return pos;
@@ -185,8 +237,9 @@ export function mergeManual(
       const ps = it.parentId ? sizes.get(it.parentId) : undefined;
       const s = sizes.get(it.id);
       if (!p || !ps || !s) continue;
-      if (it.side === "down") {
-        out.set(it.id, { x: p.x + (ps.width - s.width) / 2, y: p.y + ps.height + TREE_GAP });
+      if (it.side === "down" || it.side === "up") {
+        const y = it.side === "up" ? p.y - TREE_GAP - s.height : p.y + ps.height + TREE_GAP;
+        out.set(it.id, { x: p.x + (ps.width - s.width) / 2, y });
       } else {
         const x = it.side === "left" ? p.x - GAP - s.width : p.x + ps.width + GAP;
         out.set(it.id, { x, y: p.y + (ps.height - s.height) / 2 });

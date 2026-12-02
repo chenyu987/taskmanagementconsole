@@ -8,7 +8,9 @@ const n = (extra: Partial<OutlineNode>): OutlineNode => ({ _id: "x", title: "x",
 describe("graph style", () => {
   test("normalizeStyle：没有 / 不认识的值换成默认", () => {
     expect(normalizeStyle(null)).toEqual(DEFAULT_STYLE);
-    expect(normalizeStyle({ colorBy: "status", shape: "hex", edge: "step" })).toEqual({ colorBy: "status", shape: "rounded", edge: "step" });
+    expect(normalizeStyle({ colorBy: "status", shape: "hex", edge: "step" })).toEqual({ colorBy: "status", shape: "rounded", edge: "step", treeDir: "down" });
+    expect(normalizeStyle({ treeDir: "up" }).treeDir).toBe("up");
+    expect(normalizeStyle({ treeDir: "sideways" }).treeDir).toBe("down");
   });
 
   test("edgeType", () => {

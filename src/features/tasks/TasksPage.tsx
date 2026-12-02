@@ -76,8 +76,9 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
   const columnNames = useQuery(api.savedViews.names);
   const levelNames = useQuery(api.savedViews.levelNames);
   const createSpace = useMutation(api.workspaces.create);
-  const saveLevelNames = useMutation(api.savedViews.saveLevelNames).withOptimisticUpdate((store, { names }) => {
-    store.setQuery(api.savedViews.levelNames, {}, names);
+  const saveLevelNames = useMutation(api.savedViews.saveLevelNames).withOptimisticUpdate((store, { workspaceId, names }) => {
+    const cur = store.getQuery(api.savedViews.levelNames, {}) ?? {};
+    store.setQuery(api.savedViews.levelNames, {}, { ...cur, [workspaceId]: names });
   });
   const saveNames = useMutation(api.savedViews.saveNames).withOptimisticUpdate((store, { names }) => {
     store.setQuery(api.savedViews.names, {}, names);
@@ -196,7 +197,7 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
         }
       }}
       levelNames={levelNames}
-      onSaveLevelNames={(names) => void saveLevelNames({ names })}
+      onSaveLevelNames={(workspaceId, names) => void saveLevelNames({ workspaceId: workspaceId as Id<"workspaces">, names })}
       undoKey={me ? `tasks:${me.userId}` : undefined}
       // JSON 往返去掉 undefined 字段（Convex 不收 undefined）
       onSaveLayouts={(layouts) => void saveLayouts({ layouts: JSON.parse(JSON.stringify(layouts)) as Layouts })}

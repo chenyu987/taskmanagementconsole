@@ -572,17 +572,24 @@ describe("图的坐标（graph.layouts / saveLayouts / clearLayouts）", () => {
     ).rejects.toThrow();
   });
 
-  test("savedViews.levelNames：每人一份，cxuq 读不到 LYC 起的层级名字；层级号和长度要合法", async () => {
-    const { lyc, cxuq } = await setup();
+  test("savedViews.levelNames：按空间分开、每人一份；cxuq 读不到 LYC 的，也写不进私人空间；层级号和长度要合法", async () => {
+    const { lyc, cxuq, ids } = await setup();
     expect(await lyc.query(api.savedViews.levelNames, {})).toEqual({});
-    await lyc.mutation(api.savedViews.saveLevelNames, { names: { "0": ` 人生 ${SECRET} `, "3": "任务", "4": "  " } });
-    expect(await lyc.query(api.savedViews.levelNames, {})).toEqual({ "0": `人生 ${SECRET}`, "3": "任务" });
-    expectNoPrivateData(await cxuq.query(api.savedViews.levelNames, {}), []);
+    await lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.personalWs, names: { "0": ` 人生 ${SECRET} `, "3": "任务", "4": "  " } });
+    await lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.teamWs, names: { "1": "项目" } });
+    expect(await lyc.query(api.savedViews.levelNames, {})).toEqual({ [ids.personalWs]: { "0": `人生 ${SECRET}`, "3": "任务" }, [ids.teamWs]: { "1": "项目" } });
+    // cxuq 自己的一份是空的，看不到 LYC 的；私人空间他写不进去（NOT_FOUND）
+    expectNoPrivateData(await cxuq.query(api.savedViews.levelNames, {}), [ids.personalWs]);
     expect(await cxuq.query(api.savedViews.levelNames, {})).toEqual({});
-    await cxuq.mutation(api.savedViews.saveLevelNames, { names: { "1": "项目" } });
-    expect(await lyc.query(api.savedViews.levelNames, {})).toEqual({ "0": `人生 ${SECRET}`, "3": "任务" });
-    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { names: { x: "a" } }), "INVALID_VALUE");
-    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { names: { "51": "a" } }), "INVALID_VALUE");
-    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { names: { "1": "a".repeat(31) } }), "TOO_LONG");
+    await expectError(cxuq.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.personalWs, names: { "1": "x" } }), "NOT_FOUND");
+    await cxuq.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.teamWs, names: { "2": "任务" } });
+    expect(await cxuq.query(api.savedViews.levelNames, {})).toEqual({ [ids.teamWs]: { "2": "任务" } });
+    expect((await lyc.query(api.savedViews.levelNames, {}))[ids.teamWs]).toEqual({ "1": "项目" });
+    // 全部清空 = 删掉这个空间的设置
+    await lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.teamWs, names: {} });
+    expect(Object.keys(await lyc.query(api.savedViews.levelNames, {}))).toEqual([ids.personalWs]);
+    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.personalWs, names: { x: "a" } }), "INVALID_VALUE");
+    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.personalWs, names: { "51": "a" } }), "INVALID_VALUE");
+    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { workspaceId: ids.personalWs, names: { "1": "a".repeat(31) } }), "TOO_LONG");
   });
 });

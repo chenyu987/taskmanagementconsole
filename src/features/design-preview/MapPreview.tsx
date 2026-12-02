@@ -5,11 +5,14 @@ import type { MapMode } from "@/features/graph/mindmap";
 import { MindMapView, type MapActions, type Position2 } from "@/features/graph/MindMapView";
 import { normalizeStyle, type GraphStyle } from "@/features/graph/style";
 import type { OutlineNode } from "@/features/outline/tree";
+import type { GraphLink } from "@/features/graph/deps";
+import { LAYERS_LEVEL_NAMES, LAYERS_LINKS, LAYERS_ROOT, LAYERS_WS, layersNodes } from "./layersSeed";
 import { seedNodes, withRollups } from "./OutlinePreview";
 
 /**
  * 设计确认 / 截图用：思维导图的样例数据（和大纲示例同一棵树），写操作在内存里完成。
- * 打开方式：本地 /?preview=map（思维导图）、/?preview=tree（树状图）
+ * 打开方式：本地 /?preview=map（思维导图）、/?preview=tree（树状图）；
+ * 分层示例（从下往上 + 层级名字）：/?preview=layers、/?preview=layersmap（数据在 layersSeed.ts）
  */
 let counter = 0;
 
@@ -29,9 +32,31 @@ export function TreePreview() {
   return <MapPreview mode="tree" />;
 }
 
-export default function MapPreview({ mode = "mindmap" }: { mode?: MapMode }) {
+export function LayersMapPreview() {
+  return <MapPreview seed={layersNodes} rootId={LAYERS_ROOT} links={LAYERS_LINKS} />;
+}
+
+export function LayersTreePreview() {
+  return <MapPreview mode="tree" seed={layersNodes} rootId={LAYERS_ROOT} links={LAYERS_LINKS} levelNames={{ [LAYERS_WS]: LAYERS_LEVEL_NAMES }} />;
+}
+
+const DEFAULT_LINKS: GraphLink[] = [{ _id: "s1", fromId: "run", toId: "learn", kind: "serves" }];
+
+export default function MapPreview({
+  mode = "mindmap",
+  seed = seedNodes,
+  rootId = "life",
+  links = DEFAULT_LINKS,
+  levelNames,
+}: {
+  mode?: MapMode;
+  seed?: () => OutlineNode[];
+  rootId?: string;
+  links?: GraphLink[];
+  levelNames?: Record<string, Record<string, string>>;
+}) {
   const [style, setStyle] = usePreviewStyle();
-  const [nodes, setNodes] = useState<(OutlineNode & { deleted?: boolean })[]>(seedNodes);
+  const [nodes, setNodes] = useState<(OutlineNode & { deleted?: boolean })[]>(seed);
   const [layouts, setLayouts] = useState<Position2[]>([]);
   const [focusId, setFocusId] = useState<string | null>(null);
   const live = useMemo(() => withRollups(nodes.filter((n) => !n.deleted)), [nodes]);
@@ -77,7 +102,7 @@ export default function MapPreview({ mode = "mindmap" }: { mode?: MapMode }) {
       });
     },
     async remove(id) {
-      if (id === "life") throw { code: "ROOT_LOCKED" };
+      if (id === rootId) throw { code: "ROOT_LOCKED" };
       const ids = below(nodes, id);
       setNodes((all) => all.map((n) => (ids.has(n._id) ? { ...n, deleted: true } : n)));
     },
@@ -98,10 +123,11 @@ export default function MapPreview({ mode = "mindmap" }: { mode?: MapMode }) {
       mode={mode}
       style={style}
       onStyle={setStyle}
-      rootIds={["life"]}
+      rootIds={[rootId]}
       nodes={live}
       layouts={layouts}
-      links={[{ _id: "s1", fromId: "run", toId: "learn", kind: "serves" }]}
+      links={links}
+      levelNames={levelNames}
       focusId={focusId}
       onFocus={setFocusId}
       actions={actions}
