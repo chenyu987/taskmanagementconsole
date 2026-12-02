@@ -252,6 +252,10 @@ msgstr "依赖"
 msgid "依赖图"
 msgstr "依赖图"
 
+#: src/features/members/MembersView.tsx
+msgid "保存"
+msgstr "保存"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "倒序"
 msgstr "倒序"
@@ -438,6 +442,7 @@ msgstr "去掉领域 {0}"
 msgid "发表"
 msgstr "发表"
 
+#: src/features/members/MembersView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "取消"
@@ -465,6 +470,10 @@ msgstr "变更记录"
 #: src/features/graph/StyleMenu.tsx
 msgid "只影响你自己看到的样子，三张图共用。"
 msgstr "只影响你自己看到的样子，三张图共用。"
+
+#: src/features/members/MembersView.tsx
+msgid "只有所有者能改空间名。"
+msgstr "只有所有者能改空间名。"
 
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能管理成员。"
@@ -701,6 +710,10 @@ msgstr "已改名为「{0}」"
 msgid "已改名为「{v}」"
 msgstr "已改名为「{v}」"
 
+#: src/features/members/MembersView.tsx
+msgid "已新建空间「{name}」。现在只有你能看到，可以在下面邀请别人。"
+msgstr "已新建空间「{name}」。现在只有你能看到，可以在下面邀请别人。"
+
 #: src/features/tasks/TasksView.tsx
 msgid "已显示隐藏的列"
 msgstr "已显示隐藏的列"
@@ -746,6 +759,10 @@ msgstr "布局"
 #: src/features/tasks/TasksView.tsx
 msgid "平均值"
 msgstr "平均值"
+
+#: src/features/members/MembersView.tsx
+msgid "建好"
+msgstr "建好"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -912,6 +929,10 @@ msgstr "收到邀请、第一次来？设置密码"
 msgid "收到邀请的邮箱，第一次来请先设置密码。"
 msgstr "收到邀请的邮箱，第一次来请先设置密码。"
 
+#: src/features/members/MembersView.tsx
+msgid "改空间名"
+msgstr "改空间名"
+
 #: src/features/outline/OutlineView.tsx
 msgid "放大到这一项"
 msgstr "放大到这一项"
@@ -953,6 +974,10 @@ msgstr "新建属性"
 msgid "新建视图"
 msgstr "新建视图"
 
+#: src/features/members/MembersView.tsx
+msgid "新建空间"
+msgstr "新建空间"
+
 #: src/features/tasks/TasksView.tsx
 msgid "新建选项「{q}」"
 msgstr "新建选项「{q}」"
@@ -964,6 +989,10 @@ msgstr "新建领域「{q}」"
 #: src/features/tasks/TasksView.tsx
 msgid "新视图"
 msgstr "新视图"
+
+#: src/features/members/MembersView.tsx
+msgid "新空间的名字"
+msgstr "新空间的名字"
 
 #: src/features/graph/DepsView.tsx
 msgid "新连线的类型"
@@ -1275,6 +1304,26 @@ msgstr "空间"
 #: src/features/members/MembersView.tsx
 msgid "空间与成员"
 msgstr "空间与成员"
+
+#: src/features/members/MembersView.tsx
+msgid "空间决定谁能看到；只是自己的分类（求职、健康……）用任务的「领域」就行，需要让另一组人看到时才建新空间。"
+msgstr "空间决定谁能看到；只是自己的分类（求职、健康……）用任务的「领域」就行，需要让另一组人看到时才建新空间。"
+
+#: src/features/members/MembersView.tsx
+msgid "空间名"
+msgstr "空间名"
+
+#: src/features/members/MembersView.tsx
+msgid "空间名不能是空的。"
+msgstr "空间名不能是空的。"
+
+#: src/features/members/MembersView.tsx
+msgid "空间名太长了（最多 60 个字）。"
+msgstr "空间名太长了（最多 60 个字）。"
+
+#: src/features/members/MembersView.tsx
+msgid "空间已经太多了，先整理一下再建。"
+msgstr "空间已经太多了，先整理一下再建。"
 
 #: src/features/outline/OutlineView.tsx
 msgid "空间的最上层不能移动或删除。"

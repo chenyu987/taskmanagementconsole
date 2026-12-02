@@ -15,7 +15,8 @@ This is LYC's long-term, self-maintained "Life OS": the task system for the Ever
 - A new parent can be inserted above any node at any time.
 - Each node has one primary parent, and can also link to other nodes with "also serves" (`serves`) links; dependencies use `depends_on` links.
 - Progress rolls up automatically. The default home page is "what to do today"; the whole tree is the map view.
-- **LYC sees everything, cxuq sees only the company** (LYC's hard requirement): when LYC opens the Today view, the task list or the board, private and EverHarvest tasks are **merged into one view**, just like his current Notion Tasks database (one table, each row tagged with its space, filterable by space), with no switching between spaces. When cxuq signs in, they only see the company (EverHarvest) tasks LYC allows. LYC decides who can see which spaces (implemented as workspace membership, see "Permission rules"; invite, remove and change roles on the "Spaces & members" page, `#/members`).
+- **LYC sees everything, cxuq sees only the company** (LYC's hard requirement): when LYC opens the Today view, the task list or the board, private and EverHarvest tasks are **merged into one view**, just like his current Notion Tasks database (one table, each row tagged with its space, filterable by space), with no switching between spaces. When cxuq signs in, they only see the company (EverHarvest) tasks LYC allows. LYC decides who can see which spaces (implemented as workspace membership, see "Permission rules"; create and rename spaces, invite, remove and change roles on the "Spaces & members" page, `#/members`).
+- **Space ≠ area** (confirmed by LYC 2026-12-02): a space decides who can see things (the permission boundary; a task belongs to exactly one space); an area is just your own category label (multi-select, doesn't change who can see it). Create a new space only when another group of people needs to see something; use areas for your own categories. Deleting a space will be designed separately later (it takes the whole subtree with it).
 - The core reason for building this project is fully customizable diagrams.
 - Technology choices go for the long-term best; propose better options proactively.
 
@@ -53,6 +54,7 @@ convex/
   notionImport.ts      internal: import from Notion Tasks / Projects (deduplicated by notionPageId, safe to re-run)
   memberships.ts       claim invites
   prefs.ts             each user's own UI preferences (language)
+  workspaces.ts        the space itself: create (the creator is the only owner; the root node goes last under "the top-level space where you are the only member") / rename (owners only; the root title follows when it matched the old name)
   members.ts           member management: list / invite / remove / change role (owners only; enforces the mount rule and "at least one owner")
   nodes.ts             node reads and writes: get / listChildren / outline (whole tree) / create / update / move / remove / restore
   areas.ts             multi-select areas: options (area nodes in the reader's spaces) / set (keeps existing areas the reader cannot see)

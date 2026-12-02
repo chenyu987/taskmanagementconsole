@@ -16,18 +16,33 @@ const MEMBERS: Record<string, MemberItem[]> = {
   "ws-personal": [{ _id: "m4", email: "lucas@example.com", role: "owner", joined: true, isMe: true }],
 };
 
+let counter = 0;
+
 export default function MembersPreview() {
   const [selected, setSelected] = useState("ws-team");
+  const [workspaces, setWorkspaces] = useState(WORKSPACES);
+  const [members, setMembers] = useState(MEMBERS);
   return (
     <MembersView
-      workspaces={WORKSPACES}
+      workspaces={workspaces}
       selectedId={selected}
       onSelect={setSelected}
-      members={MEMBERS[selected]}
+      members={members[selected]}
       onBack={() => window.location.assign("?preview=today")}
       onInvite={async () => null}
       onRemove={async () => null}
       onSetRole={async () => null}
+      onCreateSpace={async (name) => {
+        const id = `ws-new-${++counter}`;
+        setWorkspaces((all) => [...all, { _id: id, name, role: "owner" }]);
+        setMembers((all) => ({ ...all, [id]: [{ _id: `m-${id}`, email: "lucas@example.com", role: "owner", joined: true, isMe: true }] }));
+        setSelected(id);
+        return null;
+      }}
+      onRenameSpace={async (name) => {
+        setWorkspaces((all) => all.map((w) => (w._id === selected ? { ...w, name } : w)));
+        return null;
+      }}
     />
   );
 }

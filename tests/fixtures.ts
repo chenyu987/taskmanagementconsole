@@ -107,7 +107,7 @@ function errorCode(e: unknown): string | undefined {
 /** 断言调用以指定错误码失败 */
 export async function expectError(
   promise: Promise<unknown>,
-  code: "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "INVALID_AREA",
+  code: "NOT_FOUND" | "UNAUTHENTICATED" | "FORBIDDEN" | "INVALID_AREA" | "INVALID_NAME" | "TOO_LONG",
 ) {
   let caught: unknown;
   try {

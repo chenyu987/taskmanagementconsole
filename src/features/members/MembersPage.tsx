@@ -17,8 +17,10 @@ export function MembersPage({ onBack }: { onBack: () => void }) {
   const invite = useMutation(api.members.invite);
   const remove = useMutation(api.members.remove);
   const setRole = useMutation(api.members.setRole);
+  const createSpace = useMutation(api.workspaces.create);
+  const renameSpace = useMutation(api.workspaces.rename);
 
-  const attempt = async (fn: () => Promise<unknown>, action: "invite" | "remove" | "role") => {
+  const attempt = async (fn: () => Promise<unknown>, action: "invite" | "remove" | "role" | "space") => {
     try {
       await fn();
       return null;
@@ -45,6 +47,15 @@ export function MembersPage({ onBack }: { onBack: () => void }) {
       }
       onSetRole={(id, role) =>
         attempt(() => setRole({ membershipId: id as Id<"memberships">, role }), "role")
+      }
+      onCreateSpace={(name) =>
+        attempt(async () => {
+          const { workspaceId } = await createSpace({ name });
+          setPicked(workspaceId);
+        }, "space")
+      }
+      onRenameSpace={(name) =>
+        attempt(() => renameSpace({ workspaceId: selectedId as Id<"workspaces">, name }), "space")
       }
     />
   );

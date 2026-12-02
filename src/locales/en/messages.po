@@ -252,6 +252,10 @@ msgstr "Dependencies"
 msgid "依赖图"
 msgstr "Dependencies"
 
+#: src/features/members/MembersView.tsx
+msgid "保存"
+msgstr "Save"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "倒序"
 msgstr "Descending"
@@ -438,6 +442,7 @@ msgstr "Remove area {0}"
 msgid "发表"
 msgstr "Post"
 
+#: src/features/members/MembersView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "取消"
@@ -465,6 +470,10 @@ msgstr "Activity"
 #: src/features/graph/StyleMenu.tsx
 msgid "只影响你自己看到的样子，三张图共用。"
 msgstr "Only changes how it looks for you; shared by all three diagrams."
+
+#: src/features/members/MembersView.tsx
+msgid "只有所有者能改空间名。"
+msgstr "Only an owner can rename a space."
 
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能管理成员。"
@@ -701,6 +710,10 @@ msgstr "Renamed to “{0}”"
 msgid "已改名为「{v}」"
 msgstr "Renamed to “{v}”"
 
+#: src/features/members/MembersView.tsx
+msgid "已新建空间「{name}」。现在只有你能看到，可以在下面邀请别人。"
+msgstr "Created space “{name}”. Only you can see it for now; invite people below."
+
 #: src/features/tasks/TasksView.tsx
 msgid "已显示隐藏的列"
 msgstr "Showed hidden columns"
@@ -746,6 +759,10 @@ msgstr "Layout"
 #: src/features/tasks/TasksView.tsx
 msgid "平均值"
 msgstr "Average"
+
+#: src/features/members/MembersView.tsx
+msgid "建好"
+msgstr "Create"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -912,6 +929,10 @@ msgstr "Invited and new here? Set a password"
 msgid "收到邀请的邮箱，第一次来请先设置密码。"
 msgstr "If your email was invited, set a password on your first visit."
 
+#: src/features/members/MembersView.tsx
+msgid "改空间名"
+msgstr "Rename space"
+
 #: src/features/outline/OutlineView.tsx
 msgid "放大到这一项"
 msgstr "Zoom in"
@@ -953,6 +974,10 @@ msgstr "New property"
 msgid "新建视图"
 msgstr "New view"
 
+#: src/features/members/MembersView.tsx
+msgid "新建空间"
+msgstr "New space"
+
 #: src/features/tasks/TasksView.tsx
 msgid "新建选项「{q}」"
 msgstr "Create option “{q}”"
@@ -964,6 +989,10 @@ msgstr "Create area “{q}”"
 #: src/features/tasks/TasksView.tsx
 msgid "新视图"
 msgstr "New view"
+
+#: src/features/members/MembersView.tsx
+msgid "新空间的名字"
+msgstr "Name of the new space"
 
 #: src/features/graph/DepsView.tsx
 msgid "新连线的类型"
@@ -1275,6 +1304,26 @@ msgstr "Space"
 #: src/features/members/MembersView.tsx
 msgid "空间与成员"
 msgstr "Spaces & members"
+
+#: src/features/members/MembersView.tsx
+msgid "空间决定谁能看到；只是自己的分类（求职、健康……）用任务的「领域」就行，需要让另一组人看到时才建新空间。"
+msgstr "A space decides who can see things. For your own categories (job search, health…) use the task’s Area; create a new space only when another group of people needs to see it."
+
+#: src/features/members/MembersView.tsx
+msgid "空间名"
+msgstr "Space name"
+
+#: src/features/members/MembersView.tsx
+msgid "空间名不能是空的。"
+msgstr "The space name can’t be empty."
+
+#: src/features/members/MembersView.tsx
+msgid "空间名太长了（最多 60 个字）。"
+msgstr "The space name is too long (60 characters max)."
+
+#: src/features/members/MembersView.tsx
+msgid "空间已经太多了，先整理一下再建。"
+msgstr "You already have a lot of spaces; tidy up before creating more."
 
 #: src/features/outline/OutlineView.tsx
 msgid "空间的最上层不能移动或删除。"

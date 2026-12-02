@@ -40,6 +40,7 @@ import type * as savedViews from "../savedViews.js";
 import type * as tasks from "../tasks.js";
 import type * as today from "../today.js";
 import type * as viewer from "../viewer.js";
+import type * as workspaces from "../workspaces.js";
 
 import type {
   ApiFromModules,
@@ -80,6 +81,7 @@ declare const fullApi: ApiFromModules<{
   tasks: typeof tasks;
   today: typeof today;
   viewer: typeof viewer;
+  workspaces: typeof workspaces;
 }>;
 
 /**
