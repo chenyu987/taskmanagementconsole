@@ -571,4 +571,18 @@ describe("图的坐标（graph.layouts / saveLayouts / clearLayouts）", () => {
       lyc.mutation(api.graph.saveStyle, { style: { colorBy: "rainbow", shape: "pill", edge: "step" } as never }),
     ).rejects.toThrow();
   });
+
+  test("savedViews.levelNames：每人一份，cxuq 读不到 LYC 起的层级名字；层级号和长度要合法", async () => {
+    const { lyc, cxuq } = await setup();
+    expect(await lyc.query(api.savedViews.levelNames, {})).toEqual({});
+    await lyc.mutation(api.savedViews.saveLevelNames, { names: { "0": ` 人生 ${SECRET} `, "3": "任务", "4": "  " } });
+    expect(await lyc.query(api.savedViews.levelNames, {})).toEqual({ "0": `人生 ${SECRET}`, "3": "任务" });
+    expectNoPrivateData(await cxuq.query(api.savedViews.levelNames, {}), []);
+    expect(await cxuq.query(api.savedViews.levelNames, {})).toEqual({});
+    await cxuq.mutation(api.savedViews.saveLevelNames, { names: { "1": "项目" } });
+    expect(await lyc.query(api.savedViews.levelNames, {})).toEqual({ "0": `人生 ${SECRET}`, "3": "任务" });
+    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { names: { x: "a" } }), "INVALID_VALUE");
+    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { names: { "51": "a" } }), "INVALID_VALUE");
+    await expectError(lyc.mutation(api.savedViews.saveLevelNames, { names: { "1": "a".repeat(31) } }), "TOO_LONG");
+  });
 });

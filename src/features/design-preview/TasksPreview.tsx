@@ -158,6 +158,8 @@ export default function TasksPreview() {
   ]);
   const [deletedProps, setDeletedProps] = useState<PropertyDef[]>([]);
   const [columnNames, setColumnNames] = useState<Record<string, string>>({});
+  const [workspaces, setWorkspaces] = useState(WORKSPACES);
+  const [levelNames, setLevelNames] = useState<Record<string, string>>({ "3": "任务" });
 
   const actions: TasksActions = {
     update: async (id, patch: TaskPatch) => {
@@ -275,7 +277,7 @@ export default function TasksPreview() {
     <TasksView
       tasks={tasks}
       people={PEOPLE}
-      workspaces={WORKSPACES}
+      workspaces={workspaces}
       actions={actions}
       onBack={() => window.location.assign("?preview=today")}
       today={TODAY}
@@ -312,6 +314,13 @@ export default function TasksPreview() {
       properties={properties}
       columnNames={columnNames}
       onSaveColumnNames={setColumnNames}
+      onCreateSpace={async (name) => {
+        const id = `ws-new-${Date.now()}`;
+        setWorkspaces((all) => [...all, { _id: id, name }]);
+        return { id };
+      }}
+      levelNames={levelNames}
+      onSaveLevelNames={setLevelNames}
     />
   );
 }

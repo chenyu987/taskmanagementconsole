@@ -499,6 +499,10 @@ msgstr "Also serves"
 msgid "名字不能为空，也不能超过 60 个字。"
 msgstr "The name can't be empty or longer than 60 characters."
 
+#: src/features/tasks/TasksView.tsx
+msgid "回车建好；现在只有你能看到，去「空间与成员」邀请别人"
+msgstr "Press Enter to create. Only you can see it for now; invite people in Spaces & members"
+
 #: src/features/graph/StyleMenu.tsx
 msgid "图的样式"
 msgstr "Diagram style"
@@ -541,6 +545,22 @@ msgstr "greater than"
 msgid "大纲"
 msgstr "Outline"
 
+#: src/features/tasks/TasksView.tsx
+msgid "如：人生"
+msgstr "e.g. Life"
+
+#: src/features/tasks/TasksView.tsx
+msgid "如：任务"
+msgstr "e.g. Task"
+
+#: src/features/tasks/TasksView.tsx
+msgid "如：项目"
+msgstr "e.g. Project"
+
+#: src/features/tasks/TasksView.tsx
+msgid "如：领域"
+msgstr "e.g. Area"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "字段"
 msgstr "Field"
@@ -580,6 +600,10 @@ msgstr "less than"
 #: src/features/tasks/TasksView.tsx
 msgid "层级"
 msgstr "Level"
+
+#: src/features/tasks/TasksView.tsx
+msgid "层级的名字"
+msgstr "Level names"
 
 #: src/features/outline/OutlineView.tsx
 msgid "展开"
@@ -849,6 +873,10 @@ msgid "折线"
 msgstr "Elbow"
 
 #: src/features/tasks/TasksView.tsx
+msgid "拖动换层"
+msgstr "Drag to another level"
+
+#: src/features/tasks/TasksView.tsx
 msgid "拖动调整列宽，双击恢复默认"
 msgstr "Drag to resize, double-click to reset"
 
@@ -975,6 +1003,7 @@ msgid "新建视图"
 msgstr "New view"
 
 #: src/features/members/MembersView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "新建空间"
 msgstr "New space"
 
@@ -991,6 +1020,7 @@ msgid "新视图"
 msgstr "New view"
 
 #: src/features/members/MembersView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "新空间的名字"
 msgstr "Name of the new space"
 
@@ -1340,6 +1370,10 @@ msgid "笔记暂时没同步上，会自动重试。"
 msgstr "The note hasn't synced yet; retrying automatically."
 
 #: src/features/tasks/TasksView.tsx
+msgid "第 {level} 层的名字"
+msgstr "Name of level {level}"
+
+#: src/features/tasks/TasksView.tsx
 msgid "等 {deps} 项"
 msgstr "Waiting on {deps}"
 
@@ -1365,6 +1399,10 @@ msgstr "Filter (new view)"
 #: src/features/outline/OutlineView.tsx
 msgid "类型"
 msgstr "Type"
+
+#: src/features/tasks/TasksView.tsx
+msgid "给每一层起个名字（只有你看得到）"
+msgstr "Name each level (only you see these)"
 
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx

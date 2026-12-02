@@ -1,6 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { outlineErrorText } from "@/features/outline/OutlineView";
@@ -245,13 +245,35 @@ function SpacePicker({
   workspaces,
   value,
   onChange,
+  onCreate,
 }: {
   workspaces: Workspace[];
   value: string | null;
   onChange: (id: string | null) => void;
+  /** 新建空间：成功返回新空间 id（选中它），失败返回错误文字 */
+  onCreate?: (name: string) => Promise<{ id: string } | { error: string }>;
 }) {
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
+  /** 正在输入的新空间名（null = 没在新建） */
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const close = () => {
+    setOpen(false);
+    setDraft(null);
+    setError(null);
+  };
+  const create = async () => {
+    const name = draft?.trim();
+    if (!name || !onCreate || pending) return;
+    setPending(true);
+    const r = await onCreate(name);
+    setPending(false);
+    if ("error" in r) return setError(r.error);
+    close();
+    onChange(r.id);
+  };
   const current = workspaces.find((w) => w._id === value);
   return (
     <div className="relative">
@@ -270,7 +292,7 @@ function SpacePicker({
         <ChevronDown size={12} className="text-ink-3" />
       </button>
       {open && (
-        <Popover onClose={() => setOpen(false)} align="right">
+        <Popover onClose={close} align="right">
           {[null, ...workspaces.map((w) => w._id)].map((id) => (
             <button
               key={id ?? "all"}
@@ -287,6 +309,48 @@ function SpacePicker({
               {value === id && <Check size={12} />}
             </button>
           ))}
+          {onCreate &&
+            (draft === null ? (
+              <button
+                type="button"
+                role="menuitem"
+                className={cn(MENU_ITEM, "justify-start gap-1.5 text-ink-3")}
+                onClick={() => setDraft("")}
+              >
+                <Plus size={12} />
+                <Trans>新建空间</Trans>
+              </button>
+            ) : (
+              <div className="px-1 py-1">
+                <input
+                  autoFocus
+                  value={draft}
+                  maxLength={60}
+                  disabled={pending}
+                  aria-label={t`新空间的名字`}
+                  placeholder={t`新空间的名字`}
+                  onChange={(e) => {
+                    setDraft(e.target.value);
+                    setError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) void create();
+                    if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setDraft(null);
+                    }
+                  }}
+                  className="h-7 w-full rounded-sm bg-transparent px-1.5 text-sm text-ink outline-none ring-1 ring-line placeholder:text-ink-3 focus:ring-ink-3"
+                />
+                {error ? (
+                  <p role="alert" className="px-1.5 pt-1 text-xs text-danger">{error}</p>
+                ) : (
+                  <p className="px-1.5 pt-1 text-xs text-ink-3">
+                    <Trans>回车建好；现在只有你能看到，去「空间与成员」邀请别人</Trans>
+                  </p>
+                )}
+              </div>
+            ))}
         </Popover>
       )}
     </div>
@@ -412,6 +476,9 @@ export function TasksView({
   properties,
   columnNames,
   onSaveColumnNames,
+  levelNames,
+  onSaveLevelNames,
+  onCreateSpace,
   undoKey,
 }: {
   tasks: Task[] | undefined;
@@ -438,6 +505,11 @@ export function TasksView({
   /** 内置列改过的名字（每人一份，convex/savedViews.ts 的 names） */
   columnNames?: Record<string, string>;
   onSaveColumnNames?: (names: Record<string, string>) => void;
+  /** 「层级」每一层的名字（每人一份，convex/savedViews.ts 的 levelNames）；不传就只显示数字 */
+  levelNames?: Record<string, string>;
+  onSaveLevelNames?: (names: Record<string, string>) => void;
+  /** 在空间筛选里新建空间（不传就没有这个按钮） */
+  onCreateSpace?: (name: string) => Promise<{ id: string } | { error: string }>;
   /** 撤销记录存在本机的键（按人区分）；不传就只在这次打开期间有效（示例页） */
   undoKey?: string;
 }) {
@@ -807,6 +879,8 @@ export function TasksView({
     grid: makeGrid(cols, { ...layout, hidden: hiddenHere }, tableWidth * 0.7, orderColumns(allColumns, layout.order)),
     layout,
     view: viewActions,
+    levelNames: levelNames ?? {},
+    saveLevelNames: onSaveLevelNames,
   };
 
   const rows = useMemo(
@@ -822,7 +896,7 @@ export function TasksView({
   );
 
   return (
-    <main className="min-h-dvh px-6 py-10 md:px-10">
+    <main className="flex min-h-dvh flex-col px-6 py-10 md:px-10">
       <header className="mb-6">
         <div className="mb-5 flex items-center gap-3">
           <button
@@ -899,12 +973,15 @@ export function TasksView({
                 <SlidersHorizontal size={14} />
               </button>
             )}
-            {workspaces.length > 1 && <SpacePicker workspaces={workspaces} value={space} onChange={setSpace} />}
+            {(workspaces.length > 1 || onCreateSpace) && (
+              <SpacePicker workspaces={workspaces} value={space} onChange={setSpace} onCreate={onCreateSpace} />
+            )}
           </div>
         </div>
       </header>
 
-      <div ref={contentRef}>
+      {/* 内容区撑满屏幕剩下的高度：任务少时表格下面也是一大片空白，横向滚动条贴在屏幕底部 */}
+      <div ref={contentRef} className="flex flex-1 flex-col">
       {tasks === undefined ? (
         <p className="text-sm text-ink-3">
           <Trans>正在加载…</Trans>
@@ -994,6 +1071,10 @@ type Ctx = {
   layout: ViewLayout;
   /** 表头菜单（不能保存设置时为空，表头只能看） */
   view?: ViewActions;
+  /** 层级的名字（层级数字 → 名字） */
+  levelNames: Record<string, string>;
+  /** 改层级的名字（不能保存时为空，只能看） */
+  saveLevelNames?: (names: Record<string, string>) => void;
 };
 
 type Grid = {
@@ -1088,7 +1169,7 @@ const COLUMNS = [
   ["project", 160],
   ["parent", 160],
   ["children", 192],
-  ["depth", 56],
+  ["depth", 96],
   ["notes", 224],
 ] as const;
 export type ColumnWidths = Partial<Record<string, number>>;
@@ -1768,8 +1849,13 @@ function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
       else next.add(key);
       return next;
     });
+  // 换空间时回到最左边（不然新空间一打开标题列在屏幕外）
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = 0;
+  }, [ctx.space]);
   return (
-    <div className="-mx-2 overflow-x-auto pb-6">
+    <div ref={scroller} className="-mx-2 flex-1 overflow-x-auto pb-6">
       <div role="table" className="min-w-max">
         {/* 不分组时表头只在最上面；分组时每组下面各有一行表头（像 Notion） */}
         {(group === "none" || groups.length === 0) && <HeaderRow ctx={ctx} />}
@@ -2177,9 +2263,9 @@ function TaskRow({ ctx, task }: { ctx: Ctx; task: Task }) {
       </>,
     ],
     depth: [
-      cn(cell, "justify-end font-mono text-xs text-ink-3"),
+      cn(cell, "justify-end"),
       <>
-      {task.depth}
+      <LevelCell ctx={ctx} depth={task.depth} />
       </>,
     ],
     notes: [
@@ -2803,6 +2889,122 @@ function AreaPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
   );
 }
 
+/**
+ * 层级：数字 + 这一层的名字（如「3 任务」）。点开给每一层起名字（每人一份，所有任务共用）：
+ * 列出 0 到表里最深的一层再多一层，当前这一层排在焦点上。
+ */
+function LevelCell({ ctx, depth }: { ctx: Ctx; depth: number }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  /** 正在拖的层 / 拖到的位置 */
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
+  const name = ctx.levelNames[String(depth)];
+  const label = (
+    <span className="flex min-w-0 items-baseline justify-end gap-1.5">
+      <span className="font-mono text-xs text-ink-3">{depth}</span>
+      {name && <span className="truncate text-sm text-ink-2">{name}</span>}
+    </span>
+  );
+  if (!ctx.saveLevelNames) return label;
+  const save = ctx.saveLevelNames;
+  const max = Math.max(depth, ...ctx.tasks.map((x) => x.depth), ...Object.keys(ctx.levelNames).map(Number)) + 1;
+  /** 把第 from 层的名字挪到第 to 层，中间的名字依次让开（像拖动列表排序） */
+  const moveName = (from: number, to: number) => {
+    if (from === to) return;
+    const list = Array.from({ length: max + 1 }, (_, i) => ctx.levelNames[String(i)] ?? "");
+    const [item] = list.splice(from, 1);
+    list.splice(to, 0, item);
+    const next: Record<string, string> = {};
+    list.forEach((n, i) => n && (next[String(i)] = n));
+    save(next);
+  };
+  return (
+    <div className="relative min-w-0">
+      <button
+        type="button"
+        aria-label={t`层级的名字`}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-7 w-full min-w-0 items-center justify-end rounded-sm transition-colors duration-150 hover:text-ink"
+      >
+        {label}
+      </button>
+      {open && (
+        <Popover onClose={() => setOpen(false)} align="right" wide>
+          <p className="px-2 pb-1 pt-1.5 text-xs text-ink-3">
+            <Trans>给每一层起个名字（只有你看得到）</Trans>
+          </p>
+          {Array.from({ length: max + 1 }, (_, level) => (
+            <div
+              key={level}
+              onDragOver={(e) => {
+                if (!drag) return;
+                e.preventDefault();
+                if (drag.over !== level) setDrag({ ...drag, over: level });
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (drag) moveName(drag.from, level);
+                setDrag(null);
+              }}
+              className={cn(
+                "group/level flex items-center gap-1 rounded-sm py-1 pl-0.5 pr-2",
+                level === depth && "bg-fill",
+                drag?.from === level && "opacity-50",
+                drag && drag.over === level && drag.from !== level && (drag.from < level ? "shadow-[inset_0_-2px_0_var(--color-ink-3)]" : "shadow-[inset_0_2px_0_var(--color-ink-3)]"),
+              )}
+            >
+              <span
+                draggable
+                role="button"
+                tabIndex={-1}
+                aria-label={t`拖动换层`}
+                title={t`拖动换层`}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", String(level));
+                  setDrag({ from: level, over: level });
+                }}
+                onDragEnd={() => setDrag(null)}
+                className="grid h-6 w-4 shrink-0 cursor-grab place-items-center text-ink-3 opacity-0 transition-opacity duration-150 hover:text-ink active:cursor-grabbing group-hover/level:opacity-100"
+              >
+                <GripVertical size={12} />
+              </span>
+              <span className="w-5 shrink-0 text-right font-mono text-xs text-ink-3">{level}</span>
+              <input
+                key={ctx.levelNames[String(level)] ?? ""}
+                autoFocus={level === depth}
+                defaultValue={ctx.levelNames[String(level)] ?? ""}
+                maxLength={30}
+                aria-label={t`第 ${level} 层的名字`}
+                placeholder={level === 0 ? t`如：人生` : level === 1 ? t`如：领域` : level === 2 ? t`如：项目` : level === 3 ? t`如：任务` : ""}
+                onBlur={(e) => {
+                  const v = e.currentTarget.value.trim();
+                  if (v === (ctx.levelNames[String(level)] ?? "")) return;
+                  const next = { ...ctx.levelNames };
+                  if (v) next[String(level)] = v;
+                  else delete next[String(level)];
+                  save(next);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                  // ⌥↑ / ⌥↓：键盘换层
+                  if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+                    e.preventDefault();
+                    const to = level + (e.key === "ArrowUp" ? -1 : 1);
+                    if (to >= 0 && to <= max) moveName(level, to);
+                  }
+                }}
+                className="h-7 min-w-0 flex-1 rounded-sm bg-transparent px-1.5 text-sm text-ink outline-none ring-1 ring-line placeholder:text-ink-3 focus:ring-ink-3"
+              />
+            </div>
+          ))}
+        </Popover>
+      )}
+    </div>
+  );
+}
+
 /** 依赖：显示这个任务在等的任务（没完成的用 warning 点标出），可以加和删 */
 function Deps({ ctx, task }: { ctx: Ctx; task: Task }) {
   const { t } = useLingui();
@@ -3014,7 +3216,7 @@ function Board({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy })
   };
   const lanes: Status[] = ["in_progress", "blocked", "pending", "backlog"];
   return (
-    <div className="-mx-2 flex gap-4 overflow-x-auto px-2 pb-6">
+    <div className="-mx-2 flex flex-1 gap-4 overflow-x-auto px-2 pb-6">
       {columns.map((col) => (
         <section key={col.key} className="w-72 shrink-0">
           <header className="flex items-baseline gap-2 px-1 pb-2 pt-1 text-sm">

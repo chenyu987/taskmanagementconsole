@@ -499,6 +499,10 @@ msgstr "同时服务于"
 msgid "名字不能为空，也不能超过 60 个字。"
 msgstr "名字不能为空，也不能超过 60 个字。"
 
+#: src/features/tasks/TasksView.tsx
+msgid "回车建好；现在只有你能看到，去「空间与成员」邀请别人"
+msgstr "回车建好；现在只有你能看到，去「空间与成员」邀请别人"
+
 #: src/features/graph/StyleMenu.tsx
 msgid "图的样式"
 msgstr "图的样式"
@@ -541,6 +545,22 @@ msgstr "大于"
 msgid "大纲"
 msgstr "大纲"
 
+#: src/features/tasks/TasksView.tsx
+msgid "如：人生"
+msgstr "如：人生"
+
+#: src/features/tasks/TasksView.tsx
+msgid "如：任务"
+msgstr "如：任务"
+
+#: src/features/tasks/TasksView.tsx
+msgid "如：项目"
+msgstr "如：项目"
+
+#: src/features/tasks/TasksView.tsx
+msgid "如：领域"
+msgstr "如：领域"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "字段"
 msgstr "字段"
@@ -580,6 +600,10 @@ msgstr "小于"
 #: src/features/tasks/TasksView.tsx
 msgid "层级"
 msgstr "层级"
+
+#: src/features/tasks/TasksView.tsx
+msgid "层级的名字"
+msgstr "层级的名字"
 
 #: src/features/outline/OutlineView.tsx
 msgid "展开"
@@ -849,6 +873,10 @@ msgid "折线"
 msgstr "折线"
 
 #: src/features/tasks/TasksView.tsx
+msgid "拖动换层"
+msgstr "拖动换层"
+
+#: src/features/tasks/TasksView.tsx
 msgid "拖动调整列宽，双击恢复默认"
 msgstr "拖动调整列宽，双击恢复默认"
 
@@ -975,6 +1003,7 @@ msgid "新建视图"
 msgstr "新建视图"
 
 #: src/features/members/MembersView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "新建空间"
 msgstr "新建空间"
 
@@ -991,6 +1020,7 @@ msgid "新视图"
 msgstr "新视图"
 
 #: src/features/members/MembersView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "新空间的名字"
 msgstr "新空间的名字"
 
@@ -1340,6 +1370,10 @@ msgid "笔记暂时没同步上，会自动重试。"
 msgstr "笔记暂时没同步上，会自动重试。"
 
 #: src/features/tasks/TasksView.tsx
+msgid "第 {level} 层的名字"
+msgstr "第 {level} 层的名字"
+
+#: src/features/tasks/TasksView.tsx
 msgid "等 {deps} 项"
 msgstr "等 {deps} 项"
 
@@ -1365,6 +1399,10 @@ msgstr "筛选（新建视图）"
 #: src/features/outline/OutlineView.tsx
 msgid "类型"
 msgstr "类型"
+
+#: src/features/tasks/TasksView.tsx
+msgid "给每一层起个名字（只有你看得到）"
+msgstr "给每一层起个名字（只有你看得到）"
 
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx

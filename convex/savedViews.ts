@@ -10,7 +10,13 @@ import { authedMutation, authedQuery } from "./lib/functions";
 const TASKS_VIEW = "tasks";
 const MAX_BYTES = 64 * 1024;
 
-type Settings = { views?: unknown; widths?: Record<string, number>; layouts?: unknown; names?: Record<string, string> };
+type Settings = {
+  views?: unknown;
+  widths?: Record<string, number>;
+  layouts?: unknown;
+  names?: Record<string, string>;
+  levelNames?: Record<string, string>;
+};
 
 async function row(ctx: QueryCtx | MutationCtx, userId: string) {
   return await ctx.db
@@ -93,5 +99,33 @@ export const saveNames = authedMutation({
     const entries = Object.entries(names);
     if (entries.length > MAX_COLUMNS || entries.some(([k, n]) => k.length > 64 || n.length > 60)) throw new ConvexError({ code: "TOO_LONG" });
     await patchSettings(ctx, ctx.viewer.userId, { names: Object.fromEntries(entries.filter(([, n]) => n.trim()).map(([k, n]) => [k, n.trim()])) });
+  },
+});
+
+/**
+ * 「层级」列每一层的名字（如 0 = 人生、1 = 领域、2 = 项目、3 = 任务）：{ 层级数字: 名字 }，每人一份。
+ * 层级按读者看得到的树算（cxuq 从 EverHarvest 根算起），所以名字也是每人自己起。
+ */
+const MAX_LEVEL = 50;
+const MAX_LEVEL_NAME = 30;
+
+export const levelNames = authedQuery({
+  args: {},
+  handler: async (ctx) => ((await row(ctx, ctx.viewer.userId))?.settings as Settings | undefined)?.levelNames ?? {},
+});
+
+export const saveLevelNames = authedMutation({
+  args: { names: v.record(v.string(), v.string()) },
+  handler: async (ctx, { names }) => {
+    const entries = Object.entries(names);
+    if (entries.length > MAX_LEVEL + 1) throw new ConvexError({ code: "TOO_LONG" });
+    const clean: Record<string, string> = {};
+    for (const [k, n] of entries) {
+      const level = Number(k);
+      if (!Number.isInteger(level) || level < 0 || level > MAX_LEVEL || String(level) !== k) throw new ConvexError({ code: "INVALID_VALUE" });
+      if (n.trim().length > MAX_LEVEL_NAME) throw new ConvexError({ code: "TOO_LONG" });
+      if (n.trim()) clean[k] = n.trim();
+    }
+    await patchSettings(ctx, ctx.viewer.userId, { levelNames: clean });
   },
 });

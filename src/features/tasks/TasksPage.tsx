@@ -1,7 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import { useConvex, useMutation, useQuery } from "convex/react";
 import { useEffect, useMemo } from "react";
+import { errorCode } from "@/lib/errorCode";
 import { saveSnapshot } from "@/lib/offlineSnapshot";
+import { memberErrorText } from "@/features/members/MembersView";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { TaskDetail } from "./TaskDetail";
@@ -72,6 +74,11 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
   const removeProperty = useMutation(api.properties.remove);
   const restoreProperty = useMutation(api.properties.restore);
   const columnNames = useQuery(api.savedViews.names);
+  const levelNames = useQuery(api.savedViews.levelNames);
+  const createSpace = useMutation(api.workspaces.create);
+  const saveLevelNames = useMutation(api.savedViews.saveLevelNames).withOptimisticUpdate((store, { names }) => {
+    store.setQuery(api.savedViews.levelNames, {}, names);
+  });
   const saveNames = useMutation(api.savedViews.saveNames).withOptimisticUpdate((store, { names }) => {
     store.setQuery(api.savedViews.names, {}, names);
   });
@@ -180,6 +187,16 @@ export function TasksPage({ onBack }: { onBack: () => void }) {
       properties={properties}
       columnNames={columnNames}
       onSaveColumnNames={(names) => void saveNames({ names })}
+      onCreateSpace={async (name) => {
+        try {
+          const { workspaceId } = await createSpace({ name });
+          return { id: workspaceId };
+        } catch (e) {
+          return { error: memberErrorText(errorCode(e), "space") };
+        }
+      }}
+      levelNames={levelNames}
+      onSaveLevelNames={(names) => void saveLevelNames({ names })}
       undoKey={me ? `tasks:${me.userId}` : undefined}
       // JSON 往返去掉 undefined 字段（Convex 不收 undefined）
       onSaveLayouts={(layouts) => void saveLayouts({ layouts: JSON.parse(JSON.stringify(layouts)) as Layouts })}
