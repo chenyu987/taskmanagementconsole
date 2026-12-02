@@ -283,7 +283,7 @@ msgstr "All of"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/graph/DepsView.tsx
-#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/SpacePicker.tsx
 msgid "全部空间"
 msgstr "All spaces"
 
@@ -499,7 +499,7 @@ msgstr "Also serves"
 msgid "名字不能为空，也不能超过 60 个字。"
 msgstr "The name can't be empty or longer than 60 characters."
 
-#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/SpacePicker.tsx
 msgid "回车建好；现在只有你能看到，去「空间与成员」邀请别人"
 msgstr "Press Enter to create. Only you can see it for now; invite people in Spaces & members"
 
@@ -1003,7 +1003,7 @@ msgid "新建视图"
 msgstr "New view"
 
 #: src/features/members/MembersView.tsx
-#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/SpacePicker.tsx
 msgid "新建空间"
 msgstr "New space"
 
@@ -1020,7 +1020,7 @@ msgid "新视图"
 msgstr "New view"
 
 #: src/features/members/MembersView.tsx
-#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/SpacePicker.tsx
 msgid "新空间的名字"
 msgstr "Name of the new space"
 
@@ -1329,7 +1329,7 @@ msgstr "⌫ on an empty line"
 #: src/features/activity/ActivityView.tsx
 #: src/features/graph/DepsView.tsx
 #: src/features/members/MembersView.tsx
-#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/SpacePicker.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "空间"
 msgstr "Spaces"

@@ -6,6 +6,8 @@ import { getElk } from "./elk";
 import type { MapMode } from "./mindmap";
 import { MindMapView, type MapActions } from "./MindMapView";
 import { useGraphStyle } from "./useGraphStyle";
+import { SpacePicker } from "@/features/tasks/SpacePicker";
+import { useCurrentSpace } from "@/lib/currentSpace";
 
 type NodeId = Id<"nodes">;
 
@@ -22,6 +24,10 @@ export function MindMapPage({
   onBack: () => void;
 }) {
   const VIEW = mode;
+  // 当前空间（和任务表、大纲共用）：选了某个空间就从这个空间的根开始画，只看这个空间
+  const me = useQuery(api.viewer.me);
+  const [space, setSpace] = useCurrentSpace(me?.workspaces);
+  const spaceRoot = me?.workspaces.find((w) => w._id === space)?.rootNodeId ?? null;
   const [style, setStyle] = useGraphStyle();
   const data = useQuery(api.nodes.outline);
   const layouts = useQuery(api.graph.layouts, { view: VIEW });
@@ -93,8 +99,21 @@ export function MindMapPage({
       levelNames={levelNames}
       nodes={data?.nodes}
       layouts={layouts}
-      focusId={focusId}
+      focusId={focusId ?? spaceRoot}
+      homeId={spaceRoot}
       onFocus={onFocus}
+      toolbar={
+        me && me.workspaces.length > 1 ? (
+          <SpacePicker
+            workspaces={me.workspaces}
+            value={space}
+            onChange={(id) => {
+              setSpace(id);
+              onFocus(null);
+            }}
+          />
+        ) : null
+      }
       actions={actions}
       onBack={onBack}
       elk={getElk()}

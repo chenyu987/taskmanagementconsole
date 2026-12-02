@@ -3,6 +3,8 @@ import { lazy, Suspense, useMemo } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { NoteDrawer } from "@/features/notes/NoteDrawer";
+import { SpacePicker } from "@/features/tasks/SpacePicker";
+import { useCurrentSpace } from "@/lib/currentSpace";
 import { OutlineView, type OutlineActions } from "./OutlineView";
 
 // 编辑器打开笔记时才加载（和任务详情一样）
@@ -47,6 +49,12 @@ export function OutlinePage({
   const remove = useMutation(api.nodes.remove);
   const restore = useMutation(api.nodes.restore);
 
+  // 选了某个空间（和任务表、图共用）就只看这个空间的树
+  const [space, setSpace] = useCurrentSpace(me?.workspaces);
+  const spaceRoot = me?.workspaces.find((w) => w._id === space)?.rootNodeId ?? null;
+  const allRoots = data?.rootIds;
+  const rootIds = useMemo(() => (spaceRoot ? [spaceRoot] : (allRoots ?? [])), [spaceRoot, allRoots]);
+
   const workspaces = useMemo(
     () => Object.fromEntries((me?.workspaces ?? []).map((w) => [w._id, w.name])),
     [me],
@@ -74,13 +82,25 @@ export function OutlinePage({
 
   return (
     <OutlineView
-      rootIds={data?.rootIds ?? []}
+      rootIds={rootIds}
       nodes={data?.nodes}
       workspaces={workspaces}
       zoomId={zoomId}
       onZoom={onZoom}
       actions={actions}
       onBack={onBack}
+      toolbar={
+        me && me.workspaces.length > 1 ? (
+          <SpacePicker
+            workspaces={me.workspaces}
+            value={space}
+            onChange={(id) => {
+              setSpace(id);
+              onZoom(null);
+            }}
+          />
+        ) : null
+      }
       renderNote={(node, close) => (
         <NoteDrawer title={node.title} onClose={close}>
           <Suspense fallback={null}>

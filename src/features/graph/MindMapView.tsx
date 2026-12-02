@@ -15,7 +15,7 @@ import {
 import "@xyflow/react/dist/base.css";
 import { Check, ChevronLeft, ChevronRight, Crosshair, LayoutGrid, Maximize } from "lucide-react";
 import { generateKeyBetween } from "fractional-indexing";
-import { createContext, use, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, use, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { ancestorsOf, buildTree, DISPLAY_TYPES, VIRTUAL_ROOT, type OutlineNode } from "@/features/outline/tree";
 import { errorCode } from "@/lib/errorCode";
@@ -53,12 +53,16 @@ type Props = {
   /** 连线（graph.links）：「同时服务于」画成虚线；依赖在依赖图里看，这里不画 */
   links?: GraphLink[];
   focusId: string | null;
+  /** 选了某个空间时，这个空间的根：位置导航从它开始（不显示「全部」和它上面的层） */
+  homeId?: string | null;
   onFocus: (id: string | null) => void;
   actions: MapActions;
   onBack: () => void;
   elk: Elk;
   /** 每一层的名字（savedViews.levelNames：空间 id → 层级号 → 名字）：树状图在每一层左边标出来，用这一行节点所在空间的名字 */
   levelNames?: Record<string, Record<string, string>>;
+  /** 工具栏最前面多放的东西（真页面放空间筛选） */
+  toolbar?: ReactNode;
 };
 
 type MindData = { item: MapItem };
@@ -88,7 +92,7 @@ const isDisplay = (n: OutlineNode) => DISPLAY_TYPES.has(n.type);
 /** 草稿节点的 id（还没新建） */
 const DRAFT = "__draft__";
 
-function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, links, focusId, onFocus, actions, onBack, elk, levelNames }: Props) {
+function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, links, focusId, onFocus, actions, onBack, elk, levelNames, toolbar, homeId }: Props) {
   const { t } = useLingui();
   const flow = useReactFlow();
   // 草稿：按 Tab / Enter 后先在图上出现一个输入框，确认了才真的新建（不用等服务器，打字不会丢）
@@ -125,6 +129,8 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
     [items, fontsLoaded],
   );
   const crumbs = useMemo(() => (rootId === VIRTUAL_ROOT ? [] : ancestorsOf(tree, rootId)), [tree, rootId]);
+  const home = homeId && tree.byId.has(homeId) ? homeId : null;
+  const navCrumbs = home ? crumbs.slice(crumbs.findIndex((c) => c._id === home) + 1) : crumbs;
 
   // 自动布局：结构或尺寸变了才重算（ELK 在 worker 里，异步）
   const layoutKey = useMemo(() => items.map((it) => `${it.id}:${it.parentId}:${it.side}:${sizes.get(it.id)!.width}`).join("|"), [items, sizes]);
@@ -446,12 +452,12 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">
             {mode === "tree" ? <Trans>树状图</Trans> : <Trans>思维导图</Trans>}
           </h1>
-          {focusId && (
+          {focusId && rootId !== home && (
             <nav aria-label={t`位置`} className="flex min-w-0 items-center gap-1 text-sm text-ink-3">
               <button type="button" className="rounded-sm px-1 hover:bg-fill hover:text-ink" onClick={() => onFocus(null)}>
-                <Trans>全部</Trans>
+                {home ? tree.byId.get(home)?.title || t`（无标题）` : <Trans>全部</Trans>}
               </button>
-              {crumbs.map((c) => (
+              {navCrumbs.map((c) => (
                 <span key={c._id} className="flex min-w-0 items-center gap-1">
                   <span aria-hidden>/</span>
                   <button type="button" className="truncate rounded-sm px-1 hover:bg-fill hover:text-ink" onClick={() => onFocus(c._id)}>
@@ -464,6 +470,7 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
             </nav>
           )}
           <div className="ml-auto flex items-center gap-1">
+            {toolbar}
             <button
               type="button"
               className={btn}

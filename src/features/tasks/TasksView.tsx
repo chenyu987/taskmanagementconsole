@@ -1,8 +1,7 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
 import { cn } from "@/lib/utils";
@@ -59,6 +58,9 @@ import {
   type StatusGroup,
 } from "./properties";
 import { loadUndoHistory, saveUndoHistory, UNDO_MAX } from "@/lib/undoHistory";
+import { useCurrentSpace } from "@/lib/currentSpace";
+import { MENU_ITEM, Popover } from "./Popover";
+import { SpacePicker } from "./SpacePicker";
 import { applySavedView, isGroup, newView, normalizeViews, opsFor, sortByRules, type FilterField, type FilterRule, type SavedView, type SortRule } from "./views";
 
 export type TaskPatch = {
@@ -240,123 +242,6 @@ function tabClass(active: boolean) {
 const ICON_BTN =
   "inline-flex size-7 items-center justify-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink";
 
-/** 空间筛选：收成一个下拉，省地方 */
-function SpacePicker({
-  workspaces,
-  value,
-  onChange,
-  onCreate,
-}: {
-  workspaces: Workspace[];
-  value: string | null;
-  onChange: (id: string | null) => void;
-  /** 新建空间：成功返回新空间 id（选中它），失败返回错误文字 */
-  onCreate?: (name: string) => Promise<{ id: string } | { error: string }>;
-}) {
-  const { t } = useLingui();
-  const [open, setOpen] = useState(false);
-  /** 正在输入的新空间名（null = 没在新建） */
-  const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const close = () => {
-    setOpen(false);
-    setDraft(null);
-    setError(null);
-  };
-  const create = async () => {
-    const name = draft?.trim();
-    if (!name || !onCreate || pending) return;
-    setPending(true);
-    const r = await onCreate(name);
-    setPending(false);
-    if ("error" in r) return setError(r.error);
-    close();
-    onChange(r.id);
-  };
-  const current = workspaces.find((w) => w._id === value);
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t`空间`}
-        onClick={() => setOpen((o) => !o)}
-        className={cn(
-          "inline-flex h-7 items-center gap-1 rounded-sm px-2 text-sm transition-colors duration-150 hover:bg-fill",
-          value ? "text-ink" : "text-ink-3 hover:text-ink",
-        )}
-      >
-        {current ? current.name : <Trans>全部空间</Trans>}
-        <ChevronDown size={12} className="text-ink-3" />
-      </button>
-      {open && (
-        <Popover onClose={close} align="right">
-          {[null, ...workspaces.map((w) => w._id)].map((id) => (
-            <button
-              key={id ?? "all"}
-              type="button"
-              role="menuitemradio"
-              aria-checked={value === id}
-              className={MENU_ITEM}
-              onClick={() => {
-                setOpen(false);
-                onChange(id);
-              }}
-            >
-              {id ? workspaces.find((w) => w._id === id)?.name : <Trans>全部空间</Trans>}
-              {value === id && <Check size={12} />}
-            </button>
-          ))}
-          {onCreate &&
-            (draft === null ? (
-              <button
-                type="button"
-                role="menuitem"
-                className={cn(MENU_ITEM, "justify-start gap-1.5 text-ink-3")}
-                onClick={() => setDraft("")}
-              >
-                <Plus size={12} />
-                <Trans>新建空间</Trans>
-              </button>
-            ) : (
-              <div className="px-1 py-1">
-                <input
-                  autoFocus
-                  value={draft}
-                  maxLength={60}
-                  disabled={pending}
-                  aria-label={t`新空间的名字`}
-                  placeholder={t`新空间的名字`}
-                  onChange={(e) => {
-                    setDraft(e.target.value);
-                    setError(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.nativeEvent.isComposing) void create();
-                    if (e.key === "Escape") {
-                      e.stopPropagation();
-                      setDraft(null);
-                    }
-                  }}
-                  className="h-7 w-full rounded-sm bg-transparent px-1.5 text-sm text-ink outline-none ring-1 ring-line placeholder:text-ink-3 focus:ring-ink-3"
-                />
-                {error ? (
-                  <p role="alert" className="px-1.5 pt-1 text-xs text-danger">{error}</p>
-                ) : (
-                  <p className="px-1.5 pt-1 text-xs text-ink-3">
-                    <Trans>回车建好；现在只有你能看到，去「空间与成员」邀请别人</Trans>
-                  </p>
-                )}
-              </div>
-            ))}
-        </Popover>
-      )}
-    </div>
-  );
-}
-
 /** 预设视图的筛选换成命名视图的条件（从预设视图点「筛选」时新建的视图用；「依赖」视图里「有依赖」这一条没法表达，只保留未完成） */
 function presetRules(id: PresetId): FilterRule[] {
   const open: FilterRule[] = [
@@ -518,7 +403,8 @@ export function TasksView({
   const [editing, setEditing] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const openTask = openId ? tasks?.find((x) => x._id === openId) : undefined;
-  const [space, setSpace] = useState<string | null>(null);
+  // 当前空间：和图、大纲共用（src/lib/currentSpace.ts）
+  const [space, setSpace] = useCurrentSpace(workspaces);
   const [error, setError] = useState<string | null>(null);
   const saved = active.startsWith("saved:") ? savedViews?.find((v) => `saved:${v.id}` === active) : undefined;
   // 记住的命名视图被删了（或还没加载），就回到预设视图
@@ -2603,118 +2489,6 @@ function ViewTab({
         </Popover>
       )}
     </div>
-  );
-}
-
-const MENU_ITEM =
-  "flex w-full items-center justify-between gap-3 rounded-sm px-2 py-1 text-left text-sm text-ink-2 transition-colors duration-150 hover:bg-line/60 hover:text-ink";
-
-/** 吞掉接下来这一次点击（松开鼠标之后就不再拦） */
-function swallowNextClick() {
-  const stop = (e: MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-    done();
-  };
-  const up = () => setTimeout(done, 0);
-  const done = () => {
-    document.removeEventListener("click", stop, true);
-    document.removeEventListener("mouseup", up, true);
-  };
-  document.addEventListener("click", stop, true);
-  document.addEventListener("mouseup", up, true);
-}
-
-/**
- * 弹出菜单。画在页面最上层（portal 到 body，fixed 定位），不会被表格的横向滚动区域裁掉；
- * 下面放不下就往上弹，高度不超过窗口能放下的部分。位置跟着放它的那个元素（父元素），滚动、缩放窗口时跟着走。
- */
-function Popover({
-  children,
-  onClose,
-  align = "left",
-  wide,
-  tall,
-}: {
-  children: ReactNode;
-  onClose: () => void;
-  align?: "left" | "right";
-  wide?: boolean;
-  /** 长菜单（表头菜单）：高度放宽到窗口的 70% */
-  tall?: boolean;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const marker = useRef<HTMLSpanElement>(null);
-  const [pos, setPos] = useState<CSSProperties | null>(null);
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      // 点在菜单里，或点在打开它的那个按钮上（按钮自己会切换开关）都不算「点外面」
-      if (ref.current?.contains(target) || marker.current?.parentElement?.contains(target)) return;
-      onClose();
-      // 像 Notion：菜单开着时点外面只是关掉菜单，这一下不再触发别的（比如打开旁边的单元格、把光标放进标题）。
-      // 点在另一个菜单里（菜单套菜单）照常
-      if (!(target instanceof Element && target.closest("[role=menu]"))) {
-        e.preventDefault();
-        swallowNextClick();
-      }
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
-  useLayoutEffect(() => {
-    const place = () => {
-      const anchor = marker.current?.parentElement;
-      const menu = ref.current;
-      if (!anchor || !menu) return;
-      const r = anchor.getBoundingClientRect();
-      const vh = window.innerHeight;
-      const vw = window.innerWidth;
-      const want = Math.min(tall ? vh * 0.7 : wide ? 384 : 288, menu.scrollHeight);
-      const below = vh - r.bottom - 12;
-      const above = r.top - 12;
-      const up = below < want && above > below;
-      const width = menu.offsetWidth;
-      const left = align === "right" ? r.right - width : r.left;
-      setPos({
-        position: "fixed",
-        left: Math.max(8, Math.min(left, vw - width - 8)),
-        ...(up ? { bottom: vh - r.top + 4 } : { top: r.bottom + 4 }),
-        maxHeight: Math.max(120, Math.min(want, up ? above : below)),
-      });
-    };
-    place();
-    window.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
-    // 内容变了（翻到别的菜单页、加了选项）高度会变，重新放
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
-    if (ref.current?.firstElementChild) ro?.observe(ref.current.firstElementChild);
-    return () => {
-      window.removeEventListener("scroll", place, true);
-      window.removeEventListener("resize", place);
-      ro?.disconnect();
-    };
-  }, [align, wide, tall]);
-  return (
-    <>
-      <span ref={marker} hidden />
-      {createPortal(
-        <div
-          ref={ref}
-          role="menu"
-          style={pos ?? { position: "fixed", visibility: "hidden", top: 0, left: 0 }}
-          className={cn("z-50 overflow-y-auto rounded-md bg-raised p-1 shadow-pop", wide ? "w-64" : "w-52")}
-        >
-          <div>{children}</div>
-        </div>,
-        document.body,
-      )}
-    </>
   );
 }
 
