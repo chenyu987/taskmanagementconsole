@@ -469,6 +469,10 @@ msgstr "Delete “{0}”? Everything in it goes to the trash and no member can s
 msgid "删除了 {count} 个任务"
 msgstr "Deleted {count} tasks"
 
+#: src/features/tasks/TasksView.tsx
+msgid "删除了「{name}」"
+msgstr "Deleted “{name}”"
+
 #. placeholder {0}: new Date(d.deletedAt).toLocaleDateString()
 #: src/features/members/MembersView.tsx
 msgid "删除于 {0}"
@@ -501,6 +505,14 @@ msgstr "Delete space"
 #: src/features/outline/OutlineView.tsx
 msgid "删除这一行"
 msgstr "Delete this line"
+
+#: src/features/tasks/TaskDetailView.tsx
+msgid "删除这个任务"
+msgstr "Delete this task"
+
+#: src/features/tasks/TaskDetailView.tsx
+msgid "删除这个任务（可以撤销）"
+msgstr "Delete this task (can be undone)"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "删除这个视图"

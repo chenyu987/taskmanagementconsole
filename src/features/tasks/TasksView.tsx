@@ -120,7 +120,12 @@ export type TasksActions = {
 };
 
 /** 详情抽屉里的标题和属性（和表格同一套编辑器） */
-export type DetailPanel = { title: ReactNode; properties: ReactNode };
+export type DetailPanel = {
+  title: ReactNode;
+  properties: ReactNode;
+  /** 删除这个任务（进回收站，可以撤销）；不传 = 不能删 */
+  onDelete?: () => void;
+};
 
 /** 可选的领域（读者各空间里 type = area 的节点） */
 export type AreaOption = { _id: string; title: string; workspaceId: string };
@@ -936,9 +941,10 @@ export function TasksView({
     pushUndo(remove ? t`从 ${changed.length} 个任务去掉了「${area.title}」` : t`给 ${changed.length} 个任务加上了「${area.title}」`, { kind: "taskAreas", items });
   };
   /** 批量删除（进回收站，可以撤销）：下层的先删；勾了的任务在另一个勾了的任务下面时只删上面那个（整棵一起进回收站） */
-  const bulkDelete = () => {
-    if (!actions.remove) return;
-    const ids = new Set(pickedTasks.map((x) => x._id));
+  const bulkDelete = () => deleteTasks(pickedTasks);
+  const deleteTasks = (list: Task[]) => {
+    if (!actions.remove || list.length === 0) return;
+    const ids = new Set(list.map((x) => x._id));
     const isUnderPicked = (x: Task) => {
       let p = x.parentId;
       const byId = new Map((tasks ?? []).map((y) => [y._id, y]));
@@ -948,13 +954,15 @@ export function TasksView({
       }
       return false;
     };
-    const tops = pickedTasks.filter((x) => !isUnderPicked(x)).sort((a, b) => b.depth - a.depth);
-    const count = pickedTasks.length;
+    const tops = list.filter((x) => !isUnderPicked(x)).sort((a, b) => b.depth - a.depth);
+    const count = list.length;
     clearPicked();
+    if (openId && ids.has(openId)) setOpenId(null);
     run(async () => {
       for (const x of tops) await actions.remove!(x._id);
     });
-    pushUndo(t`删除了 ${count} 个任务`, { kind: "taskRestore", ids: [...tops].reverse().map((x) => x._id) });
+    const name = list[0].title || t`（无标题）`;
+    pushUndo(count === 1 ? t`删除了「${name}」` : t`删除了 ${count} 个任务`, { kind: "taskRestore", ids: [...tops].reverse().map((x) => x._id) });
   };
   // Esc 取消勾选；Delete / Backspace 删除勾选的任务（不在输入框里、没有菜单开着时）
   useEffect(() => {
@@ -1166,6 +1174,7 @@ export function TasksView({
         renderDetail?.(openTask, () => setOpenId(null), {
           title: <DetailTitle ctx={ctx} task={openTask} />,
           properties: <TaskProperties ctx={ctx} task={openTask} columns={detailColumns} />,
+          onDelete: actions.remove ? () => deleteTasks([openTask]) : undefined,
         })}
       {saved && editing && (
         <ViewEditor

@@ -469,6 +469,10 @@ msgstr "删除「{0}」？里面的全部内容会一起进回收站，所有成
 msgid "删除了 {count} 个任务"
 msgstr "删除了 {count} 个任务"
 
+#: src/features/tasks/TasksView.tsx
+msgid "删除了「{name}」"
+msgstr "删除了「{name}」"
+
 #. placeholder {0}: new Date(d.deletedAt).toLocaleDateString()
 #: src/features/members/MembersView.tsx
 msgid "删除于 {0}"
@@ -501,6 +505,14 @@ msgstr "删除空间"
 #: src/features/outline/OutlineView.tsx
 msgid "删除这一行"
 msgstr "删除这一行"
+
+#: src/features/tasks/TaskDetailView.tsx
+msgid "删除这个任务"
+msgstr "删除这个任务"
+
+#: src/features/tasks/TaskDetailView.tsx
+msgid "删除这个任务（可以撤销）"
+msgstr "删除这个任务（可以撤销）"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "删除这个视图"
