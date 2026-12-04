@@ -1,7 +1,7 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, ListTree, Loader, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, ListTree, Loader, Minus, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
 import { isNarrow, isTouch } from "@/lib/touch";
@@ -26,6 +26,7 @@ import {
 } from "./model";
 import { isSubItem, nestRows } from "./model";
 import { ViewEditor } from "./ViewEditor";
+import { BulkBar } from "./BulkBar";
 import { Timeline } from "./Timeline";
 import { Calendar as CalendarView } from "./Calendar";
 import { LogToCalendar } from "./LogToCalendar";
@@ -113,10 +114,18 @@ export type TasksActions = {
   duplicateProperty?: (id: string, name: string) => Promise<string>;
   removeProperty?: (id: string) => Promise<void>;
   restoreProperty?: (id: string) => Promise<void>;
+  /** 删除任务（连同下面的子节点进回收站，convex/nodes.ts 的 remove）和撤销删除；不传 = 批量工具条里没有删除 */
+  remove?: (id: string) => Promise<void>;
+  restore?: (id: string) => Promise<void>;
 };
 
 /** 详情抽屉里的标题和属性（和表格同一套编辑器） */
-export type DetailPanel = { title: ReactNode; properties: ReactNode };
+export type DetailPanel = {
+  title: ReactNode;
+  properties: ReactNode;
+  /** 删除这个任务（进回收站，可以撤销）；不传 = 不能删 */
+  onDelete?: () => void;
+};
 
 /** 可选的领域（读者各空间里 type = area 的节点） */
 export type AreaOption = { _id: string; title: string; workspaceId: string };
@@ -133,7 +142,12 @@ type UndoAction =
   | { kind: "propUpdate"; id: string; patch: PropPatch }
   | { kind: "propRestore"; id: string }
   /** 撤销插入 / 复制属性：删掉新属性，列设置改回去 */
-  | { kind: "propRemove"; id: string; layouts: Layouts };
+  | { kind: "propRemove"; id: string; layouts: Layouts }
+  /** 撤销批量修改：每个任务改回原来的值 */
+  | { kind: "taskPatch"; items: { id: string; patch: TaskPatch }[] }
+  | { kind: "taskAreas"; items: { id: string; areaIds: string[] }[] }
+  /** 撤销批量删除：按顺序恢复（上层的先恢复） */
+  | { kind: "taskRestore"; ids: string[] };
 type UndoEntry = { id: string; at: number; label: string; action: UndoAction };
 let undoSeq = 0;
 function makeUndoEntry(label: string, action: UndoAction): UndoEntry {
@@ -170,7 +184,7 @@ const STATUS_DOT: Record<Status, string> = {
   cancelled: "bg-line",
 };
 
-const PRIORITY_TEXT: Record<Priority, string> = {
+export const PRIORITY_TEXT: Record<Priority, string> = {
   p0: "text-danger",
   p1: "text-warning",
   p2: "text-ink-3",
@@ -571,6 +585,18 @@ export function TasksView({
         onSaveLayouts?.(normalizeLayouts(a.layouts));
         if (actions.removeProperty) run(() => actions.removeProperty!(a.id));
         return;
+      case "taskPatch":
+        run(() => Promise.all(a.items.map((x) => actions.update(x.id, x.patch))));
+        return;
+      case "taskAreas":
+        if (actions.setAreas) run(() => Promise.all(a.items.map((x) => actions.setAreas!(x.id, x.areaIds))));
+        return;
+      case "taskRestore":
+        if (actions.restore)
+          run(async () => {
+            for (const id of a.ids) await actions.restore!(id);
+          });
+        return;
     }
   };
   const undoLast = () => {
@@ -853,6 +879,108 @@ export function TasksView({
   const personById = useMemo(() => new Map(people.map((p) => [p.userId, p])), [people]);
   const me = people.find((p) => p.isMe)?.userId;
   const presetEnv = useMemo(() => ({ today, me }), [today, me]);
+  // 勾选（批量修改）：只在表格布局里；换视图就清掉，只算这个视图里还在的行
+  const pickKey = `${viewKey}|${kind}`;
+  const [pick, setPick] = useState<{ key: string; ids: string[]; anchor: string | null }>({ key: pickKey, ids: [], anchor: null });
+  if (pick.key !== pickKey) setPick({ key: pickKey, ids: [], anchor: null });
+  const picked = pick.ids;
+  const setPicked = (fn: string[] | ((cur: string[]) => string[]), anchor?: string) =>
+    setPick((p) => ({ ...p, ids: typeof fn === "function" ? fn(p.ids) : fn, anchor: anchor ?? p.anchor }));
+  const rowIds = useMemo(() => new Set((tasks ?? []).map((x) => x._id)), [tasks]);
+  const pickedSet = useMemo(() => new Set(picked.filter((id) => rowIds.has(id))), [picked, rowIds]);
+  const pickedTasks = useMemo(() => (tasks ?? []).filter((x) => pickedSet.has(x._id)), [tasks, pickedSet]);
+  const touch = isTouch();
+  const select: Selection | undefined =
+    kind === "table"
+      ? {
+          has: (id) => pickedSet.has(id),
+          any: pickedSet.size > 0,
+          touch,
+          toggle: (id, range) => {
+            const from = pick.anchor;
+            if (range && from && range.includes(from) && range.includes(id)) {
+              // Shift：从上次点的那一行到这一行全部勾上
+              const [a, b] = [range.indexOf(from), range.indexOf(id)].sort((x, y) => x - y);
+              setPicked((cur) => [...new Set([...cur, ...range.slice(a, b + 1)])], id);
+            } else {
+              setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]), id);
+            }
+          },
+          setMany: (ids, on) => setPicked((cur) => (on ? [...new Set([...cur, ...ids])] : cur.filter((x) => !ids.includes(x)))),
+        }
+      : undefined;
+  const clearPicked = () => setPicked([]);
+  /** 批量改字段：记下每个任务原来的值，可以撤销 */
+  const bulkPatch = (patch: TaskPatch) => {
+    const keys = Object.keys(patch) as (keyof TaskPatch)[];
+    const items = pickedTasks.map((x) => ({
+      id: x._id,
+      patch: Object.fromEntries(keys.map((k) => [k, (x as Record<string, unknown>)[k] ?? null])) as TaskPatch,
+    }));
+    const ids = pickedTasks.map((x) => x._id);
+    run(() => Promise.all(ids.map((id) => actions.update(id, patch))));
+    pushUndo(t`改了 ${ids.length} 个任务`, { kind: "taskPatch", items });
+  };
+  /** 批量改领域：全部都有这个领域就去掉，否则给同一个空间里没有的加上 */
+  const bulkArea = (area: AreaOption) => {
+    if (!actions.setAreas) return;
+    const inWs = pickedTasks.filter((x) => x.workspaceId === area.workspaceId);
+    const has = (x: Task) => x.areas.some((r) => r._id === area._id);
+    const remove = inWs.every(has);
+    const changed = inWs.filter((x) => (remove ? true : !has(x)));
+    if (changed.length === 0) return;
+    const items = changed.map((x) => ({ id: x._id, areaIds: x.areas.map((r) => r._id) }));
+    run(() =>
+      Promise.all(
+        changed.map((x) => {
+          const ids = x.areas.map((r) => r._id);
+          return actions.setAreas!(x._id, remove ? ids.filter((id) => id !== area._id) : [...ids, area._id]);
+        }),
+      ),
+    );
+    pushUndo(remove ? t`从 ${changed.length} 个任务去掉了「${area.title}」` : t`给 ${changed.length} 个任务加上了「${area.title}」`, { kind: "taskAreas", items });
+  };
+  /** 批量删除（进回收站，可以撤销）：下层的先删；勾了的任务在另一个勾了的任务下面时只删上面那个（整棵一起进回收站） */
+  const bulkDelete = () => deleteTasks(pickedTasks);
+  const deleteTasks = (list: Task[]) => {
+    if (!actions.remove || list.length === 0) return;
+    const ids = new Set(list.map((x) => x._id));
+    const isUnderPicked = (x: Task) => {
+      let p = x.parentId;
+      const byId = new Map((tasks ?? []).map((y) => [y._id, y]));
+      while (p) {
+        if (ids.has(p)) return true;
+        p = byId.get(p)?.parentId;
+      }
+      return false;
+    };
+    const tops = list.filter((x) => !isUnderPicked(x)).sort((a, b) => b.depth - a.depth);
+    const count = list.length;
+    clearPicked();
+    if (openId && ids.has(openId)) setOpenId(null);
+    run(async () => {
+      for (const x of tops) await actions.remove!(x._id);
+    });
+    const name = list[0].title || t`（无标题）`;
+    pushUndo(count === 1 ? t`删除了「${name}」` : t`删除了 ${count} 个任务`, { kind: "taskRestore", ids: [...tops].reverse().map((x) => x._id) });
+  };
+  // Esc 取消勾选；Delete / Backspace 删除勾选的任务（不在输入框里、没有菜单开着时）
+  useEffect(() => {
+    if (pickedSet.size === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return;
+      if (document.querySelector("[role=menu]")) return;
+      if (e.key === "Escape") setPicked([]);
+      else if ((e.key === "Delete" || e.key === "Backspace") && actions.remove) {
+        e.preventDefault();
+        bulkDelete();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
+
   const ctx: Ctx = {
     people,
     personById,
@@ -870,12 +998,14 @@ export function TasksView({
     cols,
     areaOptions: areaOptions ?? [],
     defs,
-    grid: makeGrid(cols, { ...layout, hidden: hiddenHere }, tableWidth * 0.7, orderColumns(allColumns, layout.order)),
+    // 左边勾选框那一格：电脑上一直有（悬停才显示勾选框）；手机上长按开始勾选之后才有
+    grid: makeGrid(cols, { ...layout, hidden: hiddenHere }, tableWidth * 0.7, orderColumns(allColumns, layout.order), select && (!touch || select.any) ? 28 : 0),
     layout,
     view: viewActions,
     levelNames: levelNames ?? {},
     saveLevelNames: onSaveLevelNames,
     subItems: layout.subItems,
+    select,
   };
 
   // 详情抽屉：全部属性（不管这个视图隐藏了哪些列；「删除属性」删掉的内置列不显示），按这个视图的列顺序
@@ -1044,6 +1174,7 @@ export function TasksView({
         renderDetail?.(openTask, () => setOpenId(null), {
           title: <DetailTitle ctx={ctx} task={openTask} />,
           properties: <TaskProperties ctx={ctx} task={openTask} columns={detailColumns} />,
+          onDelete: actions.remove ? () => deleteTasks([openTask]) : undefined,
         })}
       {saved && editing && (
         <ViewEditor
@@ -1058,10 +1189,24 @@ export function TasksView({
         />
       )}
 
+      {select && pickedTasks.length > 0 && (
+        <BulkBar
+          tasks={pickedTasks}
+          people={people}
+          areaOptions={actions.setAreas ? areaOptions : undefined}
+          allSelected={rows.every((x) => pickedSet.has(x._id))}
+          onPatch={bulkPatch}
+          onToggleArea={actions.setAreas ? bulkArea : undefined}
+          onDelete={actions.remove ? bulkDelete : undefined}
+          onOpen={pickedTasks.length === 1 && ctx.open ? () => ctx.open!(pickedTasks[0]._id) : undefined}
+          onSelectAll={() => setPicked(rows.map((x) => x._id))}
+          onClear={clearPicked}
+        />
+      )}
       {error && (
         <div
           role="status"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-md bg-ink px-4 py-2.5 text-sm text-canvas shadow-pop"
+          className={cn("fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-md bg-ink px-4 py-2.5 text-sm text-canvas shadow-pop", pickedTasks.length > 0 && "bottom-20")}
         >
           {error}
         </div>
@@ -1069,7 +1214,7 @@ export function TasksView({
       {toast && !error && (
         <div
           role="status"
-          className="fixed bottom-6 left-1/2 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 rounded-md bg-ink px-4 py-2.5 text-sm text-canvas shadow-pop"
+          className={cn("fixed bottom-6 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 rounded-md bg-ink px-4 py-2.5 text-sm text-canvas shadow-pop", pickedTasks.length > 0 && "bottom-20")}
         >
           <span className="min-w-0 truncate">{toast.label}</span>
           {undoStack.at(-1)?.id === toast.id && (
@@ -1119,11 +1264,30 @@ type Ctx = {
   saveLevelNames?: (workspaceId: string, names: Record<string, string>) => void;
   /** 子任务怎么显示（不设 = 平铺） */
   subItems?: SubItems;
+  /** 勾选（批量修改，像 Notion）；不传 = 不能勾选（看板、时间线） */
+  select?: Selection;
+};
+
+/** 表格左边的勾选（LYC 2026-12-04，像 Notion）：勾了几行，下面出现批量修改的工具条 */
+type Selection = {
+  has: (id: string) => boolean;
+  /** 有没有勾选的行（手机上有勾选时才显示勾选框那一格） */
+  any: boolean;
+  /** 勾上 / 取消一行；range = 按住 Shift 点时这一组的顺序，从上次点的那一行到这一行全部勾上 */
+  toggle: (id: string, range?: string[]) => void;
+  /** 一组全选 / 全不选（表头的勾选框） */
+  setMany: (ids: string[], on: boolean) => void;
+  /** 手机上长按一行开始勾选 */
+  touch: boolean;
 };
 
 type Grid = {
   visible: ColumnId[];
   template: string;
+  /** 最左边勾选框那一格的宽度（0 = 没有这一格） */
+  gutter: number;
+  /** 勾选框那一格：有冻结列时跟着贴在左边 */
+  gutterSticky?: { className: string; style: CSSProperties };
   /** 冻结的列：横向滚动时贴在左边 */
   sticky: (id: ColumnId) => { className: string; style: CSSProperties } | undefined;
 };
@@ -1131,19 +1295,19 @@ type Grid = {
 const END_WIDTH = 64;
 
 /** 按当前视图的隐藏列和冻结列算出表格网格 */
-function makeGrid(cols: Columns, layout: ViewLayout, maxFrozen: number, ordered: ColumnId[]): Grid {
+function makeGrid(cols: Columns, layout: ViewLayout, maxFrozen: number, ordered: ColumnId[], gutter = 0): Grid {
   const hidden = new Set(layout.hidden ?? []);
   // 标题列总在最左边（像 Notion 的 Name）
   const visible = ["title" as ColumnId, ...ordered.filter((id) => id !== "title" && !hidden.has(id))];
   const width = cols.width;
   // 最后多一格放「+ 新建属性」和「⋯」（像 Notion 表头的最右边）
-  const template = [...visible.map((id) => `${width(id)}px`), `${END_WIDTH}px`].join(" ");
+  const template = [...(gutter ? [`${gutter}px`] : []), ...visible.map((id) => `${width(id)}px`), `${END_WIDTH}px`].join(" ");
   let frozenAt = layout.frozen ? visible.indexOf(layout.frozen) : -1;
   // 冻结的部分太宽（窗口窄）就先不冻结，否则右边的列滚不出来（Notion 也是这样）
   const frozenWidth = visible.slice(0, frozenAt + 1).reduce((sum, id) => sum + width(id), 0);
   if (frozenWidth > maxFrozen) frozenAt = -1;
   const left = new Map<ColumnId, number>();
-  let x = 0;
+  let x = gutter;
   for (let i = 0; i <= frozenAt; i++) {
     left.set(visible[i], x);
     x += width(visible[i]);
@@ -1151,12 +1315,14 @@ function makeGrid(cols: Columns, layout: ViewLayout, maxFrozen: number, ordered:
   return {
     visible,
     template,
+    gutter,
+    gutterSticky: frozenAt >= 0 && gutter ? { className: "sticky z-[1] bg-canvas group-hover/row:bg-fill group-data-[selected]/row:bg-selected", style: { left: 0 } } : undefined,
     sticky: (id) => {
       const l = left.get(id);
       if (l === undefined) return undefined;
       return {
         // 不透明底色，滚过去的内容不会透出来；行悬停时跟着变色
-        className: cn("sticky z-[1] bg-canvas group-hover/row:bg-fill", id === visible[frozenAt] && "border-r border-line"),
+        className: cn("sticky z-[1] bg-canvas group-hover/row:bg-fill group-data-[selected]/row:bg-selected", id === visible[frozenAt] && "border-r border-line"),
         style: { left: l },
       };
     },
@@ -1263,7 +1429,7 @@ function useColumnWidths(saved: ColumnWidths | undefined, onSave: ((w: Record<st
 type Columns = ReturnType<typeof useColumnWidths>;
 
 /** 每列的表头：类型小图标（和 Notion 的属性类型图标一样）+ 名字；数字列右对齐 */
-const COLUMN_META: Record<BuiltinColumn, { icon: LucideIcon; right?: boolean; label: () => string }> = {
+export const COLUMN_META: Record<BuiltinColumn, { icon: LucideIcon; right?: boolean; label: () => string }> = {
   title: { icon: Text, label: () => tGlobal`标题` },
   assignee: { icon: CircleDot, label: () => tGlobal`负责人` },
   status: { icon: Loader, label: () => tGlobal`状态` },
@@ -1319,7 +1485,7 @@ export function typeLabel(type: PropertyType) {
   }
 }
 
-function statusGroupLabel(g: StatusGroup) {
+export function statusGroupLabel(g: StatusGroup) {
   switch (g) {
     case "todo":
       return tGlobal`未开始`;
@@ -1954,13 +2120,26 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
   useEffect(() => {
     if (scroller.current) scroller.current.scrollLeft = 0;
   }, [ctx.space]);
+  // 每组显示出来的行（折叠的组没有）；Shift 点勾选框时按这个顺序勾一段
+  const shown = groups.map((g) => ({
+    g,
+    shut: collapsed.has(g.key),
+    list: collapsed.has(g.key)
+      ? []
+      : ctx.subItems === "nested"
+        ? nestRows(g.tasks, expanded)
+        : g.tasks.map((task) => ({ task, level: 0, kids: 0 })),
+  }));
+  const order = shown.flatMap((x) => x.list.map((r) => r.task._id));
+  const gutter = ctx.grid.gutter;
+  // 左边留出勾选框那一格（像 Notion，勾选框在标题左边的页边上），标题列仍和上面的标题对齐
+  const inset = { paddingLeft: 8 + gutter };
   return (
-    <div ref={scroller} className="-mx-2 flex-1 overflow-x-auto pb-6">
+    <div ref={scroller} className={cn("flex-1 overflow-x-auto pb-6", gutter ? "-mr-2 max-sm:-ml-2 sm:-ml-9" : "-mx-2")}>
       <div role="table" className="min-w-max">
         {/* 不分组时表头只在最上面；分组时每组下面各有一行表头（像 Notion） */}
-        {(group === "none" || groups.length === 0) && <HeaderRow ctx={ctx} />}
-        {groups.map((g) => {
-          const shut = collapsed.has(g.key);
+        {(group === "none" || groups.length === 0) && <HeaderRow ctx={ctx} ids={rows.map((r) => r._id)} />}
+        {shown.map(({ g, shut, list }) => {
           return (
             <div key={g.key} role="rowgroup">
               {group !== "none" && (
@@ -1970,6 +2149,7 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
                   onClick={() => toggle(g.key)}
                   // 横向滚动时组名留在左边
                   className="sticky left-0 flex items-center gap-2 px-2 pb-1 pt-5 text-sm"
+                  style={inset}
                 >
                   <ChevronDown
                     size={14}
@@ -1979,13 +2159,16 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
                   <span className="font-mono text-xs text-ink-3">{g.tasks.length}</span>
                 </button>
               )}
-              {!shut && group !== "none" && <HeaderRow ctx={ctx} />}
-              {!shut &&
-                (ctx.subItems === "nested"
-                  ? nestRows(g.tasks, expanded).map(({ task, level, kids }) => (
-                      <TaskRow key={task._id} ctx={ctx} task={task} nest={{ level, kids, open: expanded.has(task._id), onToggle: () => toggleRow(task._id) }} />
-                    ))
-                  : g.tasks.map((task) => <TaskRow key={task._id} ctx={ctx} task={task} />))}
+              {!shut && group !== "none" && <HeaderRow ctx={ctx} ids={g.tasks.map((x) => x._id)} />}
+              {list.map(({ task, level, kids }) => (
+                <TaskRow
+                  key={task._id}
+                  ctx={ctx}
+                  task={task}
+                  order={order}
+                  nest={ctx.subItems === "nested" ? { level, kids, open: expanded.has(task._id), onToggle: () => toggleRow(task._id) } : undefined}
+                />
+              ))}
               {!shut && <AddRow ctx={ctx} group={group} groupKey={g.key} />}
               {!shut && <CalcRow ctx={ctx} tasks={g.tasks} />}
             </div>
@@ -1993,7 +2176,7 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
         })}
         {groups.length === 0 && (
           <>
-            <p className="px-2 pb-2 pt-6 text-sm text-ink-3">
+            <p className="px-2 pb-2 pt-6 text-sm text-ink-3" style={inset}>
               <Trans>这个视图里没有任务。</Trans>
             </p>
             <AddRow ctx={ctx} group="none" groupKey="" />
@@ -2014,10 +2197,27 @@ function TimelineView({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: Gro
   return <Timeline groups={groups} today={ctx.today} onUpdate={(id, patch) => ctx.run(() => ctx.actions.update(id, patch))} onOpen={ctx.open} />;
 }
 
-/** 一行表头（列名 + 类型图标） */
-function HeaderRow({ ctx }: { ctx: Ctx }) {
+/** 一行表头（列名 + 类型图标）；最左边的勾选框 = 这一组全选 / 全不选 */
+function HeaderRow({ ctx, ids }: { ctx: Ctx; ids: string[] }) {
+  const { t } = useLingui();
+  const sel = ctx.select;
+  const picked = sel ? ids.filter((id) => sel.has(id)).length : 0;
+  const all = ids.length > 0 && picked === ids.length;
   return (
-    <div role="row" className="grid border-b border-line" style={{ gridTemplateColumns: ctx.grid.template }}>
+    <div role="row" className="group/head grid border-b border-line" style={{ gridTemplateColumns: ctx.grid.template }}>
+      {ctx.grid.gutter > 0 && (
+        <span role="columnheader" className={cn("flex items-center justify-center", ctx.grid.gutterSticky?.className)} style={ctx.grid.gutterSticky?.style}>
+          {sel && ids.length > 0 && (
+            <SelectBox
+              checked={all}
+              mixed={picked > 0 && !all}
+              label={all ? t`全部取消勾选` : t`全部勾选`}
+              onClick={() => sel.setMany(ids, !all)}
+              className={cn(picked === 0 && !sel.any && "opacity-0 group-hover/head:opacity-100 focus-visible:opacity-100")}
+            />
+          )}
+        </span>
+      )}
       {ctx.grid.visible.map((id) => (
         <Head key={id} ctx={ctx} col={id} />
       ))}
@@ -2155,6 +2355,7 @@ function CalcRow({ ctx, tasks }: { ctx: Ctx; tasks: Task[] }) {
   if (!ctx.grid.visible.some((id) => calc[id])) return null;
   return (
     <div role="row" className="grid" style={{ gridTemplateColumns: ctx.grid.template }}>
+      {ctx.grid.gutter > 0 && <span aria-hidden className={ctx.grid.gutterSticky?.className} style={ctx.grid.gutterSticky?.style} />}
       {ctx.grid.visible.map((id) => {
         const fn = calc[id];
         const value = fn ? calculate(tasks, id, fn, ctx.defs) : null;
@@ -2227,8 +2428,9 @@ function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: 
         type="button"
         onClick={() => setEditing(true)}
         className="flex min-h-9 w-full items-center border-b border-line/70 px-2 text-left text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink-2"
+        style={{ paddingLeft: 8 + ctx.grid.gutter }}
       >
-        <span className="sticky left-2 flex items-center gap-2">
+        <span className="sticky flex items-center gap-2" style={{ left: 8 + ctx.grid.gutter }}>
           <Plus size={14} />
           <Trans>新建</Trans>
         </span>
@@ -2236,7 +2438,7 @@ function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: 
     );
   }
   return (
-    <div className="flex min-h-9 items-center gap-2 border-b border-line/70 px-2">
+    <div className="flex min-h-9 items-center gap-2 border-b border-line/70 px-2" style={{ paddingLeft: 8 + ctx.grid.gutter }}>
       <Plus size={14} className="text-ink-3" />
       <input
         autoFocus
@@ -2430,9 +2632,12 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
 
 type Nest = { level: number; kids: number; open: boolean; onToggle: () => void };
 
-function TaskRow({ ctx, task, nest }: { ctx: Ctx; task: Task; nest?: Nest }) {
+function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest; order?: string[] }) {
   const { t } = useLingui();
   const cells = useTaskCells(ctx, task);
+  const sel = ctx.select;
+  const picked = !!sel?.has(task._id);
+  const press = useLongPress(sel?.touch ? () => sel.toggle(task._id) : undefined);
   const cell = CELL;
   // 嵌套显示：标题前面缩进 + 展开箭头（有子任务时），旁边是子任务数
   const prefix = nest && (
@@ -2457,9 +2662,32 @@ function TaskRow({ ctx, task, nest }: { ctx: Ctx; task: Task; nest?: Nest }) {
   return (
     <div
       role="row"
-      className="group/row grid border-b border-line/70 transition-colors duration-150 hover:bg-fill"
+      aria-selected={sel ? picked : undefined}
+      data-selected={picked || undefined}
+      className="group/row grid border-b border-line/70 transition-colors duration-150 hover:bg-fill data-[selected]:bg-selected"
       style={{ gridTemplateColumns: ctx.grid.template }}
+      {...press.handlers}
+      onClickCapture={(e) => {
+        // 长按松手的那一下不算；手机上勾选了几行时（像 Notion 的选择模式）：点一行 = 勾上 / 取消，不打开格子
+        const longPressed = press.justFired();
+        if (!longPressed && !(sel?.touch && sel.any)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!longPressed) sel!.toggle(task._id);
+      }}
     >
+      {ctx.grid.gutter > 0 && (
+        <div role="cell" className={cn("flex items-center justify-center", ctx.grid.gutterSticky?.className)} style={ctx.grid.gutterSticky?.style}>
+          {sel && (
+            <SelectBox
+              checked={picked}
+              label={t`勾选`}
+              onClick={(e) => sel.toggle(task._id, e.shiftKey ? order : undefined)}
+              className={cn(!picked && !(sel.touch && sel.any) && "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100")}
+            />
+          )}
+        </div>
+      )}
       {ctx.grid.visible.map((id) => {
         const sticky = ctx.grid.sticky(id);
         if (isPropKey(id)) {
@@ -2484,6 +2712,76 @@ function TaskRow({ ctx, task, nest }: { ctx: Ctx; task: Task; nest?: Nest }) {
       })}
     </div>
   );
+}
+
+/** 勾选框（表格最左边那一格；mixed = 这一组勾了一部分） */
+function SelectBox({
+  checked,
+  mixed,
+  label,
+  onClick,
+  className,
+}: {
+  checked: boolean;
+  mixed?: boolean;
+  label: string;
+  onClick: (e: ReactMouseEvent) => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={mixed ? "mixed" : checked}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={cn(
+        "grid size-4 shrink-0 place-items-center rounded-sm border transition-[opacity,background-color,border-color] duration-150",
+        checked || mixed ? "border-accent bg-accent text-canvas" : "border-ink-3 bg-canvas hover:border-ink-2",
+        className,
+      )}
+    >
+      {checked ? <Check size={12} strokeWidth={3} /> : mixed ? <Minus size={12} strokeWidth={3} /> : null}
+    </button>
+  );
+}
+
+/** 手机上长按（约半秒）一行 = 勾上它，开始勾选；长按之后松手的那一下点击不算 */
+function useLongPress(onLong: (() => void) | undefined) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const fired = useRef(0);
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    start.current = null;
+  };
+  useEffect(() => cancel, []);
+  const handlers = {
+    onPointerDown: (e: ReactPointerEvent) => {
+      if (!onLong || e.pointerType !== "touch") return;
+      start.current = { x: e.clientX, y: e.clientY };
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        fired.current = Date.now();
+        navigator.vibrate?.(10);
+        onLong();
+      }, 450);
+    },
+    onPointerMove: (e: ReactPointerEvent) => {
+      // 手指动了（在滑动）就不算长按
+      if (start.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 8) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    // 长按时 iPhone 会弹出系统菜单（拷贝、查询…），勾选时不要
+    onContextMenu: (e: ReactMouseEvent) => {
+      if (onLong && Date.now() - fired.current < 1000) e.preventDefault();
+    },
+  };
+  /** 刚长按过：松手后的这一下点击要吞掉 */
+  return { handlers, justFired: () => Date.now() - fired.current < 700 };
 }
 
 /** 详情抽屉的标题：直接改名 */
@@ -2979,7 +3277,7 @@ function ViewTab({
   );
 }
 
-function StatusChip({ status, tag }: { status: Status; tag?: boolean }) {
+export function StatusChip({ status, tag }: { status: Status; tag?: boolean }) {
   return (
     <span className={tag ? cn(TAG, "gap-1.5") : "inline-flex items-center gap-1.5 text-sm text-ink-2"}>
       <span className={cn("size-2 rounded-full", STATUS_DOT[status])} />
@@ -2989,7 +3287,7 @@ function StatusChip({ status, tag }: { status: Status; tag?: boolean }) {
 }
 
 /** 状态分三组（像 Notion）：未开始 = 以后再说 / 待开始，进行中 = 进行中 / 卡住了，完成 = 完成 / 取消 */
-const STATUS_GROUPED: [StatusGroup, Status[]][] = [
+export const STATUS_GROUPED: [StatusGroup, Status[]][] = [
   ["todo", ["backlog", "pending"]],
   ["doing", ["in_progress", "blocked"]],
   ["done", ["done", "cancelled"]],

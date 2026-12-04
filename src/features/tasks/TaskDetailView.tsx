@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ResizableDrawer } from "@/components/ResizableDrawer";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Entry, type ActivityItem } from "@/features/activity/ActivityView";
 import { cn } from "@/lib/utils";
@@ -89,6 +89,17 @@ export function TaskDetailView({
             </>
           )}
         </div>
+        {panel?.onDelete && (
+          <button
+            type="button"
+            onClick={panel.onDelete}
+            aria-label={t`删除这个任务`}
+            title={t`删除这个任务（可以撤销）`}
+            className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-danger touch:size-9"
+          >
+            <Trash2 size={15} />
+          </button>
+        )}
         <button
           type="button"
           onClick={onClose}

@@ -6,6 +6,8 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  // 这一版是什么时候打包的：「⋯」菜单的「检查更新」里显示（src/lib/appUpdate.ts）
+  define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
     // 中英双语：Lingui 宏在编译时原生转换，.po 翻译文件导入时即时编译（见 CLAUDE.md「多语言」）

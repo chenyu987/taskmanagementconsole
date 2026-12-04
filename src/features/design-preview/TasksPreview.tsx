@@ -125,8 +125,9 @@ function derive(base: Seed[], deps: { id: string; from: string; to: string }[], 
   };
   const treeRef = (n: TreeNode) => ({ _id: n._id, title: n.title, type: n.type, status: n.status });
   return base.map((t, i) => {
-    const dependsOn = deps.filter((d) => d.from === t._id).map((d) => ref(d.to, d.id));
-    const blocking = deps.filter((d) => d.to === t._id).map((d) => ref(d.from, d.id));
+    // 另一端删掉了（示例页的删除只藏这一行）的连线不显示，和服务端一样
+    const dependsOn = deps.filter((d) => d.from === t._id && byId.has(d.to)).map((d) => ref(d.to, d.id));
+    const blocking = deps.filter((d) => d.to === t._id && byId.has(d.from)).map((d) => ref(d.from, d.id));
     const parent = nodes.get(parentOf(t));
     const anc = ancestors(nodes, t._id);
     const projectId = [...anc].reverse().find((a) => nodes.get(a)?.type === "project");
@@ -202,6 +203,7 @@ export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }
   const [workspaces, setWorkspaces] = useState(data.workspaces);
   const [levelNames, setLevelNames] = useState(data.levelNames);
 
+  const [trash] = useState(() => new Map<string, Seed>());
   const actions: TasksActions = {
     update: async (id, patch: TaskPatch) => {
       setRows((rs) =>
@@ -236,6 +238,18 @@ export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }
     },
     move: async (id, parentId) => {
       setRows((rs) => rs.map((r) => (r._id === id ? { ...r, parentId, project: undefined } : r)));
+    },
+    // 示例页的删除：先藏起来，撤销时放回来（只删这一行，不管子节点）
+    remove: async (id) => {
+      setRows((rs) => {
+        const row = rs.find((r) => r._id === id);
+        if (row) trash.set(id, row);
+        return rs.filter((r) => r._id !== id);
+      });
+    },
+    restore: async (id) => {
+      const row = trash.get(id);
+      if (row) setRows((rs) => [row, ...rs]);
     },
     setAreas: async (id, areaIds) => {
       setRows((rs) => rs.map((r) => (r._id === id ? { ...r, areaIds } : r)));
