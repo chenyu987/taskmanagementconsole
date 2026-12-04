@@ -496,6 +496,10 @@ msgstr "删除这条线"
 msgid "删除选项 {0}"
 msgstr "删除选项 {0}"
 
+#: src/features/offline/UpdatePrompt.tsx
+msgid "刷新"
+msgstr "刷新"
+
 #: src/features/graph/DepsView.tsx
 msgid "加任务…"
 msgstr "加任务…"
@@ -1388,6 +1392,10 @@ msgstr "更改类型"
 msgid "月"
 msgstr "月"
 
+#: src/features/offline/UpdatePrompt.tsx
+msgid "有新版本"
+msgstr "有新版本"
+
 #: src/features/search/SearchPalette.tsx
 msgid "有笔记"
 msgstr "有笔记"
@@ -1633,6 +1641,10 @@ msgstr "移到这下面（换主上一层，连同下面的一起移动）"
 #: src/features/members/MembersView.tsx
 msgid "移除"
 msgstr "移除"
+
+#: src/features/offline/UpdatePrompt.tsx
+msgid "稍后再说"
+msgstr "稍后再说"
 
 #: src/features/tasks/TasksView.tsx
 msgid "空"

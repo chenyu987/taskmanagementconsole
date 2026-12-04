@@ -496,6 +496,10 @@ msgstr "Delete this line"
 msgid "删除选项 {0}"
 msgstr "Delete option {0}"
 
+#: src/features/offline/UpdatePrompt.tsx
+msgid "刷新"
+msgstr "Refresh"
+
 #: src/features/graph/DepsView.tsx
 msgid "加任务…"
 msgstr "Add task…"
@@ -1388,6 +1392,10 @@ msgstr "Change type"
 msgid "月"
 msgstr "Month"
 
+#: src/features/offline/UpdatePrompt.tsx
+msgid "有新版本"
+msgstr "A new version is available"
+
 #: src/features/search/SearchPalette.tsx
 msgid "有笔记"
 msgstr "Has a note"
@@ -1633,6 +1641,10 @@ msgstr "Move under this (changes the main parent; everything below moves too)"
 #: src/features/members/MembersView.tsx
 msgid "移除"
 msgstr "Remove"
+
+#: src/features/offline/UpdatePrompt.tsx
+msgid "稍后再说"
+msgstr "Later"
 
 #: src/features/tasks/TasksView.tsx
 msgid "空"

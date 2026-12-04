@@ -6,6 +6,7 @@ import { ConvexReactClient } from "convex/react";
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { UpdatePrompt } from "@/features/offline/UpdatePrompt";
 import { authClient } from "@/lib/auth-client";
 import { activateLocale, detectLocale, i18n } from "@/lib/i18n";
 import "./fonts.css";
@@ -46,6 +47,7 @@ createRoot(document.getElementById("root")!).render(
     ) : (
       <ConvexBetterAuthProvider client={convex} authClient={authClient}>
         <App />
+        <UpdatePrompt />
       </ConvexBetterAuthProvider>
     )}
     </I18nProvider>
