@@ -73,7 +73,7 @@ export function TaskDetailView({
       {/* 点抽屉外面（左边的表格 / 大纲）只是关掉抽屉，这一下不会点到下面的东西；透明，不变暗 */}
       <div aria-hidden className="fixed inset-0 z-30" onClick={onClose} />
       <ResizableDrawer kind="detail" defaultWidth={672} label={t`任务详情`} onClose={onClose}>
-      <header className="flex items-start gap-3 border-b border-line px-6 pb-4 pt-6">
+      <header className="flex items-start gap-3 border-b border-line px-4 pb-4 pt-5 sm:px-6 sm:pt-6">
         <div className="min-w-0 flex-1">
           {panel ? (
             <h2 className="flex">{panel.title}</h2>
@@ -93,13 +93,13 @@ export function TaskDetailView({
           type="button"
           onClick={onClose}
           aria-label={t`关闭`}
-          className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+          className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink touch:size-9"
         >
           <X size={16} />
         </button>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-6 py-5">
+      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
         {panel && (
           <section aria-label={t`属性`} className="-mx-2 mb-8">
             {panel.properties}

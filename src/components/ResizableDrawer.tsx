@@ -6,13 +6,14 @@ import { cn } from "@/lib/utils";
  * 右侧抽屉（任务详情、笔记、编辑视图）：左边缘可以拖动调整宽度（LYC 2026-12-04）。
  * 学 Notion 的侧边预览：拖动边缘调整大小，点一下边缘（没拖）关闭，⌘\ / Ctrl+\ 也关闭。
  * 宽度存在这台设备上（每种抽屉一份），键盘聚焦后左右方向键每次 32px。
- * 窄屏上不超过屏幕宽度。
+ * 手机上占满整屏，左边缘不能拖（拖不了也没地方拖），关闭用抽屉里的关闭按钮。
  */
 const KEY = "tasktree.drawerWidth:";
 const MIN = 360;
 const STEP = 32;
 
-const maxWidth = () => Math.max(MIN, window.innerWidth - 80);
+// 手机竖屏（窄于 640px）占满整屏，宽屏留 80px 看得到下面的表格
+const maxWidth = () => (window.innerWidth < 640 ? window.innerWidth : Math.max(MIN, window.innerWidth - 80));
 const clamp = (w: number) => Math.round(Math.min(maxWidth(), Math.max(MIN, w)));
 
 function load(kind: string, fallback: number) {
@@ -111,7 +112,7 @@ export function ResizableDrawer({
           }
         }}
         className={cn(
-          "absolute inset-y-0 -left-1.5 z-10 w-3 cursor-col-resize touch-none outline-none",
+          "absolute inset-y-0 -left-1.5 z-10 w-3 cursor-col-resize max-sm:hidden touch-none outline-none",
           "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:-translate-x-1/2 after:transition-colors after:duration-150",
           "hover:after:bg-ink-3 focus-visible:after:bg-accent",
           active && "after:bg-accent hover:after:bg-accent",

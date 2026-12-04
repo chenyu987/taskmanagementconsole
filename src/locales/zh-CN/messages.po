@@ -17,6 +17,7 @@ msgstr "· {pending} 个任务的修改等联网后同步"
 #: src/features/search/SearchPalette.tsx
 #: src/features/tasks/Calendar.tsx
 #: src/features/tasks/TaskDetailView.tsx
+#: src/features/tasks/TasksView.tsx
 #: src/features/tasks/Timeline.tsx
 msgid "（无标题）"
 msgstr "（无标题）"

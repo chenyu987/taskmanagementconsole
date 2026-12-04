@@ -264,7 +264,7 @@ export function OutlineView({
   };
 
   return (
-    <main className="mx-auto max-w-3xl px-6 pb-32 pt-16">
+    <main className="mx-auto max-w-3xl px-4 pb-32 pt-8 sm:px-6 sm:pt-16">
       <header className="flex items-baseline justify-between gap-6">
         <nav className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm text-ink-3" aria-label={t`位置`}>
           {rootId !== topId && (
@@ -295,7 +295,8 @@ export function OutlineView({
             type="button"
             onClick={() => setShowKeys((v) => !v)}
             aria-expanded={showKeys}
-            className="transition-colors duration-150 hover:text-ink"
+            // 手机上没有键盘快捷键
+            className="transition-colors duration-150 hover:text-ink touch:hidden"
           >
             <Trans>快捷键</Trans>
           </button>
@@ -537,7 +538,8 @@ function OutlineRow({
         onClick={() => ops.setCollapsed(row, !node.collapsed)}
         className={cn(
           "grid h-7 w-5 shrink-0 place-items-center text-ink-3 opacity-0 transition-[opacity,color] duration-150 hover:text-ink",
-          hasChildren && "group-hover/row:opacity-100",
+          // 手机上没有悬停：有子项的一直显示折叠箭头
+          hasChildren && "group-hover/row:opacity-100 touch:opacity-100",
         )}
       >
         <ChevronRight
@@ -622,7 +624,8 @@ function OutlineRow({
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((v) => !v)}
             className={cn(
-              "grid size-6 place-items-center rounded-sm opacity-0 transition-[opacity,color] duration-150 hover:text-ink group-hover/row:opacity-100",
+              // 手机上：正在编辑的那一行显示「⋯」
+              "grid size-6 place-items-center rounded-sm opacity-0 transition-[opacity,color] duration-150 hover:text-ink group-focus-within/row:opacity-100 group-hover/row:opacity-100",
               menuOpen && "opacity-100",
             )}
           >

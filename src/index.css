@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* 手机、平板（没有鼠标悬停）：悬停才出现的按钮要一直显示，用 touch:opacity-100 */
+@custom-variant touch (@media (hover: none) and (pointer: coarse));
+
 /*
  * Design tokens —— 全站只能用这里定义的值（见 DESIGN.md）。
  * 字体 2026-11-25 定稿：正文 / 数字用方案 A（Geist + 系统中文黑体），标题用方案 C（Fraunces + 思源宋体）。
@@ -70,6 +73,19 @@ html {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "tnum";
+  /* 手机上点按钮不闪一块灰底（按下反馈用各自的 hover / active 样式） */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* iPhone 上输入框字号小于 16px 时，一点进去整页会自动放大，回不去；手机上输入框统一 16px */
+@media (hover: none) and (pointer: coarse) {
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: max(16px, 1em);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

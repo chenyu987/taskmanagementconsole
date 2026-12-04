@@ -4,6 +4,7 @@ import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Ca
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
+import { isNarrow, isTouch } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import {
   AI_ASSIGNEE,
@@ -945,10 +946,10 @@ export function TasksView({
   }, [tasks, saved, preset, spaces, today, layout.sort, layout.subItems, defs, presetEnv]);
 
   return (
-    <main className="flex min-h-dvh flex-col px-6 py-10 md:px-10">
+    <main className="flex min-h-dvh flex-col px-4 pb-10 pt-5 sm:px-6 sm:pt-10 md:px-10">
       <header className="mb-6">
-        {nav && <div className="mb-6">{nav}</div>}
-        <div className="mb-5 flex items-center gap-3">
+        {nav && <div className="mb-4 sm:mb-6">{nav}</div>}
+        <div className="mb-3 flex items-center gap-3 sm:mb-5">
           {onBack && (
             <button
               type="button"
@@ -965,7 +966,10 @@ export function TasksView({
         </div>
         {/* 像 Notion：一条横线上左边是视图标签（选中的下面有一道线），右边是这个视图的操作和空间筛选 */}
         <div className="flex flex-wrap items-end gap-x-4 border-b border-line">
-          <nav className="-mb-px flex flex-wrap items-end" aria-label={t`视图`}>
+          <nav
+            className="-mb-px flex items-end max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0 sm:flex-wrap"
+            aria-label={t`视图`}
+          >
             {shownPresets.map((p) => (
               <ViewTab
                 key={p.id}
@@ -1281,8 +1285,9 @@ function useColumnWidths(saved: ColumnWidths | undefined, onSave: ((w: Record<st
   const [local, setLocal] = useState<Record<string, number | null>>({});
   const width = (id: ColumnId) => {
     const l = local[id];
-    if (l === null) return defaultWidth(id, defs);
-    return l ?? saved?.[id] ?? defaultWidth(id, defs);
+    const w = l === null ? defaultWidth(id, defs) : (l ?? saved?.[id] ?? defaultWidth(id, defs));
+    // 手机竖屏：标题列最多占屏幕的 55%，右边的负责人、状态能露出来（横着滑看更多）
+    return id === "title" && isNarrow() ? Math.min(w, Math.max(160, Math.round(window.innerWidth * 0.55))) : w;
   };
   const set = (id: ColumnId, w: number | null) => setLocal((cur) => ({ ...cur, [id]: w === null ? null : clampWidth(w) }));
   const commit = (id: ColumnId, w: number | null) => {
@@ -2308,6 +2313,20 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
     title: [
       cell,
       <>
+      {ctx.open && isTouch() ? (
+        // 手机上（像 Notion）：点标题打开详情，在详情里改标题；不然一点就弹键盘
+        <button
+          type="button"
+          onClick={() => ctx.open!(task._id)}
+          className={cn(
+            "min-w-0 flex-1 truncate py-1 text-left text-ink",
+            task.status === "done" && "text-ink-2",
+            task.status === "cancelled" && "text-ink-3",
+          )}
+        >
+          {task.title || <span className="text-ink-3">{t`（无标题）`}</span>}
+        </button>
+      ) : (
       <TextCell
         value={task.title}
         ariaLabel={t`标题`}
@@ -2315,6 +2334,7 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
         // 表格里不放勾选框（LYC 要求，和 Notion 一样），完成看「状态」列；文字不划线，只淡一档（DESIGN.md「完成状态」）
         className={cn("text-ink", task.status === "done" && "text-ink-2", task.status === "cancelled" && "text-ink-3")}
       />
+      )}
       {ctx.open && (
         <button
           type="button"
@@ -2324,7 +2344,7 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
           className={cn(
             "grid size-6 shrink-0 place-items-center rounded-sm text-ink-3 transition-opacity duration-150 hover:bg-line/60 hover:text-ink focus-visible:opacity-100",
             // 有笔记时一直显示笔记图标（像 Notion 的页面图标），没有时悬停才出现
-            !task.hasNote && "opacity-0 group-hover/row:opacity-100",
+            !task.hasNote && "opacity-0 group-hover/row:opacity-100 touch:hidden",
           )}
         >
           {task.hasNote ? <FileText size={14} /> : <PanelRightOpen size={14} />}
@@ -2955,7 +2975,7 @@ function ViewTab({
           onSelect();
           open();
         }}
-        className={cn(tabClass(active), "inline-flex max-w-44 items-center gap-1")}
+        className={cn(tabClass(active), "inline-flex max-w-44 items-center gap-1 whitespace-nowrap")}
       >
         <span className="truncate">{viewName || t`未命名视图`}</span>
         {active && actions && <ChevronDown size={12} className="shrink-0 text-ink-3" />}

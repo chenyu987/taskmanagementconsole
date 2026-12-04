@@ -19,7 +19,7 @@ export function NoteDrawer({ title, onClose, children }: { title: string; onClos
       {/* 点抽屉外面（左边的表格 / 大纲）只是关掉抽屉，这一下不会点到下面的东西；透明，不变暗 */}
       <div aria-hidden className="fixed inset-0 z-30" onClick={onClose} />
       <ResizableDrawer kind="detail" defaultWidth={672} label={t`笔记`} onClose={onClose}>
-      <header className="flex items-start gap-3 border-b border-line px-6 pb-4 pt-6">
+      <header className="flex items-start gap-3 border-b border-line px-4 pb-4 pt-5 sm:px-6 sm:pt-6">
         <div className="min-w-0 flex-1">
           <p className="text-xs text-ink-3">
             <Trans>笔记</Trans>
@@ -30,12 +30,12 @@ export function NoteDrawer({ title, onClose, children }: { title: string; onClos
           type="button"
           onClick={onClose}
           aria-label={t`关闭`}
-          className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+          className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink touch:size-9"
         >
           <X size={16} />
         </button>
       </header>
-      <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">{children}</div>
       </ResizableDrawer>
     </>
   );

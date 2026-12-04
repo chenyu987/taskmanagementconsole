@@ -237,7 +237,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
     say(t`已自动排版`, () => void run(actions.saveLayouts(prev)));
   };
 
-  const btn = "flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent";
+  const btn = "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent";
   const tab = (on: boolean) => cn("rounded-sm px-2 py-1 text-sm transition-colors duration-150", on ? "bg-fill text-ink" : "text-ink-3 hover:text-ink");
   const loading = nodes === undefined || links === undefined || !positions;
 
@@ -245,7 +245,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
     <StyleCtx value={{ style, spaces: workspaces.map((w) => w._id), assignees }}>
     <ShowSpace value={multi ? wsName : null}>
       <main className="flex h-dvh flex-col">
-        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pb-3 pt-6">
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-3 pt-4 sm:px-6 sm:pt-6">
           <button
             type="button"
             onClick={onBack}
@@ -286,11 +286,15 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
             <StyleMenu style={style} onChange={onStyle} />
             <button type="button" className={btn} onClick={resetLayout} disabled={!shown.some((n) => manual.has(n._id))} title={t`去掉手动拖过的位置，回到自动排版`}>
               <LayoutGrid size={14} />
-              <Trans>自动排版</Trans>
+              <span className="max-sm:sr-only">
+                <Trans>自动排版</Trans>
+              </span>
             </button>
             <button type="button" className={btn} onClick={() => void flow.fitView({ padding: 48, maxZoom: 1.1, duration: 200 })} title={t`整张图放进窗口`}>
               <Maximize size={14} />
-              <Trans>适应窗口</Trans>
+              <span className="max-sm:sr-only">
+                <Trans>适应窗口</Trans>
+              </span>
             </button>
           </div>
         </header>

@@ -17,6 +17,7 @@ msgstr "· changes to {pending} tasks will sync when you're back online"
 #: src/features/search/SearchPalette.tsx
 #: src/features/tasks/Calendar.tsx
 #: src/features/tasks/TaskDetailView.tsx
+#: src/features/tasks/TasksView.tsx
 #: src/features/tasks/Timeline.tsx
 msgid "（无标题）"
 msgstr "(untitled)"
