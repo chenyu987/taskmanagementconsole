@@ -640,6 +640,10 @@ msgstr "回到今天"
 msgid "回车建好；现在只有你能看到，去「空间与成员」邀请别人"
 msgstr "回车建好；现在只有你能看到，去「空间与成员」邀请别人"
 
+#: src/features/home/AppNav.tsx
+msgid "图"
+msgstr "图"
+
 #: src/features/graph/StyleMenu.tsx
 msgid "图的样式"
 msgstr "图的样式"
@@ -1370,6 +1374,7 @@ msgstr "晚于"
 msgid "曲线"
 msgstr "曲线"
 
+#: src/features/home/AppNav.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "更多"
 msgstr "更多"
@@ -1992,6 +1997,10 @@ msgstr "隐藏"
 #: src/features/tasks/TasksView.tsx
 msgid "隐藏的属性"
 msgstr "隐藏的属性"
+
+#: src/features/home/AppNav.tsx
+msgid "页面"
+msgstr "页面"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx

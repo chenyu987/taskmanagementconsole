@@ -2,7 +2,7 @@
 
 [English](./export-format.en.md) · **中文**（两版同步更新）
 
-首页右上角「导出 JSON」下载 `life-os-export-YYYY-MM-DD.json`，内容是**当前账号能看到的全部数据**（`convex/exportData.ts` 的 `all`）。cxuq 导出时只有 EverHarvest，`tests/personalIsolation.test.ts` 有用例。回收站里的节点不导出。
+右上角「⋯」菜单里的「导出 JSON」下载 `tasktree-export-YYYY-MM-DD.json`，内容是**当前账号能看到的全部数据**（`convex/exportData.ts` 的 `all`）。cxuq 导出时只有 EverHarvest，`tests/personalIsolation.test.ts` 有用例。回收站里的节点不导出。
 
 ## 版本
 

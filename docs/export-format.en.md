@@ -2,7 +2,7 @@
 
 **English** · [中文](./export-format.md) (both versions kept in sync)
 
-"Export JSON" at the top right of the home page downloads `life-os-export-YYYY-MM-DD.json`: **everything the signed-in account can see** (`all` in `convex/exportData.ts`). cxuq's export contains only EverHarvest; `tests/personalIsolation.test.ts` covers this. Nodes in the trash are not exported.
+"Export JSON" in the "⋯" menu at the top right downloads `tasktree-export-YYYY-MM-DD.json`: **everything the signed-in account can see** (`all` in `convex/exportData.ts`). cxuq's export contains only EverHarvest; `tests/personalIsolation.test.ts` covers this. Nodes in the trash are not exported.
 
 ## Version
 

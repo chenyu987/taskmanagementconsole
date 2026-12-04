@@ -640,6 +640,10 @@ msgstr "Today"
 msgid "回车建好；现在只有你能看到，去「空间与成员」邀请别人"
 msgstr "Press Enter to create. Only you can see it for now; invite people in Spaces & members"
 
+#: src/features/home/AppNav.tsx
+msgid "图"
+msgstr "Graphs"
+
 #: src/features/graph/StyleMenu.tsx
 msgid "图的样式"
 msgstr "Diagram style"
@@ -1370,6 +1374,7 @@ msgstr "after"
 msgid "曲线"
 msgstr "Curved"
 
+#: src/features/home/AppNav.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "更多"
 msgstr "More"
@@ -1992,6 +1997,10 @@ msgstr "Hide"
 #: src/features/tasks/TasksView.tsx
 msgid "隐藏的属性"
 msgstr "Hidden"
+
+#: src/features/home/AppNav.tsx
+msgid "页面"
+msgstr "Pages"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
