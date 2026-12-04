@@ -63,7 +63,7 @@ export default function TodayPreview() {
       onToggleDone={toggle}
       nav={
         // 和真首页（Home.tsx）一样的右上角导航；导出用样例数据
-        <>
+        <div className="flex flex-wrap justify-end gap-x-5 gap-y-2 pt-5 sm:pt-0">
           <a href="?preview=tasks" className={NAV_LINK}>
             <Trans context="page">任务</Trans>
           </a>
@@ -84,7 +84,7 @@ export default function TodayPreview() {
           </a>
           <ExportButtonView className={NAV_LINK} load={async () => ({ format: "taskmanagementconsole-export", version: 1, sample: true })} />
           <LocaleSwitch />
-        </>
+        </div>
       }
     />
   );

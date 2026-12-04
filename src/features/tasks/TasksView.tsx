@@ -946,9 +946,10 @@ export function TasksView({
   }, [tasks, saved, preset, spaces, today, layout.sort, layout.subItems, defs, presetEnv]);
 
   return (
-    <main className="flex min-h-dvh flex-col px-4 pb-10 pt-5 sm:px-6 sm:pt-10 md:px-10">
-      <header className="mb-6">
-        {nav && <div className="mb-4 sm:mb-6">{nav}</div>}
+    <main className={cn("flex min-h-dvh flex-col px-4 pb-10 sm:px-6 sm:pt-10 md:px-10", !nav && "pt-5")}>
+      {/* 导航放在 header 外面：手机上它钉在屏幕最上面（sticky 要 main 的直接子元素才钉得住） */}
+      {nav}
+      <header className={cn("mb-6", nav && "mt-3 sm:mt-6")}>
         <div className="mb-3 flex items-center gap-3 sm:mb-5">
           {onBack && (
             <button

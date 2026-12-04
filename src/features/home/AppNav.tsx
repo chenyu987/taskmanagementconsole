@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation } from "convex/react";
 import { ChevronDown, Download, Ellipsis, Languages, LogOut, Search, ScrollText, Users } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../../convex/_generated/api";
 import { ExportButton } from "@/features/export/ExportButton";
 import { MENU_ITEM, Popover } from "@/features/tasks/Popover";
@@ -16,12 +16,21 @@ import { cn } from "@/lib/utils";
  * 左边只放常去的几页：任务、今天、大纲、图（思维导图 / 树状图 / 依赖图收进一个下拉）；
  * 右边是搜索（⌘K）和「⋯」菜单（变更记录、空间与成员、导出 JSON、语言、退出）。
  * 当前页高亮，不再「是哪页就不显示哪页」。
+ * 手机上（窄屏）钉在屏幕最上面，实底不透明；往下滚了才出现底下一条细线，内容不会从它下面透出来显得糊（LYC 2026-12-04）。
+ * 放它的页面要把它放成 main 的直接子元素，main 在手机上顶部不留内边距。
  */
 export function AppNav({ current }: { current: "tasks" | "today" }) {
   const { t } = useLingui();
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+  const scrolled = useScrolled();
   return (
-    <div className="flex w-full items-center justify-between gap-4">
+    <div
+      className={cn(
+        "flex w-full items-center justify-between gap-4",
+        "max-sm:sticky max-sm:top-0 max-sm:z-20 max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] max-sm:border-b max-sm:bg-canvas max-sm:px-4 max-sm:py-2 max-sm:transition-colors max-sm:duration-150",
+        scrolled ? "max-sm:border-line" : "max-sm:border-transparent",
+      )}
+    >
       <nav aria-label={t`页面`} className="-ml-2 flex items-center gap-0.5">
         <Tab href="#/" active={current === "tasks"}>
           <Trans context="page">任务</Trans>
@@ -46,6 +55,18 @@ export function AppNav({ current }: { current: "tasks" | "today" }) {
       </div>
     </div>
   );
+}
+
+/** 页面往下滚了没有（手机上导航栏下面要不要画线） */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 4);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  return scrolled;
 }
 
 /** 导航里每一项：文字按钮，悬停有底色 */
