@@ -58,10 +58,6 @@ msgid "{base} 副本"
 msgstr "{base} 副本"
 
 #: src/features/tasks/TasksView.tsx
-msgid "{count} 列已隐藏"
-msgstr "{count} 列已隐藏"
-
-#: src/features/tasks/TasksView.tsx
 msgid "{days} 天前"
 msgstr "{days} 天前"
 

@@ -345,51 +345,6 @@ function SubItemsPicker({ value, onPick }: { value: SubItems | undefined; onPick
   );
 }
 
-/** 工具栏上的「N 列已隐藏」：点开可以把隐藏的列一列列显示回来 */
-function HiddenColumns({ hidden, label, onShow }: { hidden: ColumnId[]; label: (c: ColumnId) => string; onShow: (cols: ColumnId[]) => void }) {
-  const { t } = useLingui();
-  const [open, setOpen] = useState(false);
-  const count = hidden.length;
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        aria-label={t`${count} 列已隐藏`}
-        title={t`${count} 列已隐藏`}
-        className={cn(ICON_BTN, "w-auto gap-1 px-1.5")}
-      >
-        <EyeOff size={14} />
-        <span className="font-mono text-xs">{count}</span>
-      </button>
-      {open && (
-        <Popover onClose={() => setOpen(false)} align="right">
-          {hidden.map((col) => (
-            <button key={col} type="button" role="menuitem" className={MENU_ITEM} onClick={() => onShow([col])}>
-              <span className="truncate">{label(col)}</span>
-              <Eye size={12} className="shrink-0 text-ink-3" />
-            </button>
-          ))}
-          <div className="my-1 h-px bg-line" />
-          <button
-            type="button"
-            role="menuitem"
-            className={MENU_ITEM}
-            onClick={() => {
-              setOpen(false);
-              onShow(hidden);
-            }}
-          >
-            <Trans>全部显示</Trans>
-          </button>
-        </Popover>
-      )}
-    </div>
-  );
-}
-
 /** 命名视图里「全部满足」的自定义属性「是」条件：新建任务时也带上（属性 id → 值） */
 function viewPropDefaults(v: SavedView | undefined, defs: PropDefs): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -1043,7 +998,6 @@ export function TasksView({
                 onMarkLogged={(ids) => ctx.run(() => Promise.all(ids.map((id) => actions.update(id, { logged: true }))))}
               />
             )}
-            {kind === "table" && onSaveLayouts && hiddenHere.length > 0 && <HiddenColumns hidden={hiddenHere} label={columnLabel} onShow={showColumns} />}
             {saved && onSaveViews && (
               <button type="button" onClick={() => setEditing(true)} aria-label={t`编辑视图`} title={t`编辑视图`} className={ICON_BTN}>
                 <SlidersHorizontal size={14} />
