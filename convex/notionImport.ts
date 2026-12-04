@@ -352,6 +352,8 @@ export const syncTasks = internalMutation({
         dueDate: v.optional(v.string()),
         completedDate: v.optional(v.string()),
         logged: v.optional(v.boolean()),
+        /** 成员邮箱，或 "ai" */
+        assignee: v.optional(v.string()),
       }),
     ),
     creates: v.array(
@@ -380,6 +382,16 @@ export const syncTasks = internalMutation({
         .withIndex("by_notionPageId", (q) => q.eq("notionPageId", id))
         .first();
 
+    async function memberAssignee(workspaceId: Id<"workspaces">, email: string) {
+      if (email === AI_ASSIGNEE) return AI_ASSIGNEE;
+      const m = await ctx.db
+        .query("memberships")
+        .withIndex("by_workspace_email", (q) => q.eq("workspaceId", workspaceId).eq("email", normalizeEmail(email)))
+        .first();
+      if (!m) throw new Error(`${email} is not a member of the task's space`);
+      return m.userId ?? `${INVITE_PREFIX}${m.email}`;
+    }
+
     let updated = 0;
     for (const u of updates) {
       const node = await byNotionId(u.notionId);
@@ -392,6 +404,7 @@ export const syncTasks = internalMutation({
       if (u.startDate !== undefined) patch.startDate = u.startDate;
       if (u.dueDate !== undefined) patch.dueDate = u.dueDate;
       if (u.logged !== undefined) patch.logged = u.logged;
+      if (u.assignee !== undefined) patch.assigneeId = await memberAssignee(node.workspaceId, u.assignee);
       if (u.status !== undefined) Object.assign(patch, applyStatusChange(node, u.status, now));
       if (u.completedDate !== undefined && (patch.status ?? node.status) === "done") patch.completedAt = noonUtc(u.completedDate);
       await ctx.db.patch(node._id, patch);
@@ -403,16 +416,7 @@ export const syncTasks = internalMutation({
     for (const c of creates) {
       if (await byNotionId(c.notionId)) continue;
       const parent = await spaceRoot(ctx, c.space);
-      let assigneeId: string | undefined;
-      if (c.assignee === AI_ASSIGNEE) assigneeId = AI_ASSIGNEE;
-      else if (c.assignee) {
-        const m = await ctx.db
-          .query("memberships")
-          .withIndex("by_workspace_email", (q) => q.eq("workspaceId", parent.workspaceId).eq("email", normalizeEmail(c.assignee!)))
-          .first();
-        if (!m) throw new Error(`${c.assignee} is not a member of the task's space`);
-        assigneeId = m.userId ?? `${INVITE_PREFIX}${m.email}`;
-      }
+      const assigneeId = c.assignee ? await memberAssignee(parent.workspaceId, c.assignee) : undefined;
       const last = await ctx.db
         .query("nodes")
         .withIndex("by_parent_sort", (q) => q.eq("parentId", parent._id))

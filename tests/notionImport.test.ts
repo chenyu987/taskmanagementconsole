@@ -173,7 +173,7 @@ describe("Notion 增量同步（notionImport.syncTasks）", () => {
 
     const args = {
       updates: [
-        { notionId: "t1", status: "done" as const, completedDate: "2026-12-01", logged: true },
+        { notionId: "t1", status: "done" as const, completedDate: "2026-12-01", logged: true, assignee: NEW },
         { notionId: "t2", status: "done" as const },
         { notionId: "missing", title: "x" },
       ],
@@ -185,7 +185,7 @@ describe("Notion 增量同步（notionImport.syncTasks）", () => {
     const rows = imported(await lyc.query(api.tasks.list, {}), ids);
     expect(rows.map((r) => r.title).sort()).toEqual(["一", "新的"]);
     const after = rows.find((r) => r.title === "一")!;
-    expect(after).toMatchObject({ status: "done", logged: true, dueDate: "2026-12-09", sortKey: one.sortKey, completedAt: Date.UTC(2026, 11, 1, 12) });
+    expect(after).toMatchObject({ status: "done", logged: true, assigneeId: `invite:${NEW}`, dueDate: "2026-12-09", sortKey: one.sortKey, completedAt: Date.UTC(2026, 11, 1, 12) });
     const created = rows.find((r) => r.title === "新的")!;
     expect(created).toMatchObject({ assigneeId: `invite:${NEW}`, status: "in_progress" });
     expect(created.parent?._id).toBe(ids.teamRoot);

@@ -3385,6 +3385,28 @@ function LinkPicker({ ctx, task, side, onClose }: { ctx: Ctx; task: Task; side: 
     onClose();
     if (parentId !== task.parent?._id) ctx.run(() => ctx.actions.move(task._id, parentId));
   };
+  // 去掉主上一层：有「同时服务于」的上一层就把第一个升成主上一层；没有就上移一层（挂到上一层的上一层）。
+  // 主上一层是空间根时没有更上面的地方可去（根的上面是别的空间或没有），不能去掉。
+  const parentOpt = task.parent ? options?.find((o) => o._id === task.parent!._id) : undefined;
+  const grandId = parentOpt?.ancestorIds.at(-1);
+  const promote = side === "parent" ? extras.find((x) => x.linkId) : undefined;
+  const removeMain =
+    side !== "parent" || !task.parent || !ctx.actions.move
+      ? undefined
+      : promote
+        ? () => {
+            onClose();
+            ctx.run(async () => {
+              await ctx.actions.move(task._id, promote._id);
+              await ctx.actions.removeDependency(promote.linkId!);
+            });
+          }
+        : grandId && options?.some((o) => o._id === grandId)
+          ? () => {
+              onClose();
+              ctx.run(() => ctx.actions.move(task._id, grandId));
+            }
+          : undefined;
   const current = (title: string, badge: ReactNode, onRemove?: () => void, key?: string) => (
     <div key={key} className="flex min-h-7 items-center gap-2 rounded-sm px-2 text-sm text-ink">
       <span className="min-w-0 flex-1 truncate">{title}</span>
@@ -3407,7 +3429,7 @@ function LinkPicker({ ctx, task, side, onClose }: { ctx: Ctx; task: Task; side: 
     <Popover onClose={onClose} wide>
       <p className="px-2 pb-1 pt-0.5 text-xs text-ink-3">{side === "parent" ? <Trans>上一层</Trans> : <Trans>下一层</Trans>}</p>
       {side === "parent"
-        ? task.parent && current(task.parent.title, mainBadge)
+        ? task.parent && current(task.parent.title, mainBadge, removeMain)
         : task.children.map((c) => current(c.title, mainBadge, undefined, c._id))}
       {extras.map((x) =>
         current(

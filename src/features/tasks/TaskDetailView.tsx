@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { ResizableDrawer } from "@/components/ResizableDrawer";
 import { X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Entry, type ActivityItem } from "@/features/activity/ActivityView";
@@ -71,11 +72,7 @@ export function TaskDetailView({
     <>
       {/* 点抽屉外面（左边的表格 / 大纲）只是关掉抽屉，这一下不会点到下面的东西；透明，不变暗 */}
       <div aria-hidden className="fixed inset-0 z-30" onClick={onClose} />
-      <aside
-      role="dialog"
-      aria-label={t`任务详情`}
-      className="fixed inset-y-0 right-0 z-30 flex w-full max-w-2xl flex-col bg-raised shadow-pop"
-    >
+      <ResizableDrawer kind="detail" defaultWidth={672} label={t`任务详情`} onClose={onClose}>
       <header className="flex items-start gap-3 border-b border-line px-6 pb-4 pt-6">
         <div className="min-w-0 flex-1">
           {panel ? (
@@ -204,7 +201,7 @@ export function TaskDetailView({
           </ol>
         )}
       </div>
-      </aside>
+      </ResizableDrawer>
     </>
   );
 }

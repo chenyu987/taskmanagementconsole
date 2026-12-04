@@ -369,6 +369,12 @@ msgstr "全部空间"
 msgid "关闭"
 msgstr "关闭"
 
+#: src/components/ResizableDrawer.tsx
+msgid "关闭：点击或 ⌘\\\n"
+"调整大小：拖动"
+msgstr "关闭：点击或 ⌘\\\n"
+"调整大小：拖动"
+
 #: src/features/tasks/TasksView.tsx
 msgid "内容太长了。"
 msgstr "内容太长了。"
@@ -1801,6 +1807,10 @@ msgstr "请让空间的所有者用你的登录邮箱邀请你。"
 #: src/features/tasks/TasksView.tsx
 msgid "调整列宽"
 msgstr "调整列宽"
+
+#: src/components/ResizableDrawer.tsx
+msgid "调整宽度"
+msgstr "调整宽度"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/graph/StyleMenu.tsx

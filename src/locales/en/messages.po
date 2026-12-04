@@ -369,6 +369,12 @@ msgstr "All spaces"
 msgid "关闭"
 msgstr "Close"
 
+#: src/components/ResizableDrawer.tsx
+msgid "关闭：点击或 ⌘\\\n"
+"调整大小：拖动"
+msgstr "Close: click or ⌘\\\n"
+"Resize: drag"
+
 #: src/features/tasks/TasksView.tsx
 msgid "内容太长了。"
 msgstr "That's too long."
@@ -1801,6 +1807,10 @@ msgstr "Ask a space owner to invite the email you signed in with."
 #: src/features/tasks/TasksView.tsx
 msgid "调整列宽"
 msgstr "Resize column"
+
+#: src/components/ResizableDrawer.tsx
+msgid "调整宽度"
+msgstr "Resize"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/graph/StyleMenu.tsx

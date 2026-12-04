@@ -1,6 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
+import { ResizableDrawer } from "@/components/ResizableDrawer";
 
 /**
  * 大纲里打开一项的长笔记：右侧抽屉，上面是这一项的标题，下面是笔记编辑器（children）。
@@ -17,11 +18,7 @@ export function NoteDrawer({ title, onClose, children }: { title: string; onClos
     <>
       {/* 点抽屉外面（左边的表格 / 大纲）只是关掉抽屉，这一下不会点到下面的东西；透明，不变暗 */}
       <div aria-hidden className="fixed inset-0 z-30" onClick={onClose} />
-      <aside
-      role="dialog"
-      aria-label={t`笔记`}
-      className="fixed inset-y-0 right-0 z-30 flex w-full max-w-2xl flex-col bg-raised shadow-pop"
-    >
+      <ResizableDrawer kind="detail" defaultWidth={672} label={t`笔记`} onClose={onClose}>
       <header className="flex items-start gap-3 border-b border-line px-6 pb-4 pt-6">
         <div className="min-w-0 flex-1">
           <p className="text-xs text-ink-3">
@@ -39,7 +36,7 @@ export function NoteDrawer({ title, onClose, children }: { title: string; onClos
         </button>
       </header>
       <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-      </aside>
+      </ResizableDrawer>
     </>
   );
 }

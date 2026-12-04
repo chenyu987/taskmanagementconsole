@@ -1,4 +1,5 @@
 import { t as tGlobal } from "@lingui/core/macro";
+import { ResizableDrawer } from "@/components/ResizableDrawer";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Plus, X } from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
@@ -93,7 +94,7 @@ export function ViewEditor({
     <>
     {/* 点抽屉外面（左边的表格）只是关掉编辑器，这一下不会点到下面的东西；透明，不变暗 */}
     <div aria-hidden className="fixed inset-0 z-30" onClick={onClose} />
-    <aside role="dialog" aria-label={t`编辑视图`} className="fixed inset-y-0 right-0 z-30 flex w-full max-w-lg flex-col bg-raised shadow-pop">
+    <ResizableDrawer kind="view" defaultWidth={512} label={t`编辑视图`} onClose={onClose}>
       <header className="flex items-center gap-3 border-b border-line px-6 py-4">
         <input
           value={view.name}
@@ -154,7 +155,7 @@ export function ViewEditor({
           <Trans>删除这个视图</Trans>
         </button>
       </footer>
-    </aside>
+    </ResizableDrawer>
     </>
   );
 }
