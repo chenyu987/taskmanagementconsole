@@ -345,51 +345,6 @@ function SubItemsPicker({ value, onPick }: { value: SubItems | undefined; onPick
   );
 }
 
-/** 工具栏上的「N 列已隐藏」：点开可以把隐藏的列一列列显示回来 */
-function HiddenColumns({ hidden, label, onShow }: { hidden: ColumnId[]; label: (c: ColumnId) => string; onShow: (cols: ColumnId[]) => void }) {
-  const { t } = useLingui();
-  const [open, setOpen] = useState(false);
-  const count = hidden.length;
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        aria-label={t`${count} 列已隐藏`}
-        title={t`${count} 列已隐藏`}
-        className={cn(ICON_BTN, "w-auto gap-1 px-1.5")}
-      >
-        <EyeOff size={14} />
-        <span className="font-mono text-xs">{count}</span>
-      </button>
-      {open && (
-        <Popover onClose={() => setOpen(false)} align="right">
-          {hidden.map((col) => (
-            <button key={col} type="button" role="menuitem" className={MENU_ITEM} onClick={() => onShow([col])}>
-              <span className="truncate">{label(col)}</span>
-              <Eye size={12} className="shrink-0 text-ink-3" />
-            </button>
-          ))}
-          <div className="my-1 h-px bg-line" />
-          <button
-            type="button"
-            role="menuitem"
-            className={MENU_ITEM}
-            onClick={() => {
-              setOpen(false);
-              onShow(hidden);
-            }}
-          >
-            <Trans>全部显示</Trans>
-          </button>
-        </Popover>
-      )}
-    </div>
-  );
-}
-
 /** 命名视图里「全部满足」的自定义属性「是」条件：新建任务时也带上（属性 id → 值） */
 function viewPropDefaults(v: SavedView | undefined, defs: PropDefs): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -965,10 +920,13 @@ export function TasksView({
             <Trans context="page">任务</Trans>
           </h1>
         </div>
-        {/* 像 Notion：一条横线上左边是视图标签（选中的下面有一道线），右边是这个视图的操作和空间筛选 */}
-        <div className="flex flex-wrap items-end gap-x-4 border-b border-line">
+        {/* 像 Notion：一条横线上左边是视图标签（选中的下面有一道线），右边是这个视图的操作和空间筛选；
+            标签多了不换行、横着滑，右边缘淡出，横线永远紧贴标签。
+            手机上放不下，操作和空间筛选放到横线下面靠右（LYC 2026-12-04）。 */}
+        <div className="sm:flex sm:items-end sm:gap-x-4 sm:border-b sm:border-line">
+        <div className="max-sm:border-b max-sm:border-line sm:min-w-0 sm:flex-1">
           <nav
-            className="-mb-px flex items-end max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0 sm:flex-wrap"
+            className="-mb-px flex items-end overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0 max-sm:-mx-4 max-sm:px-4 sm:pr-6 sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]"
             aria-label={t`视图`}
           >
             {shownPresets.map((p) => (
@@ -1012,7 +970,8 @@ export function TasksView({
               />
             )}
           </nav>
-          <div className="ml-auto flex items-center gap-1 pb-1.5">
+        </div>
+        <div className="flex items-center justify-end gap-1 max-sm:pt-2 sm:shrink-0 sm:pb-1.5">
             {!saved && onSaveLayouts && (layout.sort || layout.group) && (
               <button
                 type="button"
@@ -1043,7 +1002,6 @@ export function TasksView({
                 onMarkLogged={(ids) => ctx.run(() => Promise.all(ids.map((id) => actions.update(id, { logged: true }))))}
               />
             )}
-            {kind === "table" && onSaveLayouts && hiddenHere.length > 0 && <HiddenColumns hidden={hiddenHere} label={columnLabel} onShow={showColumns} />}
             {saved && onSaveViews && (
               <button type="button" onClick={() => setEditing(true)} aria-label={t`编辑视图`} title={t`编辑视图`} className={ICON_BTN}>
                 <SlidersHorizontal size={14} />
@@ -1052,7 +1010,7 @@ export function TasksView({
             {(workspaces.length > 1 || onCreateSpace) && (
               <SpacePicker workspaces={workspaces} value={spaces} onChange={setSpaces} onCreate={onCreateSpace} />
             )}
-          </div>
+        </div>
         </div>
       </header>
 
