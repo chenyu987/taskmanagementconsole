@@ -445,9 +445,9 @@ async function handle(c: Ctx, req: RpcRequest): Promise<Json | undefined> {
       return reply({
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "lifeos", version: "1.0.0" },
+        serverInfo: { name: "tasktree", version: "1.0.0" },
         instructions:
-          "LifeOS：LYC 的任务系统。一切都是节点（愿景 → 领域 → 项目 → 任务 → 要点），每个节点属于一个空间。先用 list_spaces / list_tasks / today 了解情况，再改。不要替用户编造状态、日期或优先级；不确定时先问用户。",
+          "TaskTree：LYC 的任务系统。一切都是节点（愿景 → 领域 → 项目 → 任务 → 要点），每个节点属于一个空间。先用 list_spaces / list_tasks / today 了解情况，再改。不要替用户编造状态、日期或优先级；不确定时先问用户。",
       });
     }
     case "ping":

@@ -31,33 +31,33 @@
 }
 
 /* 编辑区不要 BlockNote 默认的左右留白，和抽屉里其他内容左对齐（侧边拖动手柄放在左边距里） */
-.lifeos-note .bn-editor {
+.tasktree-note .bn-editor {
   padding-inline: 0;
   font-size: 0.875rem;
   line-height: 1.5rem;
 }
-.lifeos-note .bn-editor h1,
-.lifeos-note .bn-editor h2,
-.lifeos-note .bn-editor h3 {
+.tasktree-note .bn-editor h1,
+.tasktree-note .bn-editor h2,
+.tasktree-note .bn-editor h3 {
   font-weight: 600;
 }
 /* 标题按正文的字号阶梯，不用 BlockNote 默认的 3em / 2em */
-.lifeos-note .bn-block-content[data-content-type="heading"][data-level="1"] {
+.tasktree-note .bn-block-content[data-content-type="heading"][data-level="1"] {
   --level: 1.25rem;
 }
-.lifeos-note .bn-block-content[data-content-type="heading"][data-level="2"] {
+.tasktree-note .bn-block-content[data-content-type="heading"][data-level="2"] {
   --level: 1.125rem;
 }
-.lifeos-note .bn-block-content[data-content-type="heading"][data-level="3"] {
+.tasktree-note .bn-block-content[data-content-type="heading"][data-level="3"] {
   --level: 1rem;
 }
 
 /* 完成的待办：不划线，文字淡一档，勾选框用成功色（DESIGN.md「完成状态」） */
-.lifeos-note .bn-block-content[data-content-type="checkListItem"][data-checked="true"] .bn-inline-content {
+.tasktree-note .bn-block-content[data-content-type="checkListItem"][data-checked="true"] .bn-inline-content {
   text-decoration: none;
   color: var(--color-ink-2);
 }
-.lifeos-note .bn-block-content[data-content-type="checkListItem"] input[type="checkbox"] {
+.tasktree-note .bn-block-content[data-content-type="checkListItem"] input[type="checkbox"] {
   accent-color: var(--color-success);
 }
 

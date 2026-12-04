@@ -6,7 +6,7 @@ import { useMemo, useSyncExternalStore } from "react";
  * 记在这台设备上（localStorage），只有空间 id，不含内容。读的时候只留还在自己空间列表里的（被移出了就不算）。
  * 旧版本存的是单个 id，读出来当成只勾了这一个。
  */
-const KEY = "lifeos.currentSpace";
+const KEY = "tasktree.currentSpace";
 const listeners = new Set<() => void>();
 
 function read(): string {

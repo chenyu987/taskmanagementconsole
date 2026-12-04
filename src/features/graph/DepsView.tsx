@@ -175,7 +175,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
         id: e.id,
         source: e.source,
         target: e.target,
-        className: e.kind === "serves" ? "lifeos-serves" : undefined,
+        className: e.kind === "serves" ? "tasktree-serves" : undefined,
         type: edgeType(style),
         markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
         selected: e.id === selectedEdge,
@@ -295,7 +295,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
           </div>
         </header>
 
-        <div tabIndex={0} onKeyDown={onKeyDown} aria-label={t`依赖图`} className="lifeos-graph relative min-h-0 flex-1 outline-none">
+        <div tabIndex={0} onKeyDown={onKeyDown} aria-label={t`依赖图`} className="tasktree-graph relative min-h-0 flex-1 outline-none">
           {loading ? (
             <p className="px-6 text-sm text-ink-3">
               <Trans>正在加载…</Trans>
@@ -325,7 +325,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
               minZoom={0.2}
               maxZoom={2}
               proOptions={{ hideAttribution: true }}
-              className={mode === "serves" ? "lifeos-connect-serves" : undefined}
+              className={mode === "serves" ? "tasktree-connect-serves" : undefined}
               onEdgeClick={(_, e) => setSelectedEdge(e.id)}
               onPaneClick={() => setSelectedEdge(null)}
               onNodeDragStop={(_, node) => void run(actions.saveLayouts([{ nodeId: node.id, x: node.position.x, y: node.position.y }]))}
@@ -377,8 +377,8 @@ function DepNode({ data, selected }: NodeProps<DepNodeType>) {
         selected && "ring-2 ring-accent hover:ring-accent",
       )}
     >
-      <Handle type="target" position={Position.Left} className="lifeos-port" />
-      <Handle type="source" position={Position.Right} className="lifeos-port" />
+      <Handle type="target" position={Position.Left} className="tasktree-port" />
+      <Handle type="source" position={Position.Right} className="tasktree-port" />
       <div className="flex min-w-0 items-center gap-1.5">
         {n.status && (
           <span

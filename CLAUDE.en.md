@@ -8,7 +8,7 @@ This file records the project's philosophy, architecture, permission rules and k
 
 ## Philosophy
 
-This is LYC's long-term, self-maintained "Life OS": the task system for the EverHarvest team (a North American ski-ticket business), and also the home of LYC's life philosophy and private affairs.
+This is **TaskTree** (formerly LifeOS, renamed by LYC on 2026-12-04), LYC's long-term, self-maintained "life operating system": the task system for the EverHarvest team (a North American ski-ticket business), and also the home of LYC's life philosophy and private affairs.
 
 - **Everything is a node**, with unlimited depth: life state / vision → area → project → task → subtask → bullet → sub-bullet…
 - **Types are only labels**: vision / area / project / task / bullet / note can be changed at any time; a bullet can be promoted straight into a task.
@@ -208,7 +208,7 @@ Members and sign-in:
 
 ## PWA (2026-12-01)
 
-- Can be added to the home screen (iPhone: Safari Share → Add to Home Screen; Android: Install app) and opens full screen. The product name is **LifeOS** (home screen, browser tab, sign-in page; not translated in either language). The icon is a "node tree": one blue node branching into three child nodes, for "everything is a node" (LYC picked it from 4 options on 2026-12-01; `public/pwa-*.png`). Config is `VitePWA` in `vite.config.ts`; the iPhone meta tags are in `index.html`.
+- Can be added to the home screen (iPhone: Safari Share → Add to Home Screen; Android: Install app) and opens full screen. The product name is **TaskTree** (home screen, browser tab, sign-in page, MCP server name, exported .ics; not translated in either language; it was LifeOS before 2026-12-04, and device settings stored as `lifeos.*` are renamed to `tasktree.*` on first launch, see `src/lib/storageMigration.ts`). The icon is a "node tree": one blue node branching into three child nodes, for "everything is a node" (LYC picked it from 4 options on 2026-12-01; `public/pwa-*.png`). Config is `VitePWA` in `vite.config.ts`; the iPhone meta tags are in `index.html`.
 - The service worker only caches the frontend's own files (the app shell is precached; font slices are cached as they're used). Convex requests are never cached.
 - Recent data offline: while online, the Today view and the task table save their latest data to the device's localStorage (`src/lib/offlineSnapshot.ts`); with no network, `App.tsx` shows `OfflineApp` (read-only, with a banner saying when the data is from). Signing out clears the snapshot. Offline you can write long notes (see "Long notes") and edit task fields (see "Search, offline field edits, deleting spaces, calendar"); creating, moving and linking need a connection.
 

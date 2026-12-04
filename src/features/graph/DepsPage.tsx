@@ -8,7 +8,7 @@ import { useGraphStyle } from "./useGraphStyle";
 
 type NodeId = Id<"nodes">;
 const VIEW = "deps" as const;
-const EXTRA_KEY = "lifeos.deps.extra:";
+const EXTRA_KEY = "tasktree.deps.extra:";
 
 function loadExtra(key: string): string[] {
   try {

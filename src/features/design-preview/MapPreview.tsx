@@ -18,11 +18,11 @@ let counter = 0;
 
 /** 示例页的样式设置存在 localStorage（真页面存在 graph.style） */
 export function usePreviewStyle(): [GraphStyle, (s: GraphStyle) => void] {
-  const [style, setStyle] = useState(() => normalizeStyle(JSON.parse(localStorage.getItem("lifeos.preview.graphStyle") ?? "null")));
+  const [style, setStyle] = useState(() => normalizeStyle(JSON.parse(localStorage.getItem("tasktree.preview.graphStyle") ?? "null")));
   return [
     style,
     (s) => {
-      localStorage.setItem("lifeos.preview.graphStyle", JSON.stringify(s));
+      localStorage.setItem("tasktree.preview.graphStyle", JSON.stringify(s));
       setStyle(s);
     },
   ];

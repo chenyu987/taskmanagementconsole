@@ -38,7 +38,7 @@ describe("MCP 服务器", () => {
   test("握手：initialize、tools/list、不认识的方法", async () => {
     const { rpc, lycToken } = await withTokens();
     const init = await rpc(lycToken, "initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "t", version: "0" } });
-    expect(init.body.result).toMatchObject({ protocolVersion: "2025-03-26", serverInfo: { name: "lifeos" }, capabilities: { tools: {} } });
+    expect(init.body.result).toMatchObject({ protocolVersion: "2025-03-26", serverInfo: { name: "tasktree" }, capabilities: { tools: {} } });
     const tools = (await rpc(lycToken, "tools/list")).body.result.tools.map((x: { name: string }) => x.name);
     expect(tools).toEqual(expect.arrayContaining(["list_tasks", "today", "get_node", "create_task", "update_node", "link"]));
     expect(tools).not.toContain("delete_node");

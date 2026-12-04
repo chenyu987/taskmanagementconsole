@@ -4,11 +4,11 @@
 
 本文件记录这个项目的理念、架构、权限规则和关键决定。**每次重大改动都要同步更新本文件。**
 
-> **English summary.** This is LYC's long-term "Life OS": a task system for the EverHarvest team and for LYC's private life, where everything is a node in one unlimited tree. Stack: Convex backend, Better Auth (email + password, invite-only), React + Vite + Tailwind, Lingui for Chinese/English UI, Cloudflare Workers for the static frontend. The hard rule is permissions: a node is readable/writable only by members of its workspace; team members must never see LYC's private space (enforced by `tests/personalIsolation.test.ts`). A full English version is in [CLAUDE.en.md](./CLAUDE.en.md), kept in sync in the same PR; if they disagree, this Chinese file wins. See also [README.md](./README.md), [DESIGN.en.md](./DESIGN.en.md) and `docs/decisions/*.en.md` for English docs.
+> **English summary.** This is TaskTree (formerly LifeOS), LYC's long-term task system for the EverHarvest team and for LYC's private life, where everything is a node in one unlimited tree. Stack: Convex backend, Better Auth (email + password, invite-only), React + Vite + Tailwind, Lingui for Chinese/English UI, Cloudflare Workers for the static frontend. The hard rule is permissions: a node is readable/writable only by members of its workspace; team members must never see LYC's private space (enforced by `tests/personalIsolation.test.ts`). A full English version is in [CLAUDE.en.md](./CLAUDE.en.md), kept in sync in the same PR; if they disagree, this Chinese file wins. See also [README.md](./README.md), [DESIGN.en.md](./DESIGN.en.md) and `docs/decisions/*.en.md` for English docs.
 
 ## 理念
 
-这是 LYC 长期自用和维护的「人生操作系统」：既是 EverHarvest（北美雪票业务）的团队任务系统，也承载 LYC 的人生哲学和私人事务。
+这是 **TaskTree**（原名 LifeOS，LYC 2026-12-04 改名），LYC 长期自用和维护的「人生操作系统」：既是 EverHarvest（北美雪票业务）的团队任务系统，也承载 LYC 的人生哲学和私人事务。
 
 - **一切都是节点**，层级不设上限：人生状态 / 愿景 → 领域 → 项目 → 任务 → 子任务 → 要点 → 子要点……
 - **类型只是标签**：vision / area / project / task / bullet / note 等可以随时修改，要点可以直接升级成任务。
@@ -208,7 +208,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 
 ## PWA（2026-12-01）
 
-- 可以「添加到主屏幕」（iPhone：Safari 分享 → 添加到主屏幕；安卓：安装应用），全屏打开。产品名 **LifeOS**（主屏幕、浏览器标签、登录页，中英文都不翻译）。图标是「节点树」：一个蓝色节点分出三个子节点，对应「一切都是节点」（LYC 2026-12-01 从 4 个方案里选的，`public/pwa-*.png`）。配置在 `vite.config.ts` 的 `VitePWA`，iPhone 用的 meta 在 `index.html`。
+- 可以「添加到主屏幕」（iPhone：Safari 分享 → 添加到主屏幕；安卓：安装应用），全屏打开。产品名 **TaskTree**（主屏幕、浏览器标签、登录页、MCP 服务器名、导出的 .ics，中英文都不翻译；2026-12-04 前叫 LifeOS，本机存的设置 `lifeos.*` 第一次打开时自动改成 `tasktree.*`，见 `src/lib/storageMigration.ts`）。图标是「节点树」：一个蓝色节点分出三个子节点，对应「一切都是节点」（LYC 2026-12-01 从 4 个方案里选的，`public/pwa-*.png`）。配置在 `vite.config.ts` 的 `VitePWA`，iPhone 用的 meta 在 `index.html`。
 - Service worker 只缓存前端自己的文件（应用外壳预缓存，字体用到哪片缓存哪片）；Convex 的请求一律不缓存。
 - 离线能看最近数据：在线时今日视图和任务表把最近一次的数据存进本机 localStorage（`src/lib/offlineSnapshot.ts`），没网时 `App.tsx` 直接显示 `OfflineApp`（只读，顶部提示数据是哪个时间的）。退出登录时清掉快照。离线时能写长笔记（见「长笔记」）和改任务字段（见「搜索、离线改字段、删除空间、日历」），新建、移动、连线要联网。
 

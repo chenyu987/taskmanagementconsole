@@ -1,3 +1,5 @@
+// 必须最先执行：把旧名 LifeOS 时期的本机设置搬到新键名
+import "@/lib/storageMigration";
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { I18nProvider } from "@lingui/react";
 import { ConvexReactClient } from "convex/react";

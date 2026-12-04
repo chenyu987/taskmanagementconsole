@@ -42,7 +42,7 @@ export const SAMPLE: TodayData = {
   ],
   projects: [
     { _id: "season", title: "2026–27 雪季上架", workspaceId: E, done: 7, total: 12, crumbs: ["雪票采购"] },
-    { _id: "os", title: "人生操作系统 · 阶段 1", workspaceId: P, done: 5, total: 9, crumbs: ["工具"] },
+    { _id: "os", title: "TaskTree · 阶段 1", workspaceId: P, done: 5, total: 9, crumbs: ["工具"] },
   ],
 } as unknown as TodayData;
 

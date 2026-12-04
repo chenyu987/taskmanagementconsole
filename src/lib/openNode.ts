@@ -5,7 +5,7 @@ import { navigate } from "./useHashRoute";
  * 任务表可能还没挂上（在别的页面），所以先记在这里，任务表挂上时取走；已经在任务表上就靠事件通知。
  */
 let pending: string | null = null;
-const EVENT = "lifeos:open-node";
+const EVENT = "tasktree:open-node";
 
 export function openNode(id: string) {
   pending = id;
@@ -31,7 +31,7 @@ export function onOpenNode(cb: (id: string) => void): () => void {
 }
 
 /** ⌘K 之外也能打开搜索框（导航里的「搜索」） */
-const SEARCH_EVENT = "lifeos:open-search";
+const SEARCH_EVENT = "tasktree:open-search";
 export function openSearch() {
   window.dispatchEvent(new Event(SEARCH_EVENT));
 }

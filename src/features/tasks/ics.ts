@@ -35,11 +35,11 @@ const compact = (date: string) => date.replace(/-/g, "");
 
 export function buildIcs(events: readonly IcsEvent[], now: Date): string {
   const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LifeOS//Tasks//EN", "CALSCALE:GREGORIAN"];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//TaskTree//Tasks//EN", "CALSCALE:GREGORIAN"];
   for (const e of events) {
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${e.uid}@lifeos`,
+      `UID:${e.uid}@tasktree`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${compact(e.date)}`,
       `DTEND;VALUE=DATE:${compact(addDays(e.date, 1))}`,

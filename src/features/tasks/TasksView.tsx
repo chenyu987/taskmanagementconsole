@@ -1373,7 +1373,7 @@ function columnIcon(ctx: Ctx, col: ColumnId): { icon: LucideIcon; right?: boolea
 }
 
 /** 拖动表头换列顺序时 dataTransfer 里的类型 */
-const COLUMN_DRAG = "application/x-lifeos-column";
+const COLUMN_DRAG = "application/x-tasktree-column";
 
 /** 表头一格：点名字弹出列菜单（像 Notion），拖动名字换列顺序，右边缘拖动改列宽 */
 function Head({ ctx, col }: { ctx: Ctx; col: ColumnId }) {

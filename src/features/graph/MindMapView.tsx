@@ -447,7 +447,7 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
   };
 
   const btn = "flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent";
-  const rootTitle = rootId === VIRTUAL_ROOT ? "LifeOS" : tree.byId.get(rootId)?.title;
+  const rootTitle = rootId === VIRTUAL_ROOT ? "TaskTree" : tree.byId.get(rootId)?.title;
 
   return (
     <MapCtx value={ctx}>
@@ -510,7 +510,7 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
           tabIndex={0}
           onKeyDown={onKeyDown}
           aria-label={mode === "tree" ? t`树状图` : t`思维导图`}
-          className="lifeos-graph relative min-h-0 flex-1 outline-none"
+          className="tasktree-graph relative min-h-0 flex-1 outline-none"
         >
           {nodes === undefined || !positions ? (
             <p className="px-6 text-sm text-ink-3">
@@ -710,7 +710,7 @@ function MindNode({ id, data, selected }: NodeProps<MindNodeType>) {
             !n?.title && !root && "text-ink-3",
           )}
         >
-          {root ? n?.title || "LifeOS" : n?.title || t`（无标题）`}
+          {root ? n?.title || "TaskTree" : n?.title || t`（无标题）`}
         </span>
       )}
       {r && !editing && (
@@ -829,7 +829,7 @@ function servesEdges(
       target: l.toId,
       sourceHandle: vertical ? (upward ? "t-s" : "b-s") : rightward ? "r-s" : "l-s",
       targetHandle: vertical ? (upward ? "b-t" : "t-t") : rightward ? "l-t" : "r-t",
-      className: converge ? undefined : "lifeos-serves",
+      className: converge ? undefined : "tasktree-serves",
       type: edgeType(style),
       markerEnd: converge ? undefined : { type: MarkerType.ArrowClosed, width: 14, height: 14 },
       selectable: false,

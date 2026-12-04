@@ -9,7 +9,7 @@ import "./notes.css";
  */
 export function NoteSurface({ editor, editable = true }: { editor: BlockNoteEditor; editable?: boolean }) {
   return (
-    <div className="lifeos-note">
+    <div className="tasktree-note">
       <BlockNoteView editor={editor} editable={editable} />
     </div>
   );

@@ -42,7 +42,7 @@ export function tokenHttpAction(handler: (ctx: ActionCtx, request: Request, apiT
     if (!m) {
       return new Response(JSON.stringify({ error: "UNAUTHENTICATED" }), {
         status: 401,
-        headers: { "Content-Type": "application/json", "WWW-Authenticate": 'Bearer realm="lifeos"' },
+        headers: { "Content-Type": "application/json", "WWW-Authenticate": 'Bearer realm="tasktree"' },
       });
     }
     return await handler(ctx, request, m[1]);
