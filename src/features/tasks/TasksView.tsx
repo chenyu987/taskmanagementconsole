@@ -920,10 +920,12 @@ export function TasksView({
             <Trans context="page">任务</Trans>
           </h1>
         </div>
-        {/* 像 Notion：一条横线上左边是视图标签（选中的下面有一道线），右边是这个视图的操作和空间筛选 */}
-        <div className="flex flex-wrap items-end gap-x-4 border-b border-line">
+        {/* 像 Notion：一条横线上左边是视图标签（选中的下面有一道线），右边是这个视图的操作和空间筛选。
+            横线永远紧贴在视图标签下面（LYC 2026-12-04）：标签多了不换行、横着滑，操作留在同一行右边；
+            手机上操作放到标签上面一行。 */}
+        <div className="flex items-end gap-x-4 border-b border-line max-sm:flex-wrap">
           <nav
-            className="-mb-px flex items-end max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0 sm:flex-wrap"
+            className="-mb-px flex min-w-0 flex-1 items-end overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0 max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] max-sm:flex-none max-sm:px-4 sm:pr-6 sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]"
             aria-label={t`视图`}
           >
             {shownPresets.map((p) => (
@@ -967,7 +969,7 @@ export function TasksView({
               />
             )}
           </nav>
-          <div className="ml-auto flex items-center gap-1 pb-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-1 pb-1.5 max-sm:order-first max-sm:w-full max-sm:justify-end max-sm:pb-1">
             {!saved && onSaveLayouts && (layout.sort || layout.group) && (
               <button
                 type="button"
