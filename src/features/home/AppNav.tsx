@@ -1,10 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation } from "convex/react";
-import { ChevronDown, Download, Ellipsis, Languages, LogOut, Search, ScrollText, Users } from "lucide-react";
+import { ChevronDown, Download, Ellipsis, Languages, LogOut, RefreshCw, Search, ScrollText, Users } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../../convex/_generated/api";
 import { ExportButton } from "@/features/export/ExportButton";
 import { MENU_ITEM, Popover } from "@/features/tasks/Popover";
+import { BUILD_TIME, requestUpdateCheck } from "@/lib/appUpdate";
 import { authClient } from "@/lib/auth-client";
 import { LocaleSwitch } from "@/lib/LocaleSwitch";
 import { clearSnapshot } from "@/lib/offlineSnapshot";
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
 /**
  * 首页（任务表）和今日页最上面的导航（LYC 2026-12-04 精简）：
  * 左边只放常去的几页：任务、今天、大纲、图（思维导图 / 树状图 / 依赖图收进一个下拉）；
- * 右边是搜索（⌘K）和「⋯」菜单（变更记录、空间与成员、导出 JSON、语言、退出）。
+ * 右边是搜索（⌘K）和「⋯」菜单（变更记录、空间与成员、导出 JSON、语言、检查更新、退出）。
  * 当前页高亮，不再「是哪页就不显示哪页」。
  * 手机上（窄屏）钉在屏幕最上面，实底不透明；往下滚了才出现底下一条细线，内容不会从它下面透出来显得糊（LYC 2026-12-04）。
  * 放它的页面要把它放成 main 的直接子元素，main 在手机上顶部不留内边距。
@@ -117,7 +118,7 @@ function GraphMenu() {
 
 /** 「⋯」：不常用的页面和账号操作 */
 function MoreMenu() {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const saveLocale = useMutation(api.prefs.setLocale);
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -155,6 +156,25 @@ function MoreMenu() {
               void saveLocale({ locale });
             }}
           />
+          <button
+            type="button"
+            role="menuitem"
+            className={ROW}
+            onClick={() => {
+              close();
+              requestUpdateCheck();
+            }}
+          >
+            <RefreshCw size={14} className="text-ink-3" />
+            <span className="flex-1">
+              <Trans>检查更新</Trans>
+            </span>
+            {BUILD_TIME && (
+              <span className="text-xs text-ink-3" title={t`这一版的发布时间`}>
+                {new Date(BUILD_TIME).toLocaleString(i18n.locale, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             role="menuitem"

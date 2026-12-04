@@ -270,6 +270,12 @@ msgstr "Nothing due or in progress today."
 msgid "今天要做"
 msgstr "To do today"
 
+#. placeholder {0}: changed.length
+#. placeholder {1}: area.title
+#: src/features/tasks/TasksView.tsx
+msgid "从 {0} 个任务去掉了「{1}」"
+msgstr "Removed “{1}” from {0} tasks"
+
 #: src/features/graph/DepsView.tsx
 msgid "从任务右边的小圆点拖到另一个任务 = 连线 · 点线再按 Delete 删除 · 实线：右边的等左边的完成 · 虚线：同时服务于"
 msgstr "Drag from a task's right dot to another task to link them · Click a line and press Delete to remove it · Solid: the right task waits for the left · Dashed: also serves"
@@ -339,6 +345,10 @@ msgstr "Value"
 msgid "先不标"
 msgstr "Not yet"
 
+#: src/features/tasks/BulkBar.tsx
+msgid "全选这个视图"
+msgstr "Select all in this view"
+
 #: src/features/graph/MindMapView.tsx
 msgid "全部"
 msgstr "All"
@@ -346,6 +356,14 @@ msgstr "All"
 #: src/features/tasks/TasksView.tsx
 msgid "全部任务"
 msgstr "All tasks"
+
+#: src/features/tasks/TasksView.tsx
+msgid "全部勾选"
+msgstr "Select all"
+
+#: src/features/tasks/TasksView.tsx
+msgid "全部取消勾选"
+msgstr "Deselect all"
 
 #: src/features/tasks/TasksView.tsx
 msgid "全部显示"
@@ -433,14 +451,23 @@ msgid "创建属性副本"
 msgstr "Duplicate property"
 
 #: src/features/outline/OutlineView.tsx
+#: src/features/tasks/BulkBar.tsx
 #: src/features/tasks/TaskDetailView.tsx
 msgid "删除"
 msgstr "Delete"
+
+#: src/features/tasks/BulkBar.tsx
+msgid "删除（可以撤销）"
+msgstr "Delete (can be undone)"
 
 #. placeholder {0}: ws.name
 #: src/features/members/MembersView.tsx
 msgid "删除「{0}」？里面的全部内容会一起进回收站，所有成员都看不到了。之后可以在下面「已删除的空间」里恢复。"
 msgstr "Delete “{0}”? Everything in it goes to the trash and no member can see it anymore. You can restore it later under “Deleted spaces” below."
+
+#: src/features/tasks/TasksView.tsx
+msgid "删除了 {count} 个任务"
+msgstr "Deleted {count} tasks"
 
 #. placeholder {0}: new Date(d.deletedAt).toLocaleDateString()
 #: src/features/members/MembersView.tsx
@@ -516,6 +543,14 @@ msgstr "Bring back a deleted view"
 msgid "加子任务"
 msgstr "Add subtask"
 
+#: src/features/tasks/TasksView.tsx
+msgid "勾选"
+msgstr "Select"
+
+#: src/features/tasks/BulkBar.tsx
+msgid "勾选的任务在几个空间里，只列出每个空间都有的人。"
+msgstr "The selected tasks are in several spaces; only people in every one of them are listed."
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "包含"
 msgstr "contains"
@@ -581,6 +616,14 @@ msgstr "Unfreeze"
 #: src/features/tasks/TasksView.tsx
 msgid "取消分组"
 msgstr "Ungroup"
+
+#: src/features/tasks/BulkBar.tsx
+msgid "取消勾选"
+msgstr "Deselect"
+
+#: src/features/tasks/BulkBar.tsx
+msgid "取消勾选（Esc）"
+msgstr "Deselect (Esc)"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/home/AppNav.tsx
@@ -969,6 +1012,10 @@ msgstr "Renamed to “{v}”"
 msgid "已新建空间「{name}」。现在只有你能看到，可以在下面邀请别人。"
 msgstr "Created space “{name}”. Only you can see it for now; invite people below."
 
+#: src/features/offline/UpdatePrompt.tsx
+msgid "已是最新版本"
+msgstr "You have the latest version"
+
 #: src/features/tasks/TasksView.tsx
 msgid "已显示隐藏的列"
 msgstr "Showed hidden columns"
@@ -993,6 +1040,10 @@ msgstr "Laid out automatically"
 #: src/features/tasks/TasksView.tsx
 msgid "已调整列顺序"
 msgstr "Reordered columns"
+
+#: src/features/tasks/BulkBar.tsx
+msgid "已选择 {n} 个"
+msgstr "{n} selected"
 
 #: src/features/members/MembersView.tsx
 msgid "已邀请 {target}。请对方打开登录页，点「收到邀请、第一次来？设置密码」，用这个邮箱设密码。"
@@ -1090,6 +1141,7 @@ msgstr "Manual order"
 msgid "打开笔记"
 msgstr "Open note"
 
+#: src/features/tasks/BulkBar.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "打开详情"
 msgstr "Open details"
@@ -1101,6 +1153,10 @@ msgstr "Open this item's note"
 #: src/features/tasks/TasksView.tsx
 msgid "打开链接"
 msgstr "Open link"
+
+#: src/features/tasks/BulkBar.tsx
+msgid "批量修改勾选的任务"
+msgstr "Edit selected tasks"
 
 #: src/features/graph/MindMapView.tsx
 #: src/features/outline/OutlineView.tsx
@@ -1225,6 +1281,11 @@ msgstr "Show less"
 msgid "收起子任务"
 msgstr "Collapse subtasks"
 
+#. placeholder {0}: ids.length
+#: src/features/tasks/TasksView.tsx
+msgid "改了 {0} 个任务"
+msgstr "Changed {0} tasks"
+
 #: src/features/members/MembersView.tsx
 msgid "改空间名"
 msgstr "Rename space"
@@ -1309,6 +1370,7 @@ msgstr "New option…"
 msgid "方向"
 msgstr "Direction"
 
+#: src/features/tasks/BulkBar.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "无"
 msgstr "None"
@@ -1477,6 +1539,10 @@ msgstr "Root on top, grows down"
 msgid "根在下，往上长"
 msgstr "Root at bottom, grows up"
 
+#: src/features/home/AppNav.tsx
+msgid "检查更新"
+msgstr "Check for updates"
+
 #: src/App.tsx
 #: src/features/activity/ActivityView.tsx
 #: src/features/graph/DepsView.tsx
@@ -1497,6 +1563,10 @@ msgstr "Exporting…"
 #: src/features/search/SearchPalette.tsx
 msgid "正在搜索…"
 msgstr "Searching…"
+
+#: src/features/offline/UpdatePrompt.tsx
+msgid "正在检查更新…"
+msgstr "Checking for updates…"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "正序"
@@ -1534,6 +1604,7 @@ msgstr "Nothing found"
 msgid "没有排序时按状态排"
 msgstr "With no sort, rows go by status"
 
+#: src/features/tasks/BulkBar.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "没有负责人"
 msgstr "No assignee"
@@ -1541,6 +1612,14 @@ msgstr "No assignee"
 #: src/features/tasks/TasksView.tsx
 msgid "添加选项"
 msgstr "Add option"
+
+#: src/features/tasks/BulkBar.tsx
+msgid "清空"
+msgstr "Clear"
+
+#: src/features/tasks/BulkBar.tsx
+msgid "清空状态"
+msgstr "Clear status"
 
 #: src/features/tasks/Timeline.tsx
 msgid "点一下排在这一天"
@@ -1593,6 +1672,10 @@ msgstr "Board"
 #: src/features/graph/StyleMenu.tsx
 msgid "着色"
 msgstr "Color by"
+
+#: src/features/tasks/BulkBar.tsx
+msgid "确定"
+msgstr "OK"
 
 #: src/features/tasks/TasksView.tsx
 msgid "视图"
@@ -1735,6 +1818,12 @@ msgstr "Filter (new view)"
 #: src/features/outline/OutlineView.tsx
 msgid "类型"
 msgstr "Type"
+
+#. placeholder {0}: changed.length
+#. placeholder {1}: area.title
+#: src/features/tasks/TasksView.tsx
+msgid "给 {0} 个任务加上了「{1}」"
+msgstr "Added “{1}” to {0} tasks"
 
 #: src/features/tasks/TasksView.tsx
 msgid "给每一层起个名字（只有你看得到）"
@@ -1883,6 +1972,10 @@ msgstr "No comments yet."
 msgid "还没有选项，输入名字回车新建。"
 msgstr "No options yet. Type a name and press Enter."
 
+#: src/features/home/AppNav.tsx
+msgid "这一版的发布时间"
+msgstr "When this version was released"
+
 #: src/features/tasks/TasksView.tsx
 msgid "这个人不在任务所在的空间里，不能指派。"
 msgstr "This person isn't in the task's space, so it can't be assigned to them."
@@ -1915,6 +2008,10 @@ msgstr "This account hasn’t joined any space yet."
 #: src/features/members/MembersView.tsx
 msgid "这个邮箱已经在这个空间里了。"
 msgstr "This email is already in this space."
+
+#: src/features/tasks/BulkBar.tsx
+msgid "这些任务所在的空间里还没有领域。"
+msgstr "The spaces of these tasks have no areas yet."
 
 #: src/features/activity/ActivityView.tsx
 msgid "这段时间没有变化。"
