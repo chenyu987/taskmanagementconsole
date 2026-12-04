@@ -39,7 +39,7 @@ describe("任务表的撤销记录（刷新后还在）", () => {
   });
 
   test("坏数据当作没有；退出登录（clearSnapshot）清掉所有人的撤销记录", () => {
-    localStorage.setItem("lifeos.undo:tasks:lyc", "{not json");
+    localStorage.setItem("tasktree.undo:tasks:lyc", "{not json");
     expect(loadUndoHistory("tasks:lyc")).toEqual([]);
     saveUndoHistory<E>("tasks:lyc", [{ at: Date.now(), label: "x" }]);
     saveUndoHistory<E>("tasks:cxuq", [{ at: Date.now(), label: "y" }]);

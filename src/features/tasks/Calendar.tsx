@@ -22,7 +22,7 @@ const DOT: Record<Status | "none", string> = {
   cancelled: "bg-line",
 };
 const MAX_PER_DAY = 4;
-const DRAG_TYPE = "application/x-lifeos-task";
+const DRAG_TYPE = "application/x-tasktree-task";
 
 export function Calendar({
   tasks,

@@ -14,12 +14,13 @@ export default defineConfig({
     // PWA：可以「添加到主屏幕」，离线时打开也能显示最近的数据（见 CLAUDE.md「PWA」）。
     // 只缓存前端自己的文件；Convex 的请求（另一个域名、WebSocket）一律不缓存，离线时的数据来自 lib/offlineSnapshot.ts。
     VitePWA({
-      registerType: "autoUpdate",
+      // 有新版本时不自己换，页面上提示「有新版本 · 刷新」（src/features/offline/UpdatePrompt.tsx）
+      registerType: "prompt",
       includeAssets: ["apple-touch-icon.png", "favicon-64.png"],
       manifest: {
-        name: "LifeOS",
-        short_name: "LifeOS",
-        description: "LYC 的人生操作系统（LifeOS）：私人和 EverHarvest 的任务、大纲、今日视图",
+        name: "TaskTree",
+        short_name: "TaskTree",
+        description: "TaskTree：私人和 EverHarvest 的任务、大纲、今日视图",
         lang: "zh-CN",
         start_url: "/",
         scope: "/",

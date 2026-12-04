@@ -133,7 +133,7 @@ export function balancedWrap(text: string, px: number, weight: number, display: 
 /** 节点的尺寸：标题 + 状态点 + 进度数字 + 折叠按钮的位置，超长截断（wrap：树状图里换行成块状） */
 export function itemSize(it: MapItem, display: (n: OutlineNode) => boolean, wrap = false): Size {
   if (it.depth === 0) {
-    const title = it.node?.title || "LifeOS";
+    const title = it.node?.title || "TaskTree";
     // 进度数字也在根节点里，要算进宽度，不然标题被截断
     const r = it.node?.rollup;
     const extra = r ? textWidth(`${r.done}/${r.total}`, 11) + 10 : 0;

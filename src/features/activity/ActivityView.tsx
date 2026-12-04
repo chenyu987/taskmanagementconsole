@@ -70,7 +70,7 @@ export function ActivityView({
     cn("rounded-sm px-2.5 py-1 text-sm transition-colors duration-150", on ? "bg-fill text-ink" : "text-ink-3 hover:text-ink");
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-6 py-10">
+    <main className="mx-auto min-h-dvh max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
       <header className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-3">
         <button
           type="button"

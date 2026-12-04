@@ -17,6 +17,7 @@ msgstr "· changes to {pending} tasks will sync when you're back online"
 #: src/features/search/SearchPalette.tsx
 #: src/features/tasks/Calendar.tsx
 #: src/features/tasks/TaskDetailView.tsx
+#: src/features/tasks/TasksView.tsx
 #: src/features/tasks/Timeline.tsx
 msgid "（无标题）"
 msgstr "(untitled)"
@@ -369,6 +370,12 @@ msgstr "All spaces"
 msgid "关闭"
 msgstr "Close"
 
+#: src/components/ResizableDrawer.tsx
+msgid "关闭：点击或 ⌘\\\n"
+"调整大小：拖动"
+msgstr "Close: click or ⌘\\\n"
+"Resize: drag"
+
 #: src/features/tasks/TasksView.tsx
 msgid "内容太长了。"
 msgstr "That's too long."
@@ -488,6 +495,10 @@ msgstr "Delete this line"
 #: src/features/tasks/TasksView.tsx
 msgid "删除选项 {0}"
 msgstr "Delete option {0}"
+
+#: src/features/offline/UpdatePrompt.tsx
+msgid "刷新"
+msgstr "Refresh"
 
 #: src/features/graph/DepsView.tsx
 msgid "加任务…"
@@ -633,6 +644,10 @@ msgstr "Today"
 #: src/features/tasks/SpacePicker.tsx
 msgid "回车建好；现在只有你能看到，去「空间与成员」邀请别人"
 msgstr "Press Enter to create. Only you can see it for now; invite people in Spaces & members"
+
+#: src/features/home/AppNav.tsx
+msgid "图"
+msgstr "Graphs"
 
 #: src/features/graph/StyleMenu.tsx
 msgid "图的样式"
@@ -1364,6 +1379,7 @@ msgstr "after"
 msgid "曲线"
 msgstr "Curved"
 
+#: src/features/home/AppNav.tsx
 #: src/features/outline/OutlineView.tsx
 msgid "更多"
 msgstr "More"
@@ -1375,6 +1391,10 @@ msgstr "Change type"
 #: src/features/tasks/Timeline.tsx
 msgid "月"
 msgstr "Month"
+
+#: src/features/offline/UpdatePrompt.tsx
+msgid "有新版本"
+msgstr "A new version is available"
 
 #: src/features/search/SearchPalette.tsx
 msgid "有笔记"
@@ -1622,6 +1642,10 @@ msgstr "Move under this (changes the main parent; everything below moves too)"
 msgid "移除"
 msgstr "Remove"
 
+#: src/features/offline/UpdatePrompt.tsx
+msgid "稍后再说"
+msgstr "Later"
+
 #: src/features/tasks/TasksView.tsx
 msgid "空"
 msgstr "Empty"
@@ -1801,6 +1825,10 @@ msgstr "Ask a space owner to invite the email you signed in with."
 #: src/features/tasks/TasksView.tsx
 msgid "调整列宽"
 msgstr "Resize column"
+
+#: src/components/ResizableDrawer.tsx
+msgid "调整宽度"
+msgstr "Resize"
 
 #: src/features/activity/ActivityView.tsx
 #: src/features/graph/StyleMenu.tsx
@@ -1982,6 +2010,10 @@ msgstr "Hide"
 #: src/features/tasks/TasksView.tsx
 msgid "隐藏的属性"
 msgstr "Hidden"
+
+#: src/features/home/AppNav.tsx
+msgid "页面"
+msgstr "Pages"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx

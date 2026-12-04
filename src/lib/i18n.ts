@@ -39,8 +39,8 @@ export async function activateLocale(locale: Locale): Promise<void> {
   const { messages } = await loaders[locale]();
   i18n.loadAndActivate({ locale, messages });
   document.documentElement.lang = locale;
-  // 产品名中英文都叫 LifeOS
-  document.title = "LifeOS";
+  // 产品名中英文都叫 TaskTree
+  document.title = "TaskTree";
   try {
     localStorage.setItem(STORAGE_KEY, locale);
   } catch {

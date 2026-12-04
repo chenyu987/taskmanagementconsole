@@ -66,10 +66,10 @@ export function TodayView({
   );
 
   return (
-    <main className="mx-auto max-w-2xl px-6 pt-10 pb-24">
-      <div className="flex flex-wrap justify-end gap-x-5 gap-y-2">{nav}</div>
+    <main className="mx-auto max-w-2xl px-4 pb-24 sm:px-6 sm:pt-10">
+      {nav}
 
-      <header className="mt-10 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <header className="mt-4 flex flex-wrap sm:mt-10 items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
             <Trans>今天</Trans>

@@ -175,7 +175,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
         id: e.id,
         source: e.source,
         target: e.target,
-        className: e.kind === "serves" ? "lifeos-serves" : undefined,
+        className: e.kind === "serves" ? "tasktree-serves" : undefined,
         type: edgeType(style),
         markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14 },
         selected: e.id === selectedEdge,
@@ -237,7 +237,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
     say(t`已自动排版`, () => void run(actions.saveLayouts(prev)));
   };
 
-  const btn = "flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent";
+  const btn = "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent";
   const tab = (on: boolean) => cn("rounded-sm px-2 py-1 text-sm transition-colors duration-150", on ? "bg-fill text-ink" : "text-ink-3 hover:text-ink");
   const loading = nodes === undefined || links === undefined || !positions;
 
@@ -245,7 +245,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
     <StyleCtx value={{ style, spaces: workspaces.map((w) => w._id), assignees }}>
     <ShowSpace value={multi ? wsName : null}>
       <main className="flex h-dvh flex-col">
-        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-6 pb-3 pt-6">
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-3 pt-4 sm:px-6 sm:pt-6">
           <button
             type="button"
             onClick={onBack}
@@ -286,16 +286,20 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
             <StyleMenu style={style} onChange={onStyle} />
             <button type="button" className={btn} onClick={resetLayout} disabled={!shown.some((n) => manual.has(n._id))} title={t`去掉手动拖过的位置，回到自动排版`}>
               <LayoutGrid size={14} />
-              <Trans>自动排版</Trans>
+              <span className="max-sm:sr-only">
+                <Trans>自动排版</Trans>
+              </span>
             </button>
             <button type="button" className={btn} onClick={() => void flow.fitView({ padding: 48, maxZoom: 1.1, duration: 200 })} title={t`整张图放进窗口`}>
               <Maximize size={14} />
-              <Trans>适应窗口</Trans>
+              <span className="max-sm:sr-only">
+                <Trans>适应窗口</Trans>
+              </span>
             </button>
           </div>
         </header>
 
-        <div tabIndex={0} onKeyDown={onKeyDown} aria-label={t`依赖图`} className="lifeos-graph relative min-h-0 flex-1 outline-none">
+        <div tabIndex={0} onKeyDown={onKeyDown} aria-label={t`依赖图`} className="tasktree-graph relative min-h-0 flex-1 outline-none">
           {loading ? (
             <p className="px-6 text-sm text-ink-3">
               <Trans>正在加载…</Trans>
@@ -325,7 +329,7 @@ function Inner({ style, onStyle, nodes, links, layouts, workspaces, actions, onB
               minZoom={0.2}
               maxZoom={2}
               proOptions={{ hideAttribution: true }}
-              className={mode === "serves" ? "lifeos-connect-serves" : undefined}
+              className={mode === "serves" ? "tasktree-connect-serves" : undefined}
               onEdgeClick={(_, e) => setSelectedEdge(e.id)}
               onPaneClick={() => setSelectedEdge(null)}
               onNodeDragStop={(_, node) => void run(actions.saveLayouts([{ nodeId: node.id, x: node.position.x, y: node.position.y }]))}
@@ -377,8 +381,8 @@ function DepNode({ data, selected }: NodeProps<DepNodeType>) {
         selected && "ring-2 ring-accent hover:ring-accent",
       )}
     >
-      <Handle type="target" position={Position.Left} className="lifeos-port" />
-      <Handle type="source" position={Position.Right} className="lifeos-port" />
+      <Handle type="target" position={Position.Left} className="tasktree-port" />
+      <Handle type="source" position={Position.Right} className="tasktree-port" />
       <div className="flex min-w-0 items-center gap-1.5">
         {n.status && (
           <span

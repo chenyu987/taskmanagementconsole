@@ -154,3 +154,41 @@ describe("Notion 导入（notionImport.importTasks）", () => {
     expect(snap.content).not.toContain("覆盖");
   });
 });
+
+describe("Notion 增量同步（notionImport.syncTasks）", () => {
+  test("只改传进来的字段，不动顺序和位置；删掉的不恢复；新任务建在空间根最后；可以重复运行", async () => {
+    const { t, lyc, ids } = await withPendingInvite();
+    await t.mutation(internal.notionImport.importTasks, {
+      names: [],
+      projects: [],
+      tasks: [
+        { ...base, notionId: "t1", title: "一", space: "team" as const, dueDate: "2026-12-09" },
+        { ...base, notionId: "t2", title: "二", space: "team" as const },
+      ],
+    });
+    const before = imported(await lyc.query(api.tasks.list, {}), ids);
+    const one = before.find((r) => r.title === "一")!;
+    const two = before.find((r) => r.title === "二")!;
+    await lyc.mutation(api.nodes.remove, { nodeId: two._id });
+
+    const args = {
+      updates: [
+        { notionId: "t1", status: "done" as const, completedDate: "2026-12-01", logged: true, assignee: NEW },
+        { notionId: "t2", status: "done" as const },
+        { notionId: "missing", title: "x" },
+      ],
+      creates: [{ notionId: "t3", title: "新的", status: "in_progress" as const, space: "team" as const, assignee: NEW, createdAt: 5 }],
+    };
+    expect(await t.mutation(internal.notionImport.syncTasks, args)).toEqual({ updated: 1, created: 1, skipped: ["t2", "missing"] });
+    expect(await t.mutation(internal.notionImport.syncTasks, { updates: [], creates: args.creates })).toMatchObject({ created: 0 });
+
+    const rows = imported(await lyc.query(api.tasks.list, {}), ids);
+    expect(rows.map((r) => r.title).sort()).toEqual(["一", "新的"]);
+    const after = rows.find((r) => r.title === "一")!;
+    expect(after).toMatchObject({ status: "done", logged: true, assigneeId: `invite:${NEW}`, dueDate: "2026-12-09", sortKey: one.sortKey, completedAt: Date.UTC(2026, 11, 1, 12) });
+    const created = rows.find((r) => r.title === "新的")!;
+    expect(created).toMatchObject({ assigneeId: `invite:${NEW}`, status: "in_progress" });
+    expect(created.parent?._id).toBe(ids.teamRoot);
+    expect(created.sortKey > one.sortKey).toBe(true);
+  });
+});

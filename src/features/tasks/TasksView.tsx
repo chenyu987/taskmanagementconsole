@@ -4,6 +4,7 @@ import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Ca
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
+import { isNarrow, isTouch } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 import {
   AI_ASSIGNEE,
@@ -945,10 +946,11 @@ export function TasksView({
   }, [tasks, saved, preset, spaces, today, layout.sort, layout.subItems, defs, presetEnv]);
 
   return (
-    <main className="flex min-h-dvh flex-col px-6 py-10 md:px-10">
-      <header className="mb-6">
-        {nav && <div className="mb-6">{nav}</div>}
-        <div className="mb-5 flex items-center gap-3">
+    <main className={cn("flex min-h-dvh flex-col px-4 pb-10 sm:px-6 sm:pt-10 md:px-10", !nav && "pt-5")}>
+      {/* 导航放在 header 外面：手机上它钉在屏幕最上面（sticky 要 main 的直接子元素才钉得住） */}
+      {nav}
+      <header className={cn("mb-6", nav && "mt-3 sm:mt-6")}>
+        <div className="mb-3 flex items-center gap-3 sm:mb-5">
           {onBack && (
             <button
               type="button"
@@ -965,7 +967,10 @@ export function TasksView({
         </div>
         {/* 像 Notion：一条横线上左边是视图标签（选中的下面有一道线），右边是这个视图的操作和空间筛选 */}
         <div className="flex flex-wrap items-end gap-x-4 border-b border-line">
-          <nav className="-mb-px flex flex-wrap items-end" aria-label={t`视图`}>
+          <nav
+            className="-mb-px flex items-end max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0 sm:flex-wrap"
+            aria-label={t`视图`}
+          >
             {shownPresets.map((p) => (
               <ViewTab
                 key={p.id}
@@ -1061,7 +1066,7 @@ export function TasksView({
         <>
           {kind === "table" ? (
             // 表格即使没有行也显示，最下面有「+ 新建」
-            <Table ctx={ctx} rows={rows} group={group} />
+            <Table key={`${viewKey}|${group}`} ctx={ctx} rows={rows} group={group} memoryKey={`${viewKey}|${group}`} />
           ) : kind === "timeline" ? (
             <TimelineView ctx={ctx} rows={rows} group={group} />
           ) : kind === "calendar" ? (
@@ -1281,8 +1286,9 @@ function useColumnWidths(saved: ColumnWidths | undefined, onSave: ((w: Record<st
   const [local, setLocal] = useState<Record<string, number | null>>({});
   const width = (id: ColumnId) => {
     const l = local[id];
-    if (l === null) return defaultWidth(id, defs);
-    return l ?? saved?.[id] ?? defaultWidth(id, defs);
+    const w = l === null ? defaultWidth(id, defs) : (l ?? saved?.[id] ?? defaultWidth(id, defs));
+    // 手机竖屏：标题列最多占屏幕的 55%，右边的负责人、状态能露出来（横着滑看更多）
+    return id === "title" && isNarrow() ? Math.min(w, Math.max(160, Math.round(window.innerWidth * 0.55))) : w;
   };
   const set = (id: ColumnId, w: number | null) => setLocal((cur) => ({ ...cur, [id]: w === null ? null : clampWidth(w) }));
   const commit = (id: ColumnId, w: number | null) => {
@@ -1373,7 +1379,7 @@ function columnIcon(ctx: Ctx, col: ColumnId): { icon: LucideIcon; right?: boolea
 }
 
 /** 拖动表头换列顺序时 dataTransfer 里的类型 */
-const COLUMN_DRAG = "application/x-lifeos-column";
+const COLUMN_DRAG = "application/x-tasktree-column";
 
 /** 表头一格：点名字弹出列菜单（像 Notion），拖动名字换列顺序，右边缘拖动改列宽 */
 function Head({ ctx, col }: { ctx: Ctx; col: ColumnId }) {
@@ -1939,15 +1945,40 @@ function saveExpanded(ids: ReadonlySet<string>) {
   }
 }
 
-function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy }) {
+const COLLAPSED_KEY = "tasktree.collapsedGroups";
+function readCollapsed(): Record<string, string[]> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string[]>) : {};
+  } catch {
+    return {};
+  }
+}
+function loadCollapsed(memoryKey: string): ReadonlySet<string> {
+  const v = readCollapsed()[memoryKey];
+  return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+}
+function saveCollapsed(memoryKey: string, keys: ReadonlySet<string>) {
+  try {
+    const all = readCollapsed();
+    if (keys.size) all[memoryKey] = [...keys].slice(-200);
+    else delete all[memoryKey];
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify(all));
+  } catch {
+    /* 存不了就只在这次打开里有效 */
+  }
+}
+
+function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group: GroupBy; memoryKey: string }) {
   const groups = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs);
-  // 分组可以折叠（像 Notion 的 ▼ LYC）
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  // 分组可以折叠（像 Notion 的 ▼ LYC）；折叠了哪些组按「视图 + 分组方式」记在这台设备上，刷新、换视图回来都还在
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => loadCollapsed(memoryKey));
   const toggle = (key: string) =>
     setCollapsed((c) => {
       const next = new Set(c);
       if (next.has(key)) next.delete(key);
       else next.add(key);
+      saveCollapsed(memoryKey, next);
       return next;
     });
   // 嵌套显示时哪些任务展开了（记在这台设备上，刷新后还在）
@@ -2283,6 +2314,20 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
     title: [
       cell,
       <>
+      {ctx.open && isTouch() ? (
+        // 手机上（像 Notion）：点标题打开详情，在详情里改标题；不然一点就弹键盘
+        <button
+          type="button"
+          onClick={() => ctx.open!(task._id)}
+          className={cn(
+            "min-w-0 flex-1 truncate py-1 text-left text-ink",
+            task.status === "done" && "text-ink-2",
+            task.status === "cancelled" && "text-ink-3",
+          )}
+        >
+          {task.title || <span className="text-ink-3">{t`（无标题）`}</span>}
+        </button>
+      ) : (
       <TextCell
         value={task.title}
         ariaLabel={t`标题`}
@@ -2290,6 +2335,7 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
         // 表格里不放勾选框（LYC 要求，和 Notion 一样），完成看「状态」列；文字不划线，只淡一档（DESIGN.md「完成状态」）
         className={cn("text-ink", task.status === "done" && "text-ink-2", task.status === "cancelled" && "text-ink-3")}
       />
+      )}
       {ctx.open && (
         <button
           type="button"
@@ -2299,7 +2345,7 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
           className={cn(
             "grid size-6 shrink-0 place-items-center rounded-sm text-ink-3 transition-opacity duration-150 hover:bg-line/60 hover:text-ink focus-visible:opacity-100",
             // 有笔记时一直显示笔记图标（像 Notion 的页面图标），没有时悬停才出现
-            !task.hasNote && "opacity-0 group-hover/row:opacity-100",
+            !task.hasNote && "opacity-0 group-hover/row:opacity-100 touch:hidden",
           )}
         >
           {task.hasNote ? <FileText size={14} /> : <PanelRightOpen size={14} />}
@@ -2930,7 +2976,7 @@ function ViewTab({
           onSelect();
           open();
         }}
-        className={cn(tabClass(active), "inline-flex max-w-44 items-center gap-1")}
+        className={cn(tabClass(active), "inline-flex max-w-44 items-center gap-1 whitespace-nowrap")}
       >
         <span className="truncate">{viewName || t`未命名视图`}</span>
         {active && actions && <ChevronDown size={12} className="shrink-0 text-ink-3" />}
@@ -3385,6 +3431,28 @@ function LinkPicker({ ctx, task, side, onClose }: { ctx: Ctx; task: Task; side: 
     onClose();
     if (parentId !== task.parent?._id) ctx.run(() => ctx.actions.move(task._id, parentId));
   };
+  // 去掉主上一层：有「同时服务于」的上一层就把第一个升成主上一层；没有就上移一层（挂到上一层的上一层）。
+  // 主上一层是空间根时没有更上面的地方可去（根的上面是别的空间或没有），不能去掉。
+  const parentOpt = task.parent ? options?.find((o) => o._id === task.parent!._id) : undefined;
+  const grandId = parentOpt?.ancestorIds.at(-1);
+  const promote = side === "parent" ? extras.find((x) => x.linkId) : undefined;
+  const removeMain =
+    side !== "parent" || !task.parent || !ctx.actions.move
+      ? undefined
+      : promote
+        ? () => {
+            onClose();
+            ctx.run(async () => {
+              await ctx.actions.move(task._id, promote._id);
+              await ctx.actions.removeDependency(promote.linkId!);
+            });
+          }
+        : grandId && options?.some((o) => o._id === grandId)
+          ? () => {
+              onClose();
+              ctx.run(() => ctx.actions.move(task._id, grandId));
+            }
+          : undefined;
   const current = (title: string, badge: ReactNode, onRemove?: () => void, key?: string) => (
     <div key={key} className="flex min-h-7 items-center gap-2 rounded-sm px-2 text-sm text-ink">
       <span className="min-w-0 flex-1 truncate">{title}</span>
@@ -3407,7 +3475,7 @@ function LinkPicker({ ctx, task, side, onClose }: { ctx: Ctx; task: Task; side: 
     <Popover onClose={onClose} wide>
       <p className="px-2 pb-1 pt-0.5 text-xs text-ink-3">{side === "parent" ? <Trans>上一层</Trans> : <Trans>下一层</Trans>}</p>
       {side === "parent"
-        ? task.parent && current(task.parent.title, mainBadge)
+        ? task.parent && current(task.parent.title, mainBadge, removeMain)
         : task.children.map((c) => current(c.title, mainBadge, undefined, c._id))}
       {extras.map((x) =>
         current(

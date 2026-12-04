@@ -9,6 +9,7 @@ import { AI_ASSIGNEE, INVITE_PREFIX } from "./nodes";
 import { nodePriority, nodeStatus } from "./schema";
 import { noteTextFromJson } from "./lib/noteText";
 import { readNoteJson, sync } from "./notes";
+import { applyStatusChange } from "./lib/status";
 
 /**
  * 阶段 5：从 LYC 的 Notion（Tasks + Projects 数据库）导入。只能在命令行用部署管理员身份运行（internal）：
@@ -325,5 +326,128 @@ export const importNotes = internalMutation({
       created++;
     }
     return { created, skipped };
+  },
+});
+
+const noonUtc = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), 12);
+
+/**
+ * 增量同步 Notion Tasks（LYC 2026-12-04）。和 importTasks 不同：不重排、不挪位置，只改传进来的字段，
+ * 所以在 TaskTree 里排过的顺序、换过的父节点、加的领域都不动。调用方先比较两边，只传 Notion 里变了的字段。
+ *
+ *   npx convex run --prod notionImport:syncTasks "$(cat sync.json)"
+ *
+ * - updates：按 notionPageId 找节点；找不到或已在回收站的跳过（LYC 在 TaskTree 里删掉的不恢复）。
+ *   状态走 applyStatusChange；Notion 有完成日期时 completedAt 用那天。
+ * - creates：Notion 里新加的任务，排在空间根的最后面；已经有这个 notionPageId 的跳过，可以重复运行。
+ */
+export const syncTasks = internalMutation({
+  args: {
+    updates: v.array(
+      v.object({
+        notionId: v.string(),
+        title: v.optional(v.string()),
+        status: v.optional(nodeStatus),
+        startDate: v.optional(v.string()),
+        dueDate: v.optional(v.string()),
+        completedDate: v.optional(v.string()),
+        logged: v.optional(v.boolean()),
+        /** 成员邮箱，或 "ai" */
+        assignee: v.optional(v.string()),
+      }),
+    ),
+    creates: v.array(
+      v.object({
+        notionId: v.string(),
+        title: v.string(),
+        status: v.optional(nodeStatus),
+        space,
+        /** 成员邮箱，或 "ai" */
+        assignee: v.optional(v.string()),
+        startDate: v.optional(v.string()),
+        dueDate: v.optional(v.string()),
+        completedDate: v.optional(v.string()),
+        logged: v.optional(v.boolean()),
+        createdAt: v.number(),
+      }),
+    ),
+  },
+  handler: async (ctx, { updates, creates }) => {
+    const now = Date.now();
+    const touched = new Set<Id<"nodes">>();
+    const skipped: string[] = [];
+    const byNotionId = (id: string) =>
+      ctx.db
+        .query("nodes")
+        .withIndex("by_notionPageId", (q) => q.eq("notionPageId", id))
+        .first();
+
+    async function memberAssignee(workspaceId: Id<"workspaces">, email: string) {
+      if (email === AI_ASSIGNEE) return AI_ASSIGNEE;
+      const m = await ctx.db
+        .query("memberships")
+        .withIndex("by_workspace_email", (q) => q.eq("workspaceId", workspaceId).eq("email", normalizeEmail(email)))
+        .first();
+      if (!m) throw new Error(`${email} is not a member of the task's space`);
+      return m.userId ?? `${INVITE_PREFIX}${m.email}`;
+    }
+
+    let updated = 0;
+    for (const u of updates) {
+      const node = await byNotionId(u.notionId);
+      if (!node || node.deletedAt !== undefined) {
+        skipped.push(u.notionId);
+        continue;
+      }
+      const patch: Partial<Doc<"nodes">> = { updatedAt: now };
+      if (u.title !== undefined) patch.title = u.title;
+      if (u.startDate !== undefined) patch.startDate = u.startDate;
+      if (u.dueDate !== undefined) patch.dueDate = u.dueDate;
+      if (u.logged !== undefined) patch.logged = u.logged;
+      if (u.assignee !== undefined) patch.assigneeId = await memberAssignee(node.workspaceId, u.assignee);
+      if (u.status !== undefined) Object.assign(patch, applyStatusChange(node, u.status, now));
+      if (u.completedDate !== undefined && (patch.status ?? node.status) === "done") patch.completedAt = noonUtc(u.completedDate);
+      await ctx.db.patch(node._id, patch);
+      if (u.status !== undefined && node.parentId) touched.add(node.parentId);
+      updated++;
+    }
+
+    let created = 0;
+    for (const c of creates) {
+      if (await byNotionId(c.notionId)) continue;
+      const parent = await spaceRoot(ctx, c.space);
+      const assigneeId = c.assignee ? await memberAssignee(parent.workspaceId, c.assignee) : undefined;
+      const last = await ctx.db
+        .query("nodes")
+        .withIndex("by_parent_sort", (q) => q.eq("parentId", parent._id))
+        .order("desc")
+        .first();
+      const status = applyStatusChange({ status: undefined, startedAt: undefined, completedAt: undefined }, c.status, now);
+      const id = await ctx.db.insert("nodes", {
+        title: c.title,
+        type: "task",
+        ...status,
+        ...(c.completedDate && c.status === "done" ? { completedAt: noonUtc(c.completedDate) } : {}),
+        assigneeId,
+        startDate: c.startDate,
+        dueDate: c.dueDate,
+        logged: c.logged,
+        notionPageId: c.notionId,
+        parentId: parent._id,
+        ancestorIds: [],
+        path: "",
+        depth: 0,
+        sortKey: generateKeyBetween(last?.sortKey ?? null, null),
+        workspaceId: parent.workspaceId,
+        createdAt: c.createdAt,
+        updatedAt: now,
+      });
+      await ctx.db.patch(id, positionUnder(parent, id));
+      touched.add(parent._id);
+      created++;
+    }
+
+    for (const id of touched) await refreshRollups(ctx, id);
+    return { updated, created, skipped };
   },
 });

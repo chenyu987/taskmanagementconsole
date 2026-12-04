@@ -1,9 +1,12 @@
+// 必须最先执行：把旧名 LifeOS 时期的本机设置搬到新键名
+import "@/lib/storageMigration";
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { I18nProvider } from "@lingui/react";
 import { ConvexReactClient } from "convex/react";
 import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { UpdatePrompt } from "@/features/offline/UpdatePrompt";
 import { authClient } from "@/lib/auth-client";
 import { activateLocale, detectLocale, i18n } from "@/lib/i18n";
 import "./fonts.css";
@@ -44,6 +47,7 @@ createRoot(document.getElementById("root")!).render(
     ) : (
       <ConvexBetterAuthProvider client={convex} authClient={authClient}>
         <App />
+        <UpdatePrompt />
       </ConvexBetterAuthProvider>
     )}
     </I18nProvider>

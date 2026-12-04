@@ -79,7 +79,7 @@ function WithSnapshot({ snapshot, route }: { snapshot: Snapshot; route: string }
           workspaces={snapshot.workspaces}
           actions={actions}
           nav={
-            <div className="flex justify-end">
+            <div className="flex justify-end pt-5 sm:pt-0">
               <a href="#/today" className={link}>
                 <Trans>今天</Trans>
               </a>
@@ -102,9 +102,11 @@ function WithSnapshot({ snapshot, route }: { snapshot: Snapshot; route: string }
           today={snapshot.today?.date ?? ""}
           onToggleDone={() => undefined}
           nav={
-            <a href="#/" className={link}>
-              <Trans context="page">任务</Trans>
-            </a>
+            <div className="flex justify-end pt-5 sm:pt-0">
+              <a href="#/" className={link}>
+                <Trans context="page">任务</Trans>
+              </a>
+            </div>
           }
         />
       )}

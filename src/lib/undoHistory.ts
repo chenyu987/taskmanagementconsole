@@ -2,7 +2,7 @@
  * 撤销记录存在这台设备的 localStorage（刷新页面后还能撤销）。只存 24 小时内的、最多 30 笔；
  * 退出登录时和离线快照一起清掉（clearSnapshot 调 clearUndoHistory）。内容由调用方定义，这里只管存取。
  */
-const PREFIX = "lifeos.undo:";
+const PREFIX = "tasktree.undo:";
 export const UNDO_MAX = 30;
 export const UNDO_TTL_MS = 24 * 60 * 60 * 1000;
 

@@ -74,6 +74,7 @@ References: Notion's content-first layout, Robinhood's data presentation and int
 - Empty, loading and error states.
 - Keyboard shortcuts (with a shortcut overview).
 - Hover and press feedback.
+- Phones and tablets have no hover: a hover-only button needs another way to appear on touch devices (always shown, or shown on the row being edited); use the `touch:` variant (`src/index.css`). Inputs on touch devices are at least 16px.
 
 ### shadcn/ui
 

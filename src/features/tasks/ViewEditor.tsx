@@ -1,4 +1,5 @@
 import { t as tGlobal } from "@lingui/core/macro";
+import { ResizableDrawer } from "@/components/ResizableDrawer";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Plus, X } from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
@@ -93,8 +94,8 @@ export function ViewEditor({
     <>
     {/* 点抽屉外面（左边的表格）只是关掉编辑器，这一下不会点到下面的东西；透明，不变暗 */}
     <div aria-hidden className="fixed inset-0 z-30" onClick={onClose} />
-    <aside role="dialog" aria-label={t`编辑视图`} className="fixed inset-y-0 right-0 z-30 flex w-full max-w-lg flex-col bg-raised shadow-pop">
-      <header className="flex items-center gap-3 border-b border-line px-6 py-4">
+    <ResizableDrawer kind="view" defaultWidth={512} label={t`编辑视图`} onClose={onClose}>
+      <header className="flex items-center gap-3 border-b border-line px-4 py-4 sm:px-6">
         <input
           value={view.name}
           onChange={(e) => set({ name: e.target.value.slice(0, 60) })}
@@ -105,7 +106,7 @@ export function ViewEditor({
           type="button"
           onClick={onClose}
           aria-label={t`关闭`}
-          className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink"
+          className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink touch:size-9"
         >
           <X size={16} />
         </button>
@@ -154,7 +155,7 @@ export function ViewEditor({
           <Trans>删除这个视图</Trans>
         </button>
       </footer>
-    </aside>
+    </ResizableDrawer>
     </>
   );
 }
@@ -205,7 +206,7 @@ function Select({
 const SMALL_BTN =
   "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink";
 const REMOVE_BTN =
-  "grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink";
+  "grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink touch:size-9";
 
 function GroupEditor({
   group,

@@ -131,7 +131,7 @@ export function MembersView({
   };
 
   return (
-    <main className="mx-auto max-w-2xl px-6 pb-24 pt-16">
+    <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6 sm:pt-16">
       <header className="flex items-baseline justify-between">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
           <Trans>空间与成员</Trans>
