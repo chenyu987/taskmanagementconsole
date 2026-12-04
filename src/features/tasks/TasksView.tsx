@@ -920,9 +920,11 @@ export function TasksView({
             <Trans context="page">任务</Trans>
           </h1>
         </div>
-        {/* 视图标签在一条横线上（选中的下面有一道线），横线紧贴标签；标签多了不换行、横着滑，右边缘淡出。
-            这个视图的操作和空间筛选放在横线下面靠右（LYC 2026-12-04）。 */}
-        <div className="border-b border-line">
+        {/* 像 Notion：一条横线上左边是视图标签（选中的下面有一道线），右边是这个视图的操作和空间筛选；
+            标签多了不换行、横着滑，右边缘淡出，横线永远紧贴标签。
+            手机上放不下，操作和空间筛选放到横线下面靠右（LYC 2026-12-04）。 */}
+        <div className="sm:flex sm:items-end sm:gap-x-4 sm:border-b sm:border-line">
+        <div className="max-sm:border-b max-sm:border-line sm:min-w-0 sm:flex-1">
           <nav
             className="-mb-px flex items-end overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0 max-sm:-mx-4 max-sm:px-4 sm:pr-6 sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]"
             aria-label={t`视图`}
@@ -969,7 +971,7 @@ export function TasksView({
             )}
           </nav>
         </div>
-        <div className="flex items-center justify-end gap-1 pt-2">
+        <div className="flex items-center justify-end gap-1 max-sm:pt-2 sm:shrink-0 sm:pb-1.5">
             {!saved && onSaveLayouts && (layout.sort || layout.group) && (
               <button
                 type="button"
@@ -1008,6 +1010,7 @@ export function TasksView({
             {(workspaces.length > 1 || onCreateSpace) && (
               <SpacePicker workspaces={workspaces} value={spaces} onChange={setSpaces} onCreate={onCreateSpace} />
             )}
+        </div>
         </div>
       </header>
 
