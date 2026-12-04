@@ -1061,7 +1061,7 @@ export function TasksView({
         <>
           {kind === "table" ? (
             // 表格即使没有行也显示，最下面有「+ 新建」
-            <Table ctx={ctx} rows={rows} group={group} />
+            <Table key={`${viewKey}|${group}`} ctx={ctx} rows={rows} group={group} memoryKey={`${viewKey}|${group}`} />
           ) : kind === "timeline" ? (
             <TimelineView ctx={ctx} rows={rows} group={group} />
           ) : kind === "calendar" ? (
@@ -1939,15 +1939,40 @@ function saveExpanded(ids: ReadonlySet<string>) {
   }
 }
 
-function Table({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy }) {
+const COLLAPSED_KEY = "tasktree.collapsedGroups";
+function readCollapsed(): Record<string, string[]> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string[]>) : {};
+  } catch {
+    return {};
+  }
+}
+function loadCollapsed(memoryKey: string): ReadonlySet<string> {
+  const v = readCollapsed()[memoryKey];
+  return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+}
+function saveCollapsed(memoryKey: string, keys: ReadonlySet<string>) {
+  try {
+    const all = readCollapsed();
+    if (keys.size) all[memoryKey] = [...keys].slice(-200);
+    else delete all[memoryKey];
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify(all));
+  } catch {
+    /* 存不了就只在这次打开里有效 */
+  }
+}
+
+function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group: GroupBy; memoryKey: string }) {
   const groups = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs);
-  // 分组可以折叠（像 Notion 的 ▼ LYC）
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  // 分组可以折叠（像 Notion 的 ▼ LYC）；折叠了哪些组按「视图 + 分组方式」记在这台设备上，刷新、换视图回来都还在
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => loadCollapsed(memoryKey));
   const toggle = (key: string) =>
     setCollapsed((c) => {
       const next = new Set(c);
       if (next.has(key)) next.delete(key);
       else next.add(key);
+      saveCollapsed(memoryKey, next);
       return next;
     });
   // 嵌套显示时哪些任务展开了（记在这台设备上，刷新后还在）
