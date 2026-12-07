@@ -75,6 +75,7 @@ import { loadUndoHistory, saveUndoHistory, UNDO_MAX } from "@/lib/undoHistory";
 import { inSpaces, useCurrentSpaces } from "@/lib/currentSpace";
 import { onOpenNode, takePendingOpen } from "@/lib/openNode";
 import { navigate } from "@/lib/useHashRoute";
+import { slideIn, useSwipeNav } from "@/lib/useSwipeNav";
 import { MENU_ITEM, Popover } from "./Popover";
 import { SpacePicker } from "./SpacePicker";
 import { applySavedView, isGroup, newView, normalizeViews, opsFor, sortByRules, type FilterField, type FilterRule, type SavedView, type SortRule } from "./views";
@@ -919,6 +920,19 @@ export function TasksView({
   const rowIds = useMemo(() => new Set((tasks ?? []).map((x) => x._id)), [tasks]);
   const pickedSet = useMemo(() => new Set(picked.filter((id) => rowIds.has(id))), [picked, rowIds]);
   const pickedTasks = useMemo(() => (tasks ?? []).filter((x) => pickedSet.has(x._id)), [tasks, pickedSet]);
+  // 手机上左右滑内容区 = 切到旁边的视图标签（LYC 2026-12-07）。抽屉、勾选工具条开着时不切换，到头了不循环
+  const viewOrder = [...shownPresets.map((p) => p.id as string), ...views.map((v) => `saved:${v.id}`)];
+  useSwipeNav(
+    contentRef,
+    (dir) => {
+      const i = viewOrder.indexOf(viewKey);
+      const next = viewOrder[i + (dir === "next" ? 1 : -1)];
+      if (i < 0 || !next) return;
+      setActive(next);
+      slideIn(contentRef.current, dir);
+    },
+    !openTask && !editing && pickedTasks.length === 0,
+  );
   const touch = isTouch();
   const select: Selection | undefined =
     kind === "table"
@@ -2362,7 +2376,8 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
   // 左边留出勾选框那一格（像 Notion，勾选框在标题左边的页边上），标题列仍和上面的标题对齐
   const inset = { paddingLeft: 8 + gutter };
   return (
-    <div ref={scroller} className={cn("flex-1 overflow-x-auto pb-6", gutter ? "-mr-2 max-sm:-ml-2 sm:-ml-9" : "-mx-2")}>
+    // 触摸设备上不撑满剩下的高度：表格下面的空白不属于横向滚动区，在那里左右滑是切换视图（useSwipeNav），不是滚表格
+    <div ref={scroller} className={cn("flex-1 overflow-x-auto pb-6 touch:flex-none", gutter ? "-mr-2 max-sm:-ml-2 sm:-ml-9" : "-mx-2")}>
       <OverflowTooltip container={scroller} />
       <div role="table" className="min-w-max">
         {/* 不分组时表头只在最上面；分组时每组下面各有一行表头（像 Notion） */}
@@ -3557,8 +3572,20 @@ function ViewTab({
     setMenu(false);
     fn();
   };
+  // 选中的标签露出来：左右滑切到被挡住的视图时，标签那一行跟着横着滚（只滚这一行，不动整页）
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const nav = el?.parentElement;
+    if (!active || !el || !nav) return;
+    const a = el.getBoundingClientRect();
+    const b = nav.getBoundingClientRect();
+    const pad = 24;
+    const dx = a.left < b.left + pad ? a.left - b.left - pad : a.right > b.right - pad ? a.right - b.right + pad : 0;
+    if (dx) nav.scrollBy({ left: dx, behavior: "smooth" });
+  }, [active]);
   return (
-    <div className="relative">
+    <div ref={box} className="relative">
       <button
         type="button"
         aria-pressed={active}
