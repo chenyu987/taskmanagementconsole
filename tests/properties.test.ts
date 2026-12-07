@@ -54,4 +54,19 @@ describe("自定义属性（convex/properties.ts）", () => {
     // 属性只能填在同一个空间的任务上
     await expect(lyc.mutation(api.properties.setValue, { nodeId: ids.teamChild, propertyId: pw, value: LYC.subject })).rejects.toThrow(/CROSS_WORKSPACE/);
   });
+
+  test("数字的显示格式（编辑属性）：存在属性上，空间成员都看得到；复制时带上；null 恢复默认；不合理的值拒绝", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const n = await lyc.mutation(api.properties.create, { workspaceId: ids.teamWs, name: "预算", type: "number" });
+    const fmt = { format: "usd" as const, decimals: 2, display: "bar" as const, divideBy: 500, showNumber: false };
+    await lyc.mutation(api.properties.update, { propertyId: n, numberFormat: fmt });
+    // 同一个空间的 cxuq 看到的也是这个格式
+    expect((await cxuq.query(api.properties.list, {})).find((p) => p._id === n)?.numberFormat).toEqual(fmt);
+    const copy = await lyc.mutation(api.properties.duplicate, { propertyId: n, name: "预算 副本" });
+    expect((await lyc.query(api.properties.list, {})).find((p) => p._id === copy)?.numberFormat).toEqual(fmt);
+    await expect(lyc.mutation(api.properties.update, { propertyId: n, numberFormat: { decimals: 9 } })).rejects.toThrow(/INVALID_VALUE/);
+    await expect(lyc.mutation(api.properties.update, { propertyId: n, numberFormat: { display: "ring", divideBy: 0 } })).rejects.toThrow(/INVALID_VALUE/);
+    await lyc.mutation(api.properties.update, { propertyId: n, numberFormat: null });
+    expect((await lyc.query(api.properties.list, {})).find((p) => p._id === n)?.numberFormat).toBeUndefined();
+  });
 });

@@ -289,7 +289,7 @@ export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }
       setProperties((ps) =>
         ps.map((p) => {
           if (p._id !== id) return p;
-          const next = { ...p, ...patch };
+          const next = { ...p, ...patch, numberFormat: patch.numberFormat === undefined ? p.numberFormat : (patch.numberFormat ?? undefined) };
           if (patch.type === "status" && !next.options.some((o) => o.group))
             next.options = next.options.length ? next.options.map((o) => ({ ...o, group: "todo" as const })) : [
               { id: "todo", name: "未开始", group: "todo" },

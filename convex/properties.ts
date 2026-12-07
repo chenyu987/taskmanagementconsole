@@ -6,7 +6,7 @@ import { assertNode, assertWorkspace, type Viewer } from "./lib/access";
 import { logActivity, MERGE_WINDOW_MS, sameActor } from "./lib/activity";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { AI_ASSIGNEE } from "./nodes";
-import { propertyOption, propertyType } from "./schema";
+import { numberFormat, propertyOption, propertyType } from "./schema";
 
 /**
  * 自定义属性（任务表的列，像 Notion 的属性）。
@@ -77,7 +77,7 @@ export const list = authedQuery({
     const out = [];
     for (const workspaceId of ctx.viewer.workspaceIds) {
       for (const p of await live(ctx, workspaceId)) {
-        out.push({ _id: p._id, workspaceId: p.workspaceId, name: p.name, type: p.type, options: p.options ?? [], sortKey: p.sortKey });
+        out.push({ _id: p._id, workspaceId: p.workspaceId, name: p.name, type: p.type, options: p.options ?? [], numberFormat: p.numberFormat, sortKey: p.sortKey });
       }
     }
     return out;
@@ -118,14 +118,21 @@ export const update = authedMutation({
     type: v.optional(propertyType),
     options: v.optional(v.array(propertyOption)),
     statusNames: v.optional(v.array(v.string())),
+    /** 数字的显示格式；null = 恢复默认 */
+    numberFormat: v.optional(v.union(numberFormat, v.null())),
   },
-  handler: async (ctx, { propertyId, name, type, options, statusNames }) => {
+  handler: async (ctx, { propertyId, name, type, options, statusNames, numberFormat: fmt }) => {
     const p = await assertProperty(ctx, ctx.viewer, propertyId);
     if (name !== undefined) checkName(name);
     checkOptions(options);
     const patch: Partial<Doc<"properties">> = { updatedAt: Date.now() };
     if (name !== undefined) patch.name = name.trim();
     if (options !== undefined) patch.options = options;
+    if (fmt !== undefined) {
+      if (fmt && fmt.decimals !== undefined && !(Number.isInteger(fmt.decimals) && fmt.decimals >= 0 && fmt.decimals <= 6)) fail("INVALID_VALUE");
+      if (fmt && fmt.divideBy !== undefined && !(Number.isFinite(fmt.divideBy) && fmt.divideBy > 0)) fail("INVALID_VALUE");
+      patch.numberFormat = fmt ?? undefined;
+    }
     if (type !== undefined && type !== p.type) {
       patch.type = type;
       const opts = options ?? p.options ?? [];
@@ -162,6 +169,7 @@ export const duplicate = authedMutation({
       name: name.trim(),
       type: p.type,
       options: p.options,
+      numberFormat: p.numberFormat,
       sortKey: generateKeyBetween(p.sortKey, siblings[i + 1]?.sortKey ?? null),
       createdAt: now,
       updatedAt: now,

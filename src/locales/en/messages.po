@@ -251,6 +251,10 @@ msgstr "Main"
 msgid "人员"
 msgstr "Person"
 
+#: src/features/tasks/TasksView.tsx
+msgid "人民币"
+msgstr "Chinese yuan"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/home/AppNav.tsx
 #: src/features/offline/OfflineApp.tsx
@@ -548,6 +552,10 @@ msgid "加依赖"
 msgstr "Add dependency"
 
 #: src/features/tasks/TasksView.tsx
+msgid "加元"
+msgstr "Canadian dollar"
+
+#: src/features/tasks/TasksView.tsx
 msgid "加回删掉的视图"
 msgstr "Bring back a deleted view"
 
@@ -647,6 +655,10 @@ msgstr "Activity"
 msgid "只影响你自己看到的样子，三张图共用。"
 msgstr "Only changes how it looks for you; shared by all three diagrams."
 
+#: src/features/tasks/TasksView.tsx
+msgid "只改你自己看到的样子，所有视图都一样。"
+msgstr "Only changes how it looks for you, in every view."
+
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能改空间名。"
 msgstr "Only an owner can rename a space."
@@ -703,6 +715,10 @@ msgstr "Graphs"
 #: src/features/graph/StyleMenu.tsx
 msgid "图的样式"
 msgstr "Diagram style"
+
+#: src/features/tasks/TasksView.tsx
+msgid "圆圈"
+msgstr "Ring"
 
 #: src/features/graph/StyleMenu.tsx
 msgid "圆角"
@@ -841,6 +857,10 @@ msgid "小于"
 msgstr "less than"
 
 #: src/features/tasks/TasksView.tsx
+msgid "小数位数"
+msgstr "Decimal places"
+
+#: src/features/tasks/TasksView.tsx
 msgid "层级"
 msgstr "Level"
 
@@ -883,6 +903,14 @@ msgstr "Nested: tucked under their parent"
 #: src/features/tasks/TasksView.tsx
 msgid "已修改「{0}」的计算"
 msgstr "Changed the calculation for “{0}”"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已修改「{label}」的显示格式"
+msgstr "Changed how “{label}” is shown"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已修改「{name}」的显示格式"
+msgstr "Changed how “{name}” is shown"
 
 #: src/features/tasks/TasksView.tsx
 msgid "已修改「{name}」的选项"
@@ -1073,6 +1101,10 @@ msgstr "Hid “{0}”"
 #: src/features/tasks/ViewEditor.tsx
 msgid "布局"
 msgstr "Layout"
+
+#: src/features/tasks/TasksView.tsx
+msgid "带千位分隔符的数字"
+msgstr "Number with commas"
 
 #: src/features/tasks/TasksView.tsx
 msgid "平均值"
@@ -1298,6 +1330,10 @@ msgstr "Collapse subtasks"
 msgid "改了 {0} 个任务"
 msgstr "Changed {0} tasks"
 
+#: src/features/tasks/TasksView.tsx
+msgid "改了之后，显示这个属性的所有视图都按这个样子显示（这个空间的人看到的都一样）。"
+msgstr "Applies to every view that shows this property (everyone in this space sees the same)."
+
 #: src/features/members/MembersView.tsx
 msgid "改空间名"
 msgstr "Rename space"
@@ -1313,6 +1349,10 @@ msgstr "Zoom in / zoom out"
 #: src/features/tasks/TasksView.tsx
 msgid "数字"
 msgstr "Number"
+
+#: src/features/tasks/TasksView.tsx
+msgid "数字格式"
+msgstr "Number format"
 
 #: src/features/graph/DepsView.tsx
 #: src/features/graph/MindMapView.tsx
@@ -1438,6 +1478,14 @@ msgid "显示「同时服务于」"
 msgstr "Show “also serves”"
 
 #: src/features/tasks/TasksView.tsx
+msgid "显示为"
+msgstr "Show as"
+
+#: src/features/tasks/TasksView.tsx
+msgid "显示数字"
+msgstr "Show number"
+
+#: src/features/tasks/TasksView.tsx
 msgid "显示的属性"
 msgstr "Shown in this view"
 
@@ -1503,6 +1551,10 @@ msgstr "How conditions combine"
 msgid "条件组"
 msgstr "Condition group"
 
+#: src/features/tasks/TasksView.tsx
+msgid "条形"
+msgstr "Bar"
+
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "标为完成"
@@ -1554,6 +1606,10 @@ msgstr "Root at bottom, grows up"
 #: src/features/home/AppNav.tsx
 msgid "检查更新"
 msgstr "Check for updates"
+
+#: src/features/tasks/TasksView.tsx
+msgid "欧元"
+msgstr "Euro"
 
 #: src/App.tsx
 #: src/features/activity/ActivityView.tsx
@@ -1668,6 +1724,10 @@ msgstr "Sign in"
 #: src/features/auth/SignIn.tsx
 msgid "登录失败，请重试"
 msgstr "Sign-in failed. Please try again."
+
+#: src/features/tasks/TasksView.tsx
+msgid "百分比"
+msgstr "Percent"
 
 #: src/features/outline/OutlineView.tsx
 msgid "目标"
@@ -1842,6 +1902,10 @@ msgid "给每一层起个名字（只有你看得到）"
 msgstr "Name each level (only you see these)"
 
 #: src/features/tasks/TasksView.tsx
+msgid "编辑属性"
+msgstr "Edit property"
+
+#: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "编辑视图"
 msgstr "Edit view"
@@ -1857,6 +1921,10 @@ msgstr "Zoom"
 #: src/features/outline/OutlineView.tsx
 msgid "缩进 / 反缩进"
 msgstr "Indent / outdent"
+
+#: src/features/tasks/TasksView.tsx
+msgid "美元"
+msgstr "US dollar"
 
 #: src/features/graph/StyleMenu.tsx
 msgid "胶囊"
@@ -2109,6 +2177,10 @@ msgid "降序"
 msgstr "Sort descending"
 
 #: src/features/tasks/TasksView.tsx
+msgid "除以"
+msgstr "Divide by"
+
+#: src/features/tasks/TasksView.tsx
 msgid "隐藏"
 msgstr "Hide"
 
@@ -2141,3 +2213,7 @@ msgstr "Estimated hours"
 #: src/features/tasks/ViewEditor.tsx
 msgid "领域"
 msgstr "Area"
+
+#: src/features/tasks/TasksView.tsx
+msgid "默认"
+msgstr "Default"

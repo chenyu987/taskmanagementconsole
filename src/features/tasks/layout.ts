@@ -1,5 +1,6 @@
 import { dateString, type GroupBy, type SortKey, type Task } from "./model";
 import { isPropKey, propIdOf, readProp, type PropDefs, type PropKey } from "./properties";
+import { normalizeNumberFormat, type NumberFormat } from "./numberFormat";
 import { isGroupBy, isSortKey, type FilterField, type SortRule } from "./views";
 
 /**
@@ -49,6 +50,8 @@ export type ViewLayout = {
   subItems?: SubItems;
   /** 只用在 "*" 键：删掉（不显示）的预设视图 id */
   removedPresets?: string[];
+  /** 只用在 "*" 键：内置数字列（预估、实际）的显示格式，所有视图共用（自定义属性的格式存在属性上） */
+  numberFormats?: Partial<Record<BuiltinColumn, NumberFormat>>;
 };
 export type SubItems = "nested" | "parents";
 export const SUB_ITEMS: readonly SubItems[] = ["nested", "parents"];
@@ -84,6 +87,8 @@ export const COLUMN_GROUP: Partial<Record<BuiltinColumn, GroupBy>> = {
 };
 
 export const NUMBER_COLUMNS: ReadonlySet<ColumnId> = new Set(["estimate", "actual", "depth"]);
+/** 能改显示格式的内置数字列（层级是树算出来的，不改） */
+export const FORMAT_COLUMNS: readonly BuiltinColumn[] = ["estimate", "actual"];
 const BASIC_CALC: CalcFn[] = ["count", "filled", "empty", "percentFilled"];
 const NUMBER_CALC: CalcFn[] = [...BASIC_CALC, "sum", "avg", "min", "max"];
 /** 这一列能用的计算；不传 defs 时自定义属性按数字列算（读设置时还不知道类型，用的时候再按类型算） */
@@ -228,6 +233,14 @@ export function normalizeLayouts(raw: unknown): Layouts {
     if (Array.isArray(o.removedPresets)) {
       const ids = o.removedPresets.filter((x): x is string => typeof x === "string" && x.length <= 40);
       if (ids.length) l.removedPresets = [...new Set(ids)];
+    }
+    if (o.numberFormats && typeof o.numberFormats === "object") {
+      const fmts: Partial<Record<BuiltinColumn, NumberFormat>> = {};
+      for (const [c, f] of Object.entries(o.numberFormats as Record<string, unknown>)) {
+        const fmt = FORMAT_COLUMNS.includes(c as BuiltinColumn) ? normalizeNumberFormat(f) : undefined;
+        if (fmt) fmts[c as BuiltinColumn] = fmt;
+      }
+      if (Object.keys(fmts).length) l.numberFormats = fmts;
     }
     out[key] = l;
   }
