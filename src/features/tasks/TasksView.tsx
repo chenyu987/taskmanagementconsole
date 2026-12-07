@@ -2890,7 +2890,7 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
         })}
       </span>
       {nest.kids > 0 ? (
-        <span className="relative grid size-5 shrink-0 place-items-center self-stretch">
+        <span className="relative grid w-5 shrink-0 place-items-center self-stretch">
           {nest.open && <span aria-hidden className={cn(RAIL, "bottom-0 top-[calc(50%+8px)] left-[9.5px] w-px")} />}
           <button
           type="button"
