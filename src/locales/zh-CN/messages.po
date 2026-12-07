@@ -2236,6 +2236,10 @@ msgstr "这一版发布于 {0}"
 msgid "这一版的发布时间"
 msgstr "这一版的发布时间"
 
+#: src/features/settings/SettingsPage.tsx
+msgid "这一部分没加载出来，请稍后刷新再试。"
+msgstr "这一部分没加载出来，请稍后刷新再试。"
+
 #: src/features/tasks/TasksView.tsx
 msgid "这个人不在任务所在的空间里，不能指派。"
 msgstr "这个人不在任务所在的空间里，不能指派。"

@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery } from "convex/react";
 import { Database, KeyRound, LogOut, SlidersHorizontal, UserRound, Users } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { api } from "../../../convex/_generated/api";
 import { ChangePasswordDialog } from "@/features/auth/ChangePassword";
 import { ExportButton } from "@/features/export/ExportButton";
@@ -83,6 +83,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
         <section aria-label={current.label} className="min-w-0 flex-1 max-sm:mt-6">
           <h2 className="text-lg font-semibold text-ink">{current.label}</h2>
           <div className="mt-4">
+            <SectionBoundary key={section}>
             {section === "account" ? (
               <AccountSection />
             ) : section === "preferences" ? (
@@ -92,6 +93,7 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
             ) : (
               <DataSection />
             )}
+            </SectionBoundary>
           </div>
         </section>
       </div>
@@ -357,4 +359,23 @@ export function settingsRoute(route: string): SettingsSection | null {
     return isSettingsSection(s) ? s : "account";
   }
   return null;
+}
+
+/** 一个分区出错（比如后端还没部署新函数）时只在这里显示一句话，不让整个页面变成空白 */
+class SectionBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? <SectionError /> : this.props.children;
+  }
+}
+
+function SectionError() {
+  return (
+    <p role="alert" className="text-sm text-ink-3">
+      <Trans>这一部分没加载出来，请稍后刷新再试。</Trans>
+    </p>
+  );
 }

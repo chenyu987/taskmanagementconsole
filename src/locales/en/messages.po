@@ -2236,6 +2236,10 @@ msgstr "This version was released {0}"
 msgid "这一版的发布时间"
 msgstr "When this version was released"
 
+#: src/features/settings/SettingsPage.tsx
+msgid "这一部分没加载出来，请稍后刷新再试。"
+msgstr "This section didn't load. Please refresh and try again later."
+
 #: src/features/tasks/TasksView.tsx
 msgid "这个人不在任务所在的空间里，不能指派。"
 msgstr "This person isn't in the task's space, so it can't be assigned to them."
