@@ -26,7 +26,7 @@ import {
   type Status,
   type Task,
 } from "./model";
-import { isSubItem, nestRows } from "./model";
+import { descendantIds, isSubItem, nestRows } from "./model";
 import { ViewEditor } from "./ViewEditor";
 import { BulkBar } from "./BulkBar";
 import { DECIMAL_CHOICES, defaultDivideBy, fillFraction, formatNumber, NUMBER_STYLES, normalizeNumberFormat, type NumberDisplay, type NumberFormat, type NumberStyle } from "./numberFormat";
@@ -2330,11 +2330,15 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
     });
   // 嵌套显示时哪些任务展开了（记在这台设备上，刷新后还在）
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(loadExpanded);
-  const toggleRow = (id: string) =>
+  // deep（⌥ 点箭头）：这个任务连同下面所有层一起展开 / 收起（LYC 2026-12-07「一键展开下面的子任务」）
+  const toggleRow = (id: string, deep = false) =>
     setExpanded((c) => {
       const next = new Set(c);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      const open = !next.has(id);
+      for (const x of deep ? [id, ...descendantIds(rows, id)] : [id]) {
+        if (open) next.add(x);
+        else next.delete(x);
+      }
       saveExpanded(next);
       return next;
     });
@@ -2390,7 +2394,7 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
                   ctx={ctx}
                   task={task}
                   order={order}
-                  nest={ctx.subItems === "nested" ? { level, kids, rails, open: expanded.has(task._id), onToggle: () => toggleRow(task._id) } : undefined}
+                  nest={ctx.subItems === "nested" ? { level, kids, rails, open: expanded.has(task._id), onToggle: (deep) => toggleRow(task._id, deep) } : undefined}
                 />
               ))}
               {!shut && <AddRow ctx={ctx} group={group} groupKey={g.key} />}
@@ -2863,7 +2867,7 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
 /** 树形引导线的一段（嵌套子任务） */
 const RAIL = "pointer-events-none absolute bg-ink-3/40";
 
-type Nest = { level: number; kids: number; rails: boolean[]; open: boolean; onToggle: () => void };
+type Nest = { level: number; kids: number; rails: boolean[]; open: boolean; onToggle: (deep: boolean) => void };
 
 function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest; order?: string[] }) {
   const { t } = useLingui();
@@ -2896,8 +2900,8 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
           type="button"
           aria-expanded={nest.open}
           aria-label={nest.open ? t`收起子任务` : t`展开子任务（${nest.kids} 项）`}
-          title={nest.open ? t`收起子任务` : t`展开子任务（${nest.kids} 项）`}
-          onClick={nest.onToggle}
+          title={nest.open ? t`收起子任务（⌥ 点击：连同下面所有层）` : t`展开子任务（${nest.kids} 项；⌥ 点击：展开下面所有层）`}
+          onClick={(e) => nest.onToggle(e.altKey)}
           className="grid size-5 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-line/60 hover:text-ink"
         >
           <ChevronRight size={14} className={cn("transition-transform duration-150 motion-reduce:transition-none", nest.open && "rotate-90")} />

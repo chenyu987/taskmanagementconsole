@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { PRESETS, applyPreset, isSubItem, isTodayTask, groupTasks, nestRows, relativeDate, sortTasks, type Task } from "../src/features/tasks/model";
+import { PRESETS, applyPreset, descendantIds, isSubItem, isTodayTask, groupTasks, nestRows, relativeDate, sortTasks, type Task } from "../src/features/tasks/model";
 
 const base = (p: Partial<Task> & Pick<Task, "_id" | "status">): Task => ({
   title: p._id,
@@ -105,6 +105,11 @@ describe("子任务：嵌套 / 只看上层", () => {
       ["c", [false]], // a 的最后一个：└
       ["e", []],
     ]);
+  });
+
+  test("descendantIds：整枝子孙（⌥ 点箭头一起展开）", () => {
+    expect(descendantIds(rows, "a").sort()).toEqual(["b", "c", "d"]);
+    expect(descendantIds(rows, "d")).toEqual([]);
   });
 
   test("isSubItem：上一层是任务表里的任务才算子任务", () => {

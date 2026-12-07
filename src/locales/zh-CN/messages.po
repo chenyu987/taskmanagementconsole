@@ -943,6 +943,11 @@ msgstr "展开（{0} 项）"
 
 #. placeholder {0}: nest.kids
 #: src/features/tasks/TasksView.tsx
+msgid "展开子任务（{0} 项；⌥ 点击：展开下面所有层）"
+msgstr "展开子任务（{0} 项；⌥ 点击：展开下面所有层）"
+
+#. placeholder {0}: nest.kids
+#: src/features/tasks/TasksView.tsx
 msgid "展开子任务（{0} 项）"
 msgstr "展开子任务（{0} 项）"
 
@@ -1412,6 +1417,10 @@ msgstr "收起"
 #: src/features/tasks/TasksView.tsx
 msgid "收起子任务"
 msgstr "收起子任务"
+
+#: src/features/tasks/TasksView.tsx
+msgid "收起子任务（⌥ 点击：连同下面所有层）"
+msgstr "收起子任务（⌥ 点击：连同下面所有层）"
 
 #. placeholder {0}: ids.length
 #: src/features/tasks/TasksView.tsx

@@ -295,6 +295,28 @@ export type NestedRow<T> = { task: T; level: number; kids: number; rails: boolea
  * 上一层也在 rows 里的行挪到上一层下面（保持原来的先后），只有展开了的才把下面的列出来。
  * 上一层不在这批行里（被筛掉了、在别的组）的就留在最外层。
  */
+/** 一个任务在这批行里的全部子孙（只看主上一层）；⌥ 点展开箭头时整枝一起展开 / 收起 */
+export function descendantIds<T extends Pick<Task, "_id" | "parent">>(rows: readonly T[], id: string): string[] {
+  const kids = new Map<string, string[]>();
+  for (const r of rows) {
+    if (!r.parent || r.parent._id === r._id) continue;
+    const list = kids.get(r.parent._id);
+    if (list) list.push(r._id);
+    else kids.set(r.parent._id, [r._id]);
+  }
+  const out: string[] = [];
+  const seen = new Set([id]);
+  const stack = [...(kids.get(id) ?? [])];
+  while (stack.length) {
+    const x = stack.pop()!;
+    if (seen.has(x)) continue;
+    seen.add(x);
+    out.push(x);
+    stack.push(...(kids.get(x) ?? []));
+  }
+  return out;
+}
+
 export function nestRows<T extends Pick<Task, "_id" | "parent">>(rows: readonly T[], expanded: ReadonlySet<string>): NestedRow<T>[] {
   const ids = new Set(rows.map((r) => r._id));
   const kids = new Map<string, T[]>();
