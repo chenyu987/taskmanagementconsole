@@ -114,21 +114,22 @@ describe("子任务：嵌套 / 只看上层", () => {
     const out = nestRows(list, new Set(["p", "s1", "k"]));
     expect(out.map((n) => [n.task._id, n.level, n.kids, n.rails, n.join])).toEqual([
       ["p", 0, 4, [], undefined],
-      ["s1", 1, 1, [true], { top: false, down: true }],
+      ["s1", 1, 0, [true], { top: false, down: true }],
       ["s2", 1, 0, [true], { top: true, down: true }],
       ["s3", 1, 0, [true], { top: true, down: true }],
       ["k", 2, 1, [true, false], undefined],
       ["k2", 3, 0, [true, false, false], undefined],
       ["x", 1, 0, [false], undefined],
     ]);
-    // 主上一层收起：组还在一起，共同的下一层不列出来，最后一项下面不再接线
+    // 几项同等重要：谁都没展开时，共同的下一层也一直列在组下面
     const shut = nestRows(list, new Set(["p"]));
-    expect(shut.map((n) => [n.task._id, n.join?.down])).toEqual([
-      ["p", undefined],
-      ["s1", true],
-      ["s2", true],
-      ["s3", false],
-      ["x", undefined],
+    expect(shut.map((n) => [n.task._id, n.kids, n.join?.down])).toEqual([
+      ["p", 4, undefined],
+      ["s1", 0, true],
+      ["s2", 0, true],
+      ["s3", 0, true],
+      ["k", 1, undefined],
+      ["x", 0, undefined],
     ]);
   });
 

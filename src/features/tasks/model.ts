@@ -330,7 +330,7 @@ type NestParent = { _id: string; parent?: { _id: string } | null; alsoParents?: 
  * 上一层也在 rows 里的行挪到上一层下面（保持原来的先后），只有展开了的才把下面的列出来。
  * 上一层不在这批行里（被筛掉了、在别的组）的就留在最外层。
  * 一个任务有好几个上一层（主上一层 + 「同时服务于」），而且这几个上一层是同一层的兄弟时：
- * 这几个上一层排在一起连成一组，这个任务挂在这一组下面（排在组的最后一项后面），跟着主上一层的展开 / 收起。
+ * 这几个上一层排在一起连成一组，这个任务一直挂在这一组下面（排在组的最后一项后面；几项同等重要，不跟着谁展开 / 收起）。
  */
 export function nestRows<T extends Pick<Task, "_id" | "parent"> & NestParent>(rows: readonly T[], expanded: ReadonlySet<string>): NestedRow<T>[] {
   const ids = new Set(rows.map((r) => r._id));
@@ -370,7 +370,6 @@ export function nestRows<T extends Pick<Task, "_id" | "parent"> & NestParent>(ro
   }
   // 共同的下一层不再挂在主上一层下面单独列（改成挂在组下面）
   const own = (id: string) => (kids.get(id) ?? []).filter((c) => !sharedIds.has(c._id));
-  const sharedShown = (g: Group) => g.shared.filter((c) => expanded.has(c.parent!._id));
 
   const out: NestedRow<T>[] = [];
   const seen = new Set<string>();
@@ -392,7 +391,8 @@ export function nestRows<T extends Pick<Task, "_id" | "parent"> & NestParent>(ro
       // 最外层（level 0）没有拐角，rails 是空的
       const mine0 = level === 0 ? [] : [...rails, more];
       if (!("members" in it)) return walk(it, level, mine0);
-      const shared = sharedShown(it);
+      // 组里几项同等重要，没有谁「拥有」共同的下一层：它一直列在组下面（LYC 2026-12-07）
+      const shared = it.shared;
       it.members.forEach((id, j) => {
         const m = byId.get(id)!;
         if (seen.has(id)) return;
@@ -401,10 +401,9 @@ export function nestRows<T extends Pick<Task, "_id" | "parent"> & NestParent>(ro
         const mine = own(id);
         const open = expanded.has(id) && mine.length > 0;
         const down = !last || open || shared.length > 0;
-        const kidsCount = mine.length + it.shared.filter((c) => c.parent!._id === id).length;
         // 组里不是最后一项：上一层那一列的竖线要接着往下（下面还有同一组的兄弟）
         const mr = level === 0 ? [] : [...rails, more || !last];
-        out.push({ task: m, level, kids: kidsCount, rails: mr, join: { top: j > 0, down } });
+        out.push({ task: m, level, kids: mine.length, rails: mr, join: { top: j > 0, down } });
         if (open) walkList(mine, level + 1, mr, !last || shared.length > 0);
       });
       walkList(shared, level + 1, mine0, false);
