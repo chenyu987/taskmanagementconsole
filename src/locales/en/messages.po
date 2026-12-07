@@ -350,6 +350,11 @@ msgstr "Save"
 msgid "修改密码"
 msgstr "Change password"
 
+#: src/features/auth/ChangeEmail.tsx
+#: src/features/settings/SettingsPage.tsx
+msgid "修改邮箱"
+msgstr "Change email"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "倒序"
 msgstr "Descending"
@@ -645,6 +650,7 @@ msgstr "Post"
 msgid "取消"
 msgstr "Cancelled"
 
+#: src/features/auth/ChangeEmail.tsx
 #: src/features/auth/ChangePassword.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/settings/SettingsPage.tsx
@@ -801,6 +807,7 @@ msgstr "Outline"
 msgid "天"
 msgstr "Day"
 
+#: src/features/auth/ChangeEmail.tsx
 #: src/features/auth/ChangePassword.tsx
 msgid "好"
 msgstr "OK"
@@ -874,6 +881,10 @@ msgstr "Actual time {0} h"
 #: src/features/settings/SettingsPage.tsx
 msgid "密码"
 msgstr "Password"
+
+#: src/features/auth/ChangeEmail.tsx
+msgid "密码不对"
+msgstr "Wrong password"
 
 #: src/features/auth/ChangePassword.tsx
 msgid "密码已修改，别的设备已经退出登录，要用新密码重新登录。"
@@ -1518,6 +1529,14 @@ msgstr "New option"
 msgid "新选项…"
 msgstr "New option…"
 
+#: src/features/auth/ChangeEmail.tsx
+msgid "新邮箱"
+msgstr "New email"
+
+#: src/features/auth/ChangeEmail.tsx
+msgid "新邮箱和现在的一样"
+msgstr "The new email is the same as the current one"
+
 #: src/features/graph/StyleMenu.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "方向"
@@ -1767,6 +1786,7 @@ msgstr "Couldn't save. Names can be up to 40 characters"
 msgid "没排期（{0}）"
 msgstr "Unscheduled ({0})"
 
+#: src/features/auth/ChangeEmail.tsx
 #: src/features/auth/ChangePassword.tsx
 msgid "没改成功，请稍后再试"
 msgstr "Couldn't change it. Please try again later"
@@ -1839,10 +1859,15 @@ msgstr "Version"
 msgid "状态"
 msgstr "Status"
 
+#: src/features/auth/ChangeEmail.tsx
+msgid "现在是 {current}。改完之后用新邮箱登录，各个空间里也都换成新邮箱。请仔细核对，暂时不会发确认信。"
+msgstr "Currently {current}. After the change you sign in with the new email, and every space uses it too. Check it carefully: no confirmation email is sent for now."
+
 #: src/features/offline/OfflineApp.tsx
 msgid "现在没有网络，这台设备上还没有存过数据。连上网打开一次以后，离线时就能看到最近的任务。"
 msgstr "You're offline and nothing has been saved on this device yet. Open the app once while online, and your latest tasks will be here offline."
 
+#: src/features/auth/ChangeEmail.tsx
 #: src/features/auth/ChangePassword.tsx
 msgid "现在的密码"
 msgstr "Current password"
@@ -1872,8 +1897,12 @@ msgid "登录失败，请重试"
 msgstr "Sign-in failed. Please try again."
 
 #: src/features/settings/SettingsPage.tsx
-msgid "登录用的邮箱，暂时不能改。"
-msgstr "The email you sign in with. It can't be changed for now."
+msgid "登录用的邮箱。改的时候要输入现在的密码。"
+msgstr "The email you sign in with. Changing it needs your current password."
+
+#: src/features/auth/ChangeEmail.tsx
+msgid "登录邮箱已改成 {done}。下次登录用新邮箱，密码不变。"
+msgstr "Your sign-in email is now {done}. Sign in with the new email next time; your password stays the same."
 
 #: src/features/tasks/TasksView.tsx
 msgid "百分比"
@@ -2144,6 +2173,7 @@ msgstr "Comments"
 msgid "语言"
 msgstr "Language"
 
+#: src/features/auth/ChangeEmail.tsx
 #: src/features/auth/ChangePassword.tsx
 #: src/features/auth/SignIn.tsx
 #: src/features/settings/SettingsPage.tsx
@@ -2273,6 +2303,10 @@ msgstr "This account hasn’t joined any space yet."
 msgid "这个邮箱已经在这个空间里了。"
 msgstr "This email is already in this space."
 
+#: src/features/auth/ChangeEmail.tsx
+msgid "这个邮箱已经有人在用了"
+msgstr "This email is already in use"
+
 #: src/features/tasks/BulkBar.tsx
 msgid "这些任务所在的空间里还没有领域。"
 msgstr "The spaces of these tasks have no areas yet."
@@ -2357,6 +2391,10 @@ msgstr "Email to invite"
 #: src/features/settings/SettingsPage.tsx
 msgid "邮箱"
 msgstr "Email"
+
+#: src/features/auth/ChangeEmail.tsx
+msgid "邮箱格式不对"
+msgstr "That doesn't look like an email address"
 
 #: src/features/members/MembersView.tsx
 msgid "邮箱格式不对。"

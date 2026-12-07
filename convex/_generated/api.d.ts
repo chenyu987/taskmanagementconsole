@@ -21,6 +21,7 @@ import type * as invites from "../invites.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_activity from "../lib/activity.js";
 import type * as lib_apiTokens from "../lib/apiTokens.js";
+import type * as lib_changeEmail from "../lib/changeEmail.js";
 import type * as lib_email from "../lib/email.js";
 import type * as lib_functions from "../lib/functions.js";
 import type * as lib_noteText from "../lib/noteText.js";
@@ -66,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   "lib/access": typeof lib_access;
   "lib/activity": typeof lib_activity;
   "lib/apiTokens": typeof lib_apiTokens;
+  "lib/changeEmail": typeof lib_changeEmail;
   "lib/email": typeof lib_email;
   "lib/functions": typeof lib_functions;
   "lib/noteText": typeof lib_noteText;

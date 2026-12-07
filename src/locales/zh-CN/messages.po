@@ -350,6 +350,11 @@ msgstr "保存"
 msgid "修改密码"
 msgstr "修改密码"
 
+#: src/features/auth/ChangeEmail.tsx
+#: src/features/settings/SettingsPage.tsx
+msgid "修改邮箱"
+msgstr "修改邮箱"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "倒序"
 msgstr "倒序"
@@ -645,6 +650,7 @@ msgstr "发表"
 msgid "取消"
 msgstr "取消"
 
+#: src/features/auth/ChangeEmail.tsx
 #: src/features/auth/ChangePassword.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/settings/SettingsPage.tsx
@@ -801,6 +807,7 @@ msgstr "大纲"
 msgid "天"
 msgstr "天"
 
+#: src/features/auth/ChangeEmail.tsx
 #: src/features/auth/ChangePassword.tsx
 msgid "好"
 msgstr "好"
@@ -874,6 +881,10 @@ msgstr "实际工时 {0} 小时"
 #: src/features/settings/SettingsPage.tsx
 msgid "密码"
 msgstr "密码"
+
+#: src/features/auth/ChangeEmail.tsx
+msgid "密码不对"
+msgstr "密码不对"
 
 #: src/features/auth/ChangePassword.tsx
 msgid "密码已修改，别的设备已经退出登录，要用新密码重新登录。"
@@ -1518,6 +1529,14 @@ msgstr "新选项"
 msgid "新选项…"
 msgstr "新选项…"
 
+#: src/features/auth/ChangeEmail.tsx
+msgid "新邮箱"
+msgstr "新邮箱"
+
+#: src/features/auth/ChangeEmail.tsx
+msgid "新邮箱和现在的一样"
+msgstr "新邮箱和现在的一样"
+
 #: src/features/graph/StyleMenu.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "方向"
@@ -1767,6 +1786,7 @@ msgstr "没保存成功，名字最多 40 个字"
 msgid "没排期（{0}）"
 msgstr "没排期（{0}）"
 
+#: src/features/auth/ChangeEmail.tsx
 #: src/features/auth/ChangePassword.tsx
 msgid "没改成功，请稍后再试"
 msgstr "没改成功，请稍后再试"
@@ -1839,10 +1859,15 @@ msgstr "版本"
 msgid "状态"
 msgstr "状态"
 
+#: src/features/auth/ChangeEmail.tsx
+msgid "现在是 {current}。改完之后用新邮箱登录，各个空间里也都换成新邮箱。请仔细核对，暂时不会发确认信。"
+msgstr "现在是 {current}。改完之后用新邮箱登录，各个空间里也都换成新邮箱。请仔细核对，暂时不会发确认信。"
+
 #: src/features/offline/OfflineApp.tsx
 msgid "现在没有网络，这台设备上还没有存过数据。连上网打开一次以后，离线时就能看到最近的任务。"
 msgstr "现在没有网络，这台设备上还没有存过数据。连上网打开一次以后，离线时就能看到最近的任务。"
 
+#: src/features/auth/ChangeEmail.tsx
 #: src/features/auth/ChangePassword.tsx
 msgid "现在的密码"
 msgstr "现在的密码"
@@ -1872,8 +1897,12 @@ msgid "登录失败，请重试"
 msgstr "登录失败，请重试"
 
 #: src/features/settings/SettingsPage.tsx
-msgid "登录用的邮箱，暂时不能改。"
-msgstr "登录用的邮箱，暂时不能改。"
+msgid "登录用的邮箱。改的时候要输入现在的密码。"
+msgstr "登录用的邮箱。改的时候要输入现在的密码。"
+
+#: src/features/auth/ChangeEmail.tsx
+msgid "登录邮箱已改成 {done}。下次登录用新邮箱，密码不变。"
+msgstr "登录邮箱已改成 {done}。下次登录用新邮箱，密码不变。"
 
 #: src/features/tasks/TasksView.tsx
 msgid "百分比"
@@ -2144,6 +2173,7 @@ msgstr "评论"
 msgid "语言"
 msgstr "语言"
 
+#: src/features/auth/ChangeEmail.tsx
 #: src/features/auth/ChangePassword.tsx
 #: src/features/auth/SignIn.tsx
 #: src/features/settings/SettingsPage.tsx
@@ -2273,6 +2303,10 @@ msgstr "这个账号还没有加入任何空间。"
 msgid "这个邮箱已经在这个空间里了。"
 msgstr "这个邮箱已经在这个空间里了。"
 
+#: src/features/auth/ChangeEmail.tsx
+msgid "这个邮箱已经有人在用了"
+msgstr "这个邮箱已经有人在用了"
+
 #: src/features/tasks/BulkBar.tsx
 msgid "这些任务所在的空间里还没有领域。"
 msgstr "这些任务所在的空间里还没有领域。"
@@ -2357,6 +2391,10 @@ msgstr "邀请成员的邮箱"
 #: src/features/settings/SettingsPage.tsx
 msgid "邮箱"
 msgstr "邮箱"
+
+#: src/features/auth/ChangeEmail.tsx
+msgid "邮箱格式不对"
+msgstr "邮箱格式不对"
 
 #: src/features/members/MembersView.tsx
 msgid "邮箱格式不对。"

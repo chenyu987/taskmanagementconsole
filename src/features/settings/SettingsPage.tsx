@@ -1,8 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery } from "convex/react";
-import { Database, KeyRound, LogOut, SlidersHorizontal, UserRound, Users } from "lucide-react";
+import { Database, KeyRound, LogOut, Mail, SlidersHorizontal, UserRound, Users } from "lucide-react";
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { api } from "../../../convex/_generated/api";
+import { ChangeEmailDialog } from "@/features/auth/ChangeEmail";
 import { ChangePasswordDialog } from "@/features/auth/ChangePassword";
 import { ExportButton } from "@/features/export/ExportButton";
 import { AppNav } from "@/features/home/AppNav";
@@ -17,7 +18,7 @@ import { cn } from "@/lib/utils";
 /**
  * 设置（LYC 2026-12-07，参考 Notion 的设置）：#/settings/<分区>，「⋯」菜单里的「设置」进来。
  * 左边一列分区（手机上变成上面横着滑的一排），右边一行一项：左边名字和说明，右边控件。
- * - 我的账号：显示名（convex/profile.ts，所有空间一起改）、邮箱、修改密码、退出别的设备、退出登录
+ * - 我的账号：显示名（convex/profile.ts，所有空间一起改）、修改邮箱（输入密码确认，convex/lib/changeEmail.ts）、修改密码、退出别的设备、退出登录
  * - 偏好：外观（跟随系统 / 浅色 / 深色，存在这台设备上，src/lib/theme.ts）、语言（记在账号上，convex/prefs.ts）
  * - 空间与成员：原来的 #/members 页面（#/members 也到这里）
  * - 数据与更新：导出 JSON、这一版的发布时间、检查更新
@@ -126,6 +127,7 @@ function AccountSection() {
   const [name, setNameDraft] = useState<string | null>(null);
   const [nameState, setNameState] = useState<"idle" | "saved" | "error">("idle");
   const [changingPassword, setChangingPassword] = useState(false);
+  const [changingEmail, setChangingEmail] = useState(false);
   const [othersState, setOthersState] = useState<"idle" | "confirm" | "busy" | "done" | "error">("idle");
 
   const shownName = profile?.displayName ?? profile?.fallbackName ?? "";
@@ -197,8 +199,12 @@ function AccountSection() {
         />
       </Row>
 
-      <Row title={<Trans>邮箱</Trans>} description={<Trans>登录用的邮箱，暂时不能改。</Trans>}>
-        <span className="text-sm text-ink-2">{profile?.email}</span>
+      <Row title={<Trans>邮箱</Trans>} description={<Trans>登录用的邮箱。改的时候要输入现在的密码。</Trans>}>
+        <span className="truncate text-sm text-ink-2 max-sm:hidden">{profile?.email}</span>
+        <button type="button" className={BUTTON} disabled={!profile?.email} onClick={() => setChangingEmail(true)}>
+          <Mail size={14} />
+          <Trans>修改邮箱</Trans>
+        </button>
       </Row>
 
       <Row title={<Trans>密码</Trans>} description={<Trans>改登录密码，至少 8 位。要输入现在的密码。</Trans>}>
@@ -258,6 +264,7 @@ function AccountSection() {
       </Row>
 
       {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
+      {changingEmail && profile?.email && <ChangeEmailDialog current={profile.email} onClose={() => setChangingEmail(false)} />}
     </div>
   );
 }
