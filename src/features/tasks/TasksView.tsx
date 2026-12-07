@@ -3553,7 +3553,8 @@ function ViewTab({
 export function StatusChip({ status, tag }: { status: Status; tag?: boolean }) {
   return (
     <span className={tag ? cn(TAG, "gap-1.5", STATUS_TAG[status]) : "inline-flex items-center gap-1.5 text-sm text-ink-2"}>
-      <span className={cn("size-2 rounded-full", STATUS_DOT[status])} />
+      {/* 标签里的点和字同色（像 Notion），不用鲜艳的状态色 */}
+      <span className={cn("size-2 rounded-full", tag ? "bg-current opacity-80" : STATUS_DOT[status])} />
       {statusLabel(status)}
     </span>
   );
@@ -4271,7 +4272,6 @@ function Card({
   );
 }
 
-const GROUP_DOT: Record<StatusGroup, string> = { todo: "bg-ink-3", doing: "bg-accent", done: "bg-success" };
 
 /**
  * 自定义属性的一格，按类型显示和编辑。属性只能填在同一个空间的任务上：别的空间的任务这一格是空的、不能点。
@@ -4285,7 +4285,7 @@ function PropCell({ ctx, task, def }: { ctx: Ctx; task: Task; def: PropertyDef }
   const label = def.name;
   const optionTag = (o: PropOption) => (
     <span key={o.id} className={cn(TAG, "shrink-0 gap-1.5", "truncate", def.type === "status" ? STATUS_GROUP_TAG[o.group ?? "todo"] : tagColor(o.id))}>
-      {def.type === "status" && <span className={cn("size-2 shrink-0 rounded-full", GROUP_DOT[o.group ?? "todo"])} />}
+      {def.type === "status" && <span className="size-2 shrink-0 rounded-full bg-current opacity-80" />}
       {o.name}
     </span>
   );
