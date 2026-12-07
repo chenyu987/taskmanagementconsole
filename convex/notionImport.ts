@@ -451,3 +451,103 @@ export const syncTasks = internalMutation({
     return { updated, created, skipped };
   },
 });
+
+/**
+ * 同步 Notion 的 Area（LYC 2026-12-07）。只能在命令行运行（internal）：
+ *
+ *   npx convex run --prod notionImport:syncAreas "$(cat areas.json)"
+ *
+ * - area = "EverHarvest" → 放进 EverHarvest 空间（根下面最后）；其他（个人 / 求职 / Side Project）→ 私人空间「人生」根下同名领域的下面。
+ * - 已经在对的空间、对的领域里的不动（LYC 可能已经挪到某个项目下面）。
+ * - 跨空间移动是这里特意做的明确操作（普通 move 仍然拒绝 CROSS_WORKSPACE）：只挪没有子节点的任务；
+ *   别的空间的自定义属性值、领域、图上坐标去掉；负责人不是新空间成员就清空；评论跟着节点走；变更记录留在原空间（历史不外泄）。
+ */
+export const syncAreas = internalMutation({
+  args: { items: v.array(v.object({ notionId: v.string(), area: v.string() })) },
+  handler: async (ctx, { items }) => {
+    const now = Date.now();
+    const touched = new Set<Id<"nodes">>();
+    const moved: string[] = [];
+    const skipped: string[] = [];
+    const personalRoot = await spaceRoot(ctx, "personal");
+    const teamRoot = await spaceRoot(ctx, "team");
+    const personalChildren = await ctx.db
+      .query("nodes")
+      .withIndex("by_parent_sort", (q) => q.eq("parentId", personalRoot._id))
+      .collect();
+
+    for (const { notionId, area } of items) {
+      const node = await ctx.db
+        .query("nodes")
+        .withIndex("by_notionPageId", (q) => q.eq("notionPageId", notionId))
+        .first();
+      if (!node || node.deletedAt !== undefined) {
+        skipped.push(notionId);
+        continue;
+      }
+      let target: Doc<"nodes">;
+      if (area === "EverHarvest") target = teamRoot;
+      else {
+        const a = personalChildren.find((n) => n.deletedAt === undefined && n.type === "area" && n.title === area);
+        if (!a) throw new Error(`area ${area} not found`);
+        target = a;
+      }
+      const inPlace =
+        node.workspaceId === target.workspaceId &&
+        (area === "EverHarvest" || node.ancestorIds.includes(target._id)) &&
+        (node.areaIds === undefined || node.areaIds.includes(target._id));
+      if (inPlace) continue;
+
+      const cross = node.workspaceId !== target.workspaceId;
+      const patch: Partial<Doc<"nodes">> = { updatedAt: now };
+      if (cross) {
+        const child = await ctx.db
+          .query("nodes")
+          .withIndex("by_parent_sort", (q) => q.eq("parentId", node._id))
+          .first();
+        if (child) throw new Error(`${notionId} has children; move it by hand`);
+        patch.workspaceId = target.workspaceId;
+        // 别的空间的属性值、领域不跟过去
+        const props = await ctx.db
+          .query("properties")
+          .withIndex("by_workspace", (q) => q.eq("workspaceId", target.workspaceId))
+          .collect();
+        if (node.props) {
+          const keep = Object.fromEntries(Object.entries(node.props).filter(([k]) => props.some((p) => p._id === k)));
+          patch.props = keep;
+        }
+        if (node.assigneeId && node.assigneeId !== AI_ASSIGNEE) {
+          const ms = await ctx.db
+            .query("memberships")
+            .withIndex("by_workspace_user", (q) => q.eq("workspaceId", target.workspaceId))
+            .collect();
+          if (!ms.some((m) => m.userId === node.assigneeId || `${INVITE_PREFIX}${m.email}` === node.assigneeId)) {
+            patch.assigneeId = undefined;
+          }
+        }
+        for (const l of await ctx.db.query("nodeLayouts").withIndex("by_node_view", (q) => q.eq("nodeId", node._id)).collect()) {
+          await ctx.db.delete(l._id);
+        }
+        for (const c of await ctx.db.query("comments").withIndex("by_node", (q) => q.eq("nodeId", node._id)).collect()) {
+          await ctx.db.patch(c._id, { workspaceId: target.workspaceId });
+        }
+      }
+      // 领域：明确设过的换成目标领域（EverHarvest 的根就是领域）
+      if (node.areaIds !== undefined) patch.areaIds = [target._id];
+      const last = await ctx.db
+        .query("nodes")
+        .withIndex("by_parent_sort", (q) => q.eq("parentId", target._id))
+        .order("desc")
+        .first();
+      patch.parentId = target._id;
+      patch.sortKey = generateKeyBetween(last?.sortKey ?? null, null);
+      Object.assign(patch, positionUnder(target, node._id));
+      await ctx.db.patch(node._id, patch);
+      if (node.parentId) touched.add(node.parentId);
+      touched.add(target._id);
+      moved.push(node.title);
+    }
+    for (const id of touched) await refreshRollups(ctx, id);
+    return { moved, skipped };
+  },
+});
