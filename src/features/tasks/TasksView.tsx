@@ -26,7 +26,7 @@ import {
   type Status,
   type Task,
 } from "./model";
-import { descendantIds, isSubItem, nestRows } from "./model";
+import { descendantIds, isSubItem, nestRows, type NestedRow } from "./model";
 import { ViewEditor } from "./ViewEditor";
 import { BulkBar } from "./BulkBar";
 import { DECIMAL_CHOICES, defaultDivideBy, fillFraction, formatNumber, NUMBER_STYLES, normalizeNumberFormat, type NumberDisplay, type NumberFormat, type NumberStyle } from "./numberFormat";
@@ -2355,7 +2355,7 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
       ? []
       : ctx.subItems === "nested"
         ? nestRows(g.tasks, expanded)
-        : g.tasks.map((task) => ({ task, level: 0, kids: 0, rails: [] })),
+        : g.tasks.map((task): NestedRow<Task> => ({ task, level: 0, kids: 0, rails: [] })),
   }));
   const order = shown.flatMap((x) => x.list.map((r) => r.task._id));
   const gutter = ctx.grid.gutter;
@@ -2388,13 +2388,13 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
                 </button>
               )}
               {!shut && group !== "none" && <HeaderRow ctx={ctx} ids={g.tasks.map((x) => x._id)} />}
-              {list.map(({ task, level, kids, rails }) => (
+              {list.map(({ task, level, kids, rails, join }) => (
                 <TaskRow
                   key={task._id}
                   ctx={ctx}
                   task={task}
                   order={order}
-                  nest={ctx.subItems === "nested" ? { level, kids, rails, open: expanded.has(task._id), onToggle: (deep) => toggleRow(task._id, deep) } : undefined}
+                  nest={ctx.subItems === "nested" ? { level, kids, rails, join, open: expanded.has(task._id), onToggle: (deep) => toggleRow(task._id, deep) } : undefined}
                 />
               ))}
               {!shut && <AddRow ctx={ctx} group={group} groupKey={g.key} />}
@@ -2869,7 +2869,7 @@ const RAIL = "pointer-events-none absolute bg-ink-3/40";
 /** 每一层子任务往右缩进多少（LYC 2026-12-07：20px 太挤，上下层要隔开一点） */
 const NEST_INDENT = 28;
 
-type Nest = { level: number; kids: number; rails: boolean[]; open: boolean; onToggle: (deep: boolean) => void };
+type Nest = { level: number; kids: number; rails: boolean[]; join?: { top: boolean; down: boolean }; open: boolean; onToggle: (deep: boolean) => void };
 
 function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest; order?: string[] }) {
   const { t } = useLingui();
@@ -2897,7 +2897,8 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
       </span>
       {nest.kids > 0 ? (
         <span className="relative grid w-5 shrink-0 place-items-center self-stretch">
-          {nest.open && <span aria-hidden className={cn(RAIL, "bottom-0 top-[calc(50%+8px)] left-[9.5px] w-px")} />}
+          {(nest.open || nest.join?.down) && <span aria-hidden className={cn(RAIL, "bottom-0 top-[calc(50%+8px)] left-[9.5px] w-px")} />}
+          {nest.join?.top && <span aria-hidden className={cn(RAIL, "top-0 bottom-[calc(50%+8px)] left-[9.5px] w-px")} />}
           <button
           type="button"
           aria-expanded={nest.open}
@@ -2908,6 +2909,13 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
         >
           <ChevronRight size={14} className={cn("transition-transform duration-150 motion-reduce:transition-none", nest.open && "rotate-90")} />
           </button>
+        </span>
+      ) : nest.join ? (
+        // 和别的几项一起连着同一个下一层：这一列画线把它们连起来，中间一个小圆点
+        <span aria-hidden className="relative w-5 shrink-0 self-stretch">
+          {nest.join.top && <span className={cn(RAIL, "top-0 h-1/2 left-[9.5px] w-px")} />}
+          {nest.join.down && <span className={cn(RAIL, "bottom-0 h-1/2 left-[9.5px] w-px")} />}
+          <span className="absolute top-1/2 left-[7.5px] size-[5px] -translate-y-1/2 rounded-full bg-ink-3/70" />
         </span>
       ) : (
         <span aria-hidden className="size-5 shrink-0" />

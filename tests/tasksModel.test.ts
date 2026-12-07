@@ -107,6 +107,31 @@ describe("子任务：嵌套 / 只看上层", () => {
     ]);
   });
 
+  test("几项一起连着同一个下一层：排在一起连成一组，共同的下一层挂在组下面", () => {
+    // p 下面有 s1、x、s2、s3；k 的主上一层是 s1，另外也服务于 s2、s3（同一层的兄弟）
+    const k = { _id: "k", parent: ref("s1"), alsoParents: [ref("s2"), ref("s3")] };
+    const list = [r("p"), r("s1", "p"), r("x", "p"), r("s2", "p"), r("s3", "p"), k, r("k2", "k")];
+    const out = nestRows(list, new Set(["p", "s1", "k"]));
+    expect(out.map((n) => [n.task._id, n.level, n.kids, n.rails, n.join])).toEqual([
+      ["p", 0, 4, [], undefined],
+      ["s1", 1, 1, [true], { top: false, down: true }],
+      ["s2", 1, 0, [true], { top: true, down: true }],
+      ["s3", 1, 0, [true], { top: true, down: true }],
+      ["k", 2, 1, [true, false], undefined],
+      ["k2", 3, 0, [true, false, false], undefined],
+      ["x", 1, 0, [false], undefined],
+    ]);
+    // 主上一层收起：组还在一起，共同的下一层不列出来，最后一项下面不再接线
+    const shut = nestRows(list, new Set(["p"]));
+    expect(shut.map((n) => [n.task._id, n.join?.down])).toEqual([
+      ["p", undefined],
+      ["s1", true],
+      ["s2", true],
+      ["s3", false],
+      ["x", undefined],
+    ]);
+  });
+
   test("descendantIds：整枝子孙（⌥ 点箭头一起展开）", () => {
     expect(descendantIds(rows, "a").sort()).toEqual(["b", "c", "d"]);
     expect(descendantIds(rows, "d")).toEqual([]);
