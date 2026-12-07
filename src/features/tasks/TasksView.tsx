@@ -1,6 +1,7 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, ListTree, Loader, Minus, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
+import { GRAY_TAG, STATUS_GROUP_TAG, STATUS_TAG, tagColor } from "./tagColor";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -1372,6 +1373,14 @@ function assigneeName(ctx: Ctx, id: string | undefined) {
   return p ? p.name : "—";
 }
 
+/** 分组标题的颜色：按状态分组用状态色，空组灰色，其他按 key 算（和这一组里标签的颜色一样） */
+function groupTagColor(by: GroupBy, key: string): string {
+  if (!key) return GRAY_TAG;
+  if (by === "status") return STATUS_TAG[key as Status] ?? GRAY_TAG;
+  if (by === "priority") return GRAY_TAG;
+  return tagColor(key);
+}
+
 function groupTitle(ctx: Ctx, by: GroupBy, key: string, sample: Task): ReactNode {
   if (by === "assignee") return assigneeName(ctx, key || undefined) ?? <Trans>没有负责人</Trans>;
   if (by === "status") return statusLabel(key as Status);
@@ -2252,7 +2261,7 @@ function ResizeHandle({ col, cols }: { col: ColumnId; cols: Columns }) {
   );
 }
 
-/** 像 Notion 的选项标签：中性底色，不用彩虹色（DESIGN.md：颜色只表达含义） */
+/** 像 Notion 的选项标签（LYC 2026-12-07 起带颜色：颜色由 id 算，见 tagColor.ts）；不传颜色的是中性灰 */
 const TAG = "inline-flex max-w-full items-center rounded-sm bg-fill px-1.5 py-0.5 text-xs text-ink-2";
 
 /** 按人分组时：自己排第一，然后是其他成员、AI，没有负责人的放最后 */
@@ -2367,7 +2376,7 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
                     size={14}
                     className={cn("text-ink-3 transition-transform duration-150 motion-reduce:transition-none", shut && "-rotate-90")}
                   />
-                  <span className={cn(TAG, "text-sm font-medium text-ink")}>{groupTitle(ctx, group, g.key, g.tasks[0])}</span>
+                  <span className={cn(TAG, "text-sm font-medium", groupTagColor(group, g.key))}>{groupTitle(ctx, group, g.key, g.tasks[0])}</span>
                   <span className="font-mono text-xs text-ink-3">{g.tasks.length}</span>
                 </button>
               )}
@@ -2698,7 +2707,7 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
           type="button"
           onClick={() => ctx.open!(task._id)}
           className={cn(
-            "min-w-0 flex-1 truncate py-1 text-left text-ink",
+            "min-w-0 flex-1 truncate py-1 text-left font-medium text-ink",
             task.status === "done" && "text-ink-2",
             task.status === "cancelled" && "text-ink-3",
           )}
@@ -2711,7 +2720,7 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
         ariaLabel={t`标题`}
         onSave={(title) => up({ title })}
         // 表格里不放勾选框（LYC 要求，和 Notion 一样），完成看「状态」列；文字不划线，只淡一档（DESIGN.md「完成状态」）
-        className={cn("text-ink", task.status === "done" && "text-ink-2", task.status === "cancelled" && "text-ink-3")}
+        className={cn("font-medium text-ink", task.status === "done" && "text-ink-2", task.status === "cancelled" && "text-ink-3")}
       />
       )}
       {ctx.open && (
@@ -3543,7 +3552,7 @@ function ViewTab({
 
 export function StatusChip({ status, tag }: { status: Status; tag?: boolean }) {
   return (
-    <span className={tag ? cn(TAG, "gap-1.5") : "inline-flex items-center gap-1.5 text-sm text-ink-2"}>
+    <span className={tag ? cn(TAG, "gap-1.5", STATUS_TAG[status]) : "inline-flex items-center gap-1.5 text-sm text-ink-2"}>
       <span className={cn("size-2 rounded-full", STATUS_DOT[status])} />
       {statusLabel(status)}
     </span>
@@ -3587,7 +3596,7 @@ function AssigneePicker({ ctx, task, onPick }: { ctx: Ctx; task: Task; onPick: (
   ];
   return (
     <Picker
-      label={task.assigneeId ? <span className={cn(TAG, "truncate")}>{assigneeName(ctx, task.assigneeId)}</span> : null}
+      label={task.assigneeId ? <span className={cn(TAG, "truncate", tagColor(task.assigneeId))}>{assigneeName(ctx, task.assigneeId)}</span> : null}
       ariaLabel={t`负责人`}
       options={options}
       value={task.assigneeId ?? null}
@@ -3627,7 +3636,7 @@ function AreaPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
   };
 
   const tags = task.areas.map((a) => (
-    <span key={a._id} className={cn(TAG, "shrink-0")}>
+    <span key={a._id} className={cn(TAG, "shrink-0", tagColor(a._id))}>
       {a.title}
     </span>
   ));
@@ -3653,7 +3662,7 @@ function AreaPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
           {task.areas.length > 0 && (
             <div className="flex flex-wrap gap-1 px-1 pb-1.5 pt-0.5">
               {task.areas.map((a) => (
-                <span key={a._id} className={cn(TAG, "gap-1 pr-0.5")}>
+                <span key={a._id} className={cn(TAG, "gap-1 pr-0.5", tagColor(a._id))}>
                   {a.title}
                   <button
                     type="button"
@@ -3686,7 +3695,7 @@ function AreaPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
           {options.map((o) => (
             <button key={o._id} type="button" role="menuitemcheckbox" aria-checked={chosen.includes(o._id)} className={MENU_ITEM} onClick={() => toggle(o._id)}>
               <span className="flex min-w-0 items-center gap-2">
-                <span className={cn(TAG, "truncate")}>{o.title}</span>
+                <span className={cn(TAG, "truncate", tagColor(o._id))}>{o.title}</span>
                 {ctx.multiSpace && o.workspaceId !== task.workspaceId && ctx.wsName[o.workspaceId] !== o.title && (
                   <span className="truncate text-xs text-ink-3">{ctx.wsName[o.workspaceId]}</span>
                 )}
@@ -4237,7 +4246,7 @@ function Card({
         dragging && "opacity-40",
       )}
     >
-      <p className="text-sm leading-5 text-ink">{task.title}</p>
+      <p className="text-sm font-medium leading-5 text-ink">{task.title}</p>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
         {ctx.multiSpace && <span className="rounded-sm bg-fill px-1.5 py-0.5 text-ink-2">{ctx.wsName[task.workspaceId]}</span>}
         {task.priority && <span className={cn("font-mono", PRIORITY_TEXT[task.priority])}>{task.priority.toUpperCase()}</span>}
@@ -4275,7 +4284,7 @@ function PropCell({ ctx, task, def }: { ctx: Ctx; task: Task; def: PropertyDef }
   const set = (v: unknown) => setProp && ctx.run(() => setProp(task._id, def._id, v));
   const label = def.name;
   const optionTag = (o: PropOption) => (
-    <span key={o.id} className={cn(TAG, "shrink-0 gap-1.5", "truncate")}>
+    <span key={o.id} className={cn(TAG, "shrink-0 gap-1.5", "truncate", def.type === "status" ? STATUS_GROUP_TAG[o.group ?? "todo"] : tagColor(o.id))}>
       {def.type === "status" && <span className={cn("size-2 shrink-0 rounded-full", GROUP_DOT[o.group ?? "todo"])} />}
       {o.name}
     </span>
@@ -4352,7 +4361,7 @@ function PropCell({ ctx, task, def }: { ctx: Ctx; task: Task; def: PropertyDef }
         ...ctx.people.filter((p) => !p.pending && p.workspaceIds.includes(task.workspaceId)).map((p) => ({ value: p.userId, label: p.name })),
         { value: AI_ASSIGNEE, label: "AI" },
       ];
-      const tag = value ? <span className={cn(TAG, "truncate")}>{assigneeName(ctx, value as string)}</span> : null;
+      const tag = value ? <span className={cn(TAG, "truncate", tagColor(value as string))}>{assigneeName(ctx, value as string)}</span> : null;
       return readonly ? tag : <Picker label={tag} ariaLabel={label} options={options} value={(value as string) ?? null} onPick={set} />;
     }
     case "select":
@@ -4474,7 +4483,7 @@ function OptionPicker({
               className={MENU_ITEM}
               onClick={() => pick(o.id)}
             >
-              <span className={cn(TAG, "truncate")}>{o.name}</span>
+              <span className={cn(TAG, "truncate", def.type === "status" ? STATUS_GROUP_TAG[o.group ?? "todo"] : tagColor(o.id))}>{o.name}</span>
               {chosen.includes(o.id) && <Check size={12} className="shrink-0" />}
             </button>
           ))}

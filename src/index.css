@@ -35,6 +35,26 @@
   --radius-md: 8px;
   --radius-lg: 12px;
 
+  /* 标签色（像 Notion 的选项颜色，LYC 2026-12-07）：负责人、领域、选项、状态的小标签。tag-N 是底色，tag-N-ink 是字色 */
+  --color-tag-0: oklch(0.94 0.005 80); /* gray */
+  --color-tag-0-ink: oklch(0.42 0.010 80);
+  --color-tag-1: oklch(0.94 0.035 55); /* brown */
+  --color-tag-1-ink: oklch(0.42 0.077 55);
+  --color-tag-2: oklch(0.94 0.07 50); /* orange */
+  --color-tag-2-ink: oklch(0.42 0.154 50);
+  --color-tag-3: oklch(0.95 0.07 85); /* yellow */
+  --color-tag-3-ink: oklch(0.47 0.154 85);
+  --color-tag-4: oklch(0.94 0.05 155); /* green */
+  --color-tag-4-ink: oklch(0.42 0.110 155);
+  --color-tag-5: oklch(0.94 0.05 245); /* blue */
+  --color-tag-5-ink: oklch(0.42 0.110 245);
+  --color-tag-6: oklch(0.94 0.05 300); /* purple */
+  --color-tag-6-ink: oklch(0.42 0.110 300);
+  --color-tag-7: oklch(0.94 0.05 350); /* pink */
+  --color-tag-7-ink: oklch(0.42 0.110 350);
+  --color-tag-8: oklch(0.94 0.06 25); /* red */
+  --color-tag-8-ink: oklch(0.42 0.132 25);
+
   /* 唯一一档阴影，只给浮层（菜单、弹窗、提示条）用 */
   --shadow-pop: 0 8px 24px -8px oklch(0 0 0 / 0.18), 0 0 0 1px oklch(0 0 0 / 0.06);
 }
@@ -72,6 +92,24 @@
   --color-mark-4: oklch(0.75 0.1 70);
   --color-mark-5: oklch(0.7 0.1 250);
   --color-mark-6: oklch(0.7 0.1 20);
+  --color-tag-0: oklch(0.3 0.005 80);
+  --color-tag-0-ink: oklch(0.86 0.010 80);
+  --color-tag-1: oklch(0.3 0.032 55);
+  --color-tag-1-ink: oklch(0.86 0.042 55);
+  --color-tag-2: oklch(0.3 0.063 50);
+  --color-tag-2-ink: oklch(0.86 0.084 50);
+  --color-tag-3: oklch(0.3 0.063 85);
+  --color-tag-3-ink: oklch(0.86 0.084 85);
+  --color-tag-4: oklch(0.3 0.045 155);
+  --color-tag-4-ink: oklch(0.86 0.060 155);
+  --color-tag-5: oklch(0.3 0.045 245);
+  --color-tag-5-ink: oklch(0.86 0.060 245);
+  --color-tag-6: oklch(0.3 0.045 300);
+  --color-tag-6-ink: oklch(0.86 0.060 300);
+  --color-tag-7: oklch(0.3 0.045 350);
+  --color-tag-7-ink: oklch(0.86 0.060 350);
+  --color-tag-8: oklch(0.3 0.054 25);
+  --color-tag-8-ink: oklch(0.86 0.072 25);
   --shadow-pop: 0 8px 24px -8px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.08);
 }
 
