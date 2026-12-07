@@ -11,6 +11,19 @@
     <link rel="apple-touch-icon" sizes="512x512" href="/pwa-512.png" />
     <meta name="theme-color" content="#fdfdfd" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#101010" media="(prefers-color-scheme: dark)" />
+    <!-- 外观（跟随系统 / 浅色 / 深色，设置页里选，src/lib/theme.ts）：第一次绘制前就定好，不闪 -->
+    <script>
+      (function () {
+        var d;
+        try {
+          var m = localStorage.getItem("tasktree.theme");
+          d = m === "dark" || (m !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        } catch (e) {
+          d = matchMedia("(prefers-color-scheme: dark)").matches;
+        }
+        document.documentElement.dataset.theme = d ? "dark" : "light";
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="TaskTree" />

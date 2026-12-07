@@ -35,6 +35,26 @@
   --radius-md: 8px;
   --radius-lg: 12px;
 
+  /* 标签色（像 Notion 的选项颜色，LYC 2026-12-07）：负责人、领域、选项、状态的小标签。照搬 Notion 的选项颜色（浅色：取自 Notion 截图，淡彩色底 + 深色同色系字，清楚不刺眼；深色：深彩色底 + 白字） */
+  --color-tag-0: rgb(230 228 226); /* gray */
+  --color-tag-0-ink: rgb(70 68 65);
+  --color-tag-1: rgb(240 226 218); /* brown */
+  --color-tag-1-ink: rgb(96 62 44);
+  --color-tag-2: rgb(250 222 200); /* orange */
+  --color-tag-2-ink: rgb(112 62 24);
+  --color-tag-3: rgb(250 237 204); /* yellow */
+  --color-tag-3-ink: rgb(102 76 24);
+  --color-tag-4: rgb(219 231 221); /* green */
+  --color-tag-4-ink: rgb(46 84 62);
+  --color-tag-5: rgb(212 229 248); /* blue */
+  --color-tag-5-ink: rgb(38 72 108);
+  --color-tag-6: rgb(234 224 243); /* purple */
+  --color-tag-6-ink: rgb(82 54 112);
+  --color-tag-7: rgb(245 224 235); /* pink */
+  --color-tag-7-ink: rgb(112 44 80);
+  --color-tag-8: rgb(252 222 218); /* red */
+  --color-tag-8-ink: rgb(122 44 38);
+
   /* 唯一一档阴影，只给浮层（菜单、弹窗、提示条）用 */
   --shadow-pop: 0 8px 24px -8px oklch(0 0 0 / 0.18), 0 0 0 1px oklch(0 0 0 / 0.06);
 }
@@ -50,23 +70,47 @@
   --color-mark-6: oklch(0.62 0.1 20);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-canvas: oklch(0.17 0 0);
-    --color-ink: oklch(0.96 0 0);
-    --color-ink-2: oklch(0.8 0 0);
-    --color-ink-3: oklch(0.62 0 0);
-    --color-line: oklch(0.27 0 0);
-    --color-fill: oklch(0.22 0 0);
-    --color-raised: oklch(0.21 0 0);
-    --color-mark-1: oklch(0.7 0.1 300);
-    --color-mark-2: oklch(0.72 0.09 200);
-    --color-mark-3: oklch(0.72 0.09 150);
-    --color-mark-4: oklch(0.75 0.1 70);
-    --color-mark-5: oklch(0.7 0.1 250);
-    --color-mark-6: oklch(0.7 0.1 20);
-    --shadow-pop: 0 8px 24px -8px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.08);
-  }
+/*
+ * 深色：<html data-theme="dark">。跟随系统 / 浅色 / 深色由设置页决定（src/lib/theme.ts，存在这台设备上），
+ * index.html 里的小脚本在第一次绘制前就设好，不会先闪一下浅色。
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: oklch(0.17 0 0);
+  --color-ink: oklch(0.96 0 0);
+  --color-ink-2: oklch(0.8 0 0);
+  --color-ink-3: oklch(0.62 0 0);
+  --color-line: oklch(0.27 0 0);
+  --color-fill: oklch(0.22 0 0);
+  --color-raised: oklch(0.21 0 0);
+  --color-mark-1: oklch(0.7 0.1 300);
+  --color-mark-2: oklch(0.72 0.09 200);
+  --color-mark-3: oklch(0.72 0.09 150);
+  --color-mark-4: oklch(0.75 0.1 70);
+  --color-mark-5: oklch(0.7 0.1 250);
+  --color-mark-6: oklch(0.7 0.1 20);
+  --color-tag-0: rgb(90 90 90);
+  --color-tag-0-ink: rgb(255 255 255 / 0.88);
+  --color-tag-1: rgb(96 59 44);
+  --color-tag-1-ink: rgb(255 255 255 / 0.88);
+  --color-tag-2: rgb(133 76 29);
+  --color-tag-2-ink: rgb(255 255 255 / 0.88);
+  --color-tag-3: rgb(137 99 42);
+  --color-tag-3-ink: rgb(255 255 255 / 0.88);
+  --color-tag-4: rgb(43 89 63);
+  --color-tag-4-ink: rgb(255 255 255 / 0.88);
+  --color-tag-5: rgb(40 69 108);
+  --color-tag-5-ink: rgb(255 255 255 / 0.88);
+  --color-tag-6: rgb(73 47 100);
+  --color-tag-6-ink: rgb(255 255 255 / 0.88);
+  --color-tag-7: rgb(105 49 76);
+  --color-tag-7-ink: rgb(255 255 255 / 0.88);
+  --color-tag-8: rgb(110 54 48);
+  --color-tag-8-ink: rgb(255 255 255 / 0.88);
+  --shadow-pop: 0 8px 24px -8px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.08);
 }
 
 html {

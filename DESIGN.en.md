@@ -42,6 +42,7 @@ References: Notion's content-first layout, Robinhood's data presentation and int
 - One neutral gray scale plus one accent color.
 - Status colors (success / warning / error) only where they carry meaning.
 - Exception: "color by type / space" in the diagrams (mind map / tree / dependency graph) uses a set of low-saturation mark colors `mark-1…6` (one set each for light and dark, in `@theme static`). They appear only when the user turns them on under "Style"; the default is no color, and nothing else uses them.
+- Exception: tags in the task table (assignee, area, single / multi-select / status options, group headings) are colored like Notion (LYC 2026-12-07): `tag-0…8` (gray, brown, orange, yellow, green, blue, purple, pink, red, each with a background `tag-N` and text `tag-N-ink`, copied from Notion's option colors: colored background + colored text in light mode, dark colored background + white text in dark mode). The color comes from the id; users don't pick it. Status colors are fixed by meaning (in progress blue, done green, blocked red, pending yellow, backlog / cancelled gray). Nothing else uses them.
 - Dark mode is supported, with one token set for light and one for dark.
 
 ### Design tokens

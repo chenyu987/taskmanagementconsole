@@ -5,8 +5,8 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { errorCode } from "@/lib/errorCode";
 import { MembersView, memberErrorText } from "./MembersView";
 
-/** 空间与成员（真数据）。路由：#/members */
-export function MembersPage({ onBack }: { onBack: () => void }) {
+/** 空间与成员（真数据）。在设置页里（#/settings/spaces，#/members 也到这里） */
+export function MembersPage({ onBack, embedded }: { onBack?: () => void; embedded?: boolean }) {
   const me = useQuery(api.viewer.me, {});
   const [picked, setPicked] = useState<string | null>(null);
   const selectedId = picked ?? me?.workspaces[0]?._id ?? null;
@@ -39,6 +39,7 @@ export function MembersPage({ onBack }: { onBack: () => void }) {
       onSelect={setPicked}
       members={members}
       onBack={onBack}
+      embedded={embedded}
       onInvite={(email, role) =>
         attempt(
           () => invite({ workspaceId: selectedId as Id<"workspaces">, email, role }),
