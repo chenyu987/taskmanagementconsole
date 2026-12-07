@@ -50,23 +50,29 @@
   --color-mark-6: oklch(0.62 0.1 20);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-canvas: oklch(0.17 0 0);
-    --color-ink: oklch(0.96 0 0);
-    --color-ink-2: oklch(0.8 0 0);
-    --color-ink-3: oklch(0.62 0 0);
-    --color-line: oklch(0.27 0 0);
-    --color-fill: oklch(0.22 0 0);
-    --color-raised: oklch(0.21 0 0);
-    --color-mark-1: oklch(0.7 0.1 300);
-    --color-mark-2: oklch(0.72 0.09 200);
-    --color-mark-3: oklch(0.72 0.09 150);
-    --color-mark-4: oklch(0.75 0.1 70);
-    --color-mark-5: oklch(0.7 0.1 250);
-    --color-mark-6: oklch(0.7 0.1 20);
-    --shadow-pop: 0 8px 24px -8px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.08);
-  }
+/*
+ * 深色：<html data-theme="dark">。跟随系统 / 浅色 / 深色由设置页决定（src/lib/theme.ts，存在这台设备上），
+ * index.html 里的小脚本在第一次绘制前就设好，不会先闪一下浅色。
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-canvas: oklch(0.17 0 0);
+  --color-ink: oklch(0.96 0 0);
+  --color-ink-2: oklch(0.8 0 0);
+  --color-ink-3: oklch(0.62 0 0);
+  --color-line: oklch(0.27 0 0);
+  --color-fill: oklch(0.22 0 0);
+  --color-raised: oklch(0.21 0 0);
+  --color-mark-1: oklch(0.7 0.1 300);
+  --color-mark-2: oklch(0.72 0.09 200);
+  --color-mark-3: oklch(0.72 0.09 150);
+  --color-mark-4: oklch(0.75 0.1 70);
+  --color-mark-5: oklch(0.7 0.1 250);
+  --color-mark-6: oklch(0.7 0.1 20);
+  --shadow-pop: 0 8px 24px -8px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.08);
 }
 
 html {

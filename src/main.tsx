@@ -9,6 +9,7 @@ import App from "./App";
 import { UpdatePrompt } from "@/features/offline/UpdatePrompt";
 import { authClient } from "@/lib/auth-client";
 import { activateLocale, detectLocale, i18n } from "@/lib/i18n";
+import { initTheme } from "@/lib/theme";
 import "./fonts.css";
 import "./index.css";
 
@@ -33,6 +34,8 @@ const PREVIEWS = {
   signin: lazy(() => import("@/features/auth/SignIn").then((m) => ({ default: m.SignIn }))),
 };
 const Preview = preview && preview in PREVIEWS ? PREVIEWS[preview as keyof typeof PREVIEWS] : null;
+
+initTheme();
 
 // 先加载界面语言再渲染，避免先闪一下另一种语言
 await activateLocale(detectLocale());

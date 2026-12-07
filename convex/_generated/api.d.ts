@@ -36,6 +36,7 @@ import type * as nodes from "../nodes.js";
 import type * as notes from "../notes.js";
 import type * as notionImport from "../notionImport.js";
 import type * as prefs from "../prefs.js";
+import type * as profile from "../profile.js";
 import type * as properties from "../properties.js";
 import type * as savedViews from "../savedViews.js";
 import type * as search from "../search.js";
@@ -80,6 +81,7 @@ declare const fullApi: ApiFromModules<{
   notes: typeof notes;
   notionImport: typeof notionImport;
   prefs: typeof prefs;
+  profile: typeof profile;
   properties: typeof properties;
   savedViews: typeof savedViews;
   search: typeof search;

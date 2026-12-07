@@ -1,13 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useMutation } from "convex/react";
-import { ChevronDown, Download, Ellipsis, Languages, LogOut, RefreshCw, Search, ScrollText, Users } from "lucide-react";
+import { ChevronDown, Download, Ellipsis, LogOut, RefreshCw, Search, ScrollText, Settings, Users } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { api } from "../../../convex/_generated/api";
 import { ExportButton } from "@/features/export/ExportButton";
 import { MENU_ITEM, Popover } from "@/features/tasks/Popover";
 import { BUILD_TIME, requestUpdateCheck } from "@/lib/appUpdate";
 import { authClient } from "@/lib/auth-client";
-import { LocaleSwitch } from "@/lib/LocaleSwitch";
 import { clearSnapshot } from "@/lib/offlineSnapshot";
 import { openSearch } from "@/lib/openNode";
 import { cn } from "@/lib/utils";
@@ -15,12 +12,12 @@ import { cn } from "@/lib/utils";
 /**
  * 首页（任务表）和今日页最上面的导航（LYC 2026-12-04 精简）：
  * 左边只放常去的几页：任务、今天、大纲、图（思维导图 / 树状图 / 依赖图收进一个下拉）；
- * 右边是搜索（⌘K）和「⋯」菜单（变更记录、空间与成员、导出 JSON、语言、检查更新、退出）。
+ * 右边是搜索（⌘K）和「⋯」菜单（变更记录、空间与成员、导出 JSON、设置、检查更新、退出；语言、外观、改密码在设置页 #/settings，LYC 2026-12-07）。
  * 当前页高亮，不再「是哪页就不显示哪页」。
  * 手机上（窄屏）钉在屏幕最上面，实底不透明；往下滚了才出现底下一条细线，内容不会从它下面透出来显得糊（LYC 2026-12-04）。
  * 放它的页面要把它放成 main 的直接子元素，main 在手机上顶部不留内边距。
  */
-export function AppNav({ current }: { current: "tasks" | "today" }) {
+export function AppNav({ current }: { current?: "tasks" | "today" }) {
   const { t } = useLingui();
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
   const scrolled = useScrolled();
@@ -119,7 +116,6 @@ function GraphMenu() {
 /** 「⋯」：不常用的页面和账号操作 */
 function MoreMenu() {
   const { t, i18n } = useLingui();
-  const saveLocale = useMutation(api.prefs.setLocale);
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
@@ -141,21 +137,17 @@ function MoreMenu() {
             <ScrollText size={14} className="text-ink-3" />
             <Trans>变更记录</Trans>
           </a>
-          <a href="#/members" role="menuitem" className={ROW} onClick={close}>
+          <a href="#/settings/spaces" role="menuitem" className={ROW} onClick={close}>
             <Users size={14} className="text-ink-3" />
             <Trans>空间与成员</Trans>
           </a>
           {/* 导出要等下载准备好，菜单开着显示进度 */}
           <ExportButton className={ROW} icon={<Download size={14} className="text-ink-3" />} />
           <div className="my-1 h-px bg-line" role="separator" />
-          <LocaleSwitch
-            className={ROW}
-            icon={<Languages size={14} className="text-ink-3" />}
-            onSwitch={(locale) => {
-              close();
-              void saveLocale({ locale });
-            }}
-          />
+          <a href="#/settings" role="menuitem" className={ROW} onClick={close}>
+            <Settings size={14} className="text-ink-3" />
+            <Trans>设置</Trans>
+          </a>
           <button
             type="button"
             role="menuitem"

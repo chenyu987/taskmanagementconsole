@@ -434,6 +434,15 @@ describe("界面偏好（prefs）", () => {
     await cxuq.mutation(api.prefs.setLocale, { locale: "zh-CN" });
     expect(await lyc.query(api.prefs.get, {})).toEqual({ locale: "en" });
   });
+
+  test("profile.get 只返回自己的邮箱和显示名；LYC 改名不影响 cxuq", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    await lyc.mutation(api.profile.setDisplayName, { name: `LYC ${SECRET}` });
+    const theirs = await cxuq.query(api.profile.get, {});
+    expect(theirs.displayName).toBeNull();
+    expectNoPrivateData(theirs, [ids.personalWs, ids.personalRoot, ids.personalChild]);
+    expect(JSON.stringify(theirs)).not.toContain("lyc@");
+  });
 });
 
 describe("今日视图（today.get）", () => {

@@ -5,10 +5,10 @@ import { api } from "../convex/_generated/api";
 import { ActivityPage } from "@/features/activity/ActivityPage";
 import { SignIn } from "@/features/auth/SignIn";
 import { Home } from "@/features/home/Home";
-import { MembersPage } from "@/features/members/MembersPage";
 import { OutlinePage } from "@/features/outline/OutlinePage";
 import { TasksPage } from "@/features/tasks/TasksPage";
 import { SearchPalette } from "@/features/search/SearchPalette";
+import { SettingsPage, settingsRoute } from "@/features/settings/SettingsPage";
 import { OfflineSync } from "@/features/offline/OfflineSync";
 import { LocaleSync } from "@/lib/LocaleSync";
 import { OfflineApp } from "@/features/offline/OfflineApp";
@@ -42,8 +42,8 @@ export default function App() {
         <ClaimInvites />
         <SearchPalette />
         <OfflineSync />
-        {route === "/members" ? (
-          <MembersPage onBack={() => navigate("/")} />
+        {settingsRoute(route) ? (
+          <SettingsPage section={settingsRoute(route)!} />
         ) : route === "/activity" ? (
           <ActivityPage onBack={() => navigate("/")} />
         ) : route === "/today" ? (

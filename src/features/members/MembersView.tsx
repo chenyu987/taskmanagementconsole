@@ -63,6 +63,7 @@ export function MembersView({
   deletedSpaces,
   onRestoreSpace,
   onBack,
+  embedded,
 }: {
   workspaces: WorkspaceItem[];
   selectedId: string | null;
@@ -80,8 +81,11 @@ export function MembersView({
   deletedSpaces?: { _id: string; name: string; deletedAt: number }[];
   onRestoreSpace?: (id: string) => Promise<string | null>;
   onBack?: () => void;
+  /** 放在设置页里（#/settings/spaces）：不要外面的页边距和大标题，设置页自己有 */
+  embedded?: boolean;
 }) {
   const { t } = useLingui();
+  const Outer = embedded ? "div" : "main";
   const ws = workspaces.find((w) => w._id === selectedId);
   const isOwner = ws?.role === "owner";
   const [email, setEmail] = useState("");
@@ -131,7 +135,8 @@ export function MembersView({
   };
 
   return (
-    <main className="mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6 sm:pt-16">
+    <Outer className={embedded ? undefined : "mx-auto max-w-2xl px-4 pb-24 pt-8 sm:px-6 sm:pt-16"}>
+      {!embedded && (
       <header className="flex items-baseline justify-between">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
           <Trans>空间与成员</Trans>
@@ -146,7 +151,8 @@ export function MembersView({
           </button>
         )}
       </header>
-      <p className="mt-2 text-sm text-ink-3">
+      )}
+      <p className={cn("text-sm text-ink-3", !embedded && "mt-2")}>
         <Trans>成员能看到并编辑所在空间里的全部内容，看不到其他空间。</Trans>
       </p>
       <p className="mt-1 text-sm text-ink-3">
@@ -417,6 +423,6 @@ export function MembersView({
           </ul>
         </section>
       )}
-    </main>
+    </Outer>
   );
 }
