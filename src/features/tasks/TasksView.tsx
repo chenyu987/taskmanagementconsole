@@ -2351,7 +2351,7 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
       ? []
       : ctx.subItems === "nested"
         ? nestRows(g.tasks, expanded)
-        : g.tasks.map((task) => ({ task, level: 0, kids: 0 })),
+        : g.tasks.map((task) => ({ task, level: 0, kids: 0, rails: [] })),
   }));
   const order = shown.flatMap((x) => x.list.map((r) => r.task._id));
   const gutter = ctx.grid.gutter;
@@ -2384,13 +2384,13 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
                 </button>
               )}
               {!shut && group !== "none" && <HeaderRow ctx={ctx} ids={g.tasks.map((x) => x._id)} />}
-              {list.map(({ task, level, kids }) => (
+              {list.map(({ task, level, kids, rails }) => (
                 <TaskRow
                   key={task._id}
                   ctx={ctx}
                   task={task}
                   order={order}
-                  nest={ctx.subItems === "nested" ? { level, kids, open: expanded.has(task._id), onToggle: () => toggleRow(task._id) } : undefined}
+                  nest={ctx.subItems === "nested" ? { level, kids, rails, open: expanded.has(task._id), onToggle: () => toggleRow(task._id) } : undefined}
                 />
               ))}
               {!shut && <AddRow ctx={ctx} group={group} groupKey={g.key} />}
@@ -2860,7 +2860,10 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
   };
 }
 
-type Nest = { level: number; kids: number; open: boolean; onToggle: () => void };
+/** 树形引导线的一段（嵌套子任务） */
+const RAIL = "pointer-events-none absolute bg-ink-3/40";
+
+type Nest = { level: number; kids: number; rails: boolean[]; open: boolean; onToggle: () => void };
 
 function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest; order?: string[] }) {
   const { t } = useLingui();
@@ -2869,12 +2872,27 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
   const picked = !!sel?.has(task._id);
   const press = useLongPress(sel?.touch ? () => sel.toggle(task._id) : undefined);
   const cell = CELL;
-  // 嵌套显示：标题前面缩进 + 展开箭头（有子任务时），旁边是子任务数
+  // 嵌套显示：标题前面缩进 + 展开箭头（有子任务时），旁边是子任务数。
+  // 树形引导线（LYC 2026-12-07「子任务不够明显」，像文件树）：展开的上一层从箭头下面垂下一条线，
+  // 每个子任务从这条线拐进来（├ / └），一眼看出谁挂在谁下面
   const prefix = nest && (
     <>
-      <span aria-hidden className="shrink-0" style={{ width: nest.level * 20 }} />
+      <span aria-hidden className="relative shrink-0 self-stretch" style={{ width: nest.level * 20 }}>
+        {nest.rails.map((more, i) => {
+          const own = i === nest.level - 1;
+          if (!own && !more) return null;
+          return (
+            <span key={i}>
+              <span className={cn(RAIL, "w-px", own && !more ? "top-0 h-1/2" : "inset-y-0")} style={{ left: i * 20 + 9.5 }} />
+              {own && <span className={cn(RAIL, "top-1/2 h-px")} style={{ left: i * 20 + 10, width: nest.kids > 0 ? 12 : 24 }} />}
+            </span>
+          );
+        })}
+      </span>
       {nest.kids > 0 ? (
-        <button
+        <span className="relative grid size-5 shrink-0 place-items-center self-stretch">
+          {nest.open && <span aria-hidden className={cn(RAIL, "bottom-0 top-[calc(50%+8px)] left-[9.5px] w-px")} />}
+          <button
           type="button"
           aria-expanded={nest.open}
           aria-label={nest.open ? t`收起子任务` : t`展开子任务（${nest.kids} 项）`}
@@ -2883,7 +2901,8 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
           className="grid size-5 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-line/60 hover:text-ink"
         >
           <ChevronRight size={14} className={cn("transition-transform duration-150 motion-reduce:transition-none", nest.open && "rotate-90")} />
-        </button>
+          </button>
+        </span>
       ) : (
         <span aria-hidden className="size-5 shrink-0" />
       )}
@@ -2929,7 +2948,13 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
           );
         }
         return (
-          <div key={id} role="cell" className={cn(cells[id][0], sticky?.className)} style={sticky?.style}>
+          <div
+            key={id}
+            role="cell"
+            // 子任务的标题用常规字重，上一层保持加粗，层次更清楚
+            className={cn(cells[id][0], id === "title" && nest && nest.level > 0 && "[&_input]:font-normal [&>button]:font-normal", sticky?.className)}
+            style={sticky?.style}
+          >
             {id === "title" && prefix}
             {cells[id][1]}
             {id === "title" && nest && nest.kids > 0 && !nest.open && (

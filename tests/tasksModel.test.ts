@@ -97,6 +97,16 @@ describe("子任务：嵌套 / 只看上层", () => {
     ]);
   });
 
+  test("引导线：每一列的竖线在后面还有兄弟时接着往下画", () => {
+    expect(nestRows(rows, new Set(["a", "b"])).map((n) => [n.task._id, n.rails])).toEqual([
+      ["a", []],
+      ["b", [true]], // b 后面还有 c：├
+      ["d", [true, false]], // 第 0 列 b 的竖线继续；d 是 b 的最后一个：└
+      ["c", [false]], // a 的最后一个：└
+      ["e", []],
+    ]);
+  });
+
   test("isSubItem：上一层是任务表里的任务才算子任务", () => {
     const ids = new Set(["a", "b"]);
     expect(isSubItem(r("b", "a"), ids)).toBe(true);

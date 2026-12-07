@@ -284,7 +284,11 @@ export function isSubItem(task: Pick<Task, "parent">, taskIds: ReadonlySet<strin
   return !!task.parent && taskIds.has(task.parent._id);
 }
 
-export type NestedRow<T> = { task: T; level: number; kids: number };
+/**
+ * rails：画树形引导线用（LYC 2026-12-07「子任务不够明显」）。长度 = level；
+ * rails[i] = 第 i 列那条竖线在这一行下面还要不要接着往下画（i = level - 1 是自己的拐角「└ / ├」，前面的是祖先那几列）。
+ */
+export type NestedRow<T> = { task: T; level: number; kids: number; rails: boolean[] };
 
 /**
  * 嵌套显示（LYC 2026-12-03，像 Notion 的「Sub-items：嵌套」）：rows 是已经筛选、排序好的行，
@@ -304,13 +308,13 @@ export function nestRows<T extends Pick<Task, "_id" | "parent">>(rows: readonly 
   }
   const out: NestedRow<T>[] = [];
   const seen = new Set<string>();
-  const walk = (r: T, level: number) => {
+  const walk = (r: T, level: number, rails: boolean[]) => {
     if (seen.has(r._id)) return;
     seen.add(r._id);
-    const children = kids.get(r._id) ?? [];
-    out.push({ task: r, level, kids: children.length });
-    if (expanded.has(r._id)) for (const c of children) walk(c, level + 1);
+    const children = (kids.get(r._id) ?? []).filter((c) => !seen.has(c._id));
+    out.push({ task: r, level, kids: children.length, rails });
+    if (expanded.has(r._id)) children.forEach((c, i) => walk(c, level + 1, [...rails, i < children.length - 1]));
   };
-  for (const r of roots) walk(r, 0);
+  for (const r of roots) walk(r, 0, []);
   return out;
 }
