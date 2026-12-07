@@ -2,7 +2,7 @@ import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, ListTree, Loader, Minus, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
 import { GRAY_TAG, STATUS_GROUP_TAG, STATUS_TAG, tagColor } from "./tagColor";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { OverflowTooltip } from "@/components/OverflowTooltip";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -3017,15 +3017,44 @@ function useLongPress(onLong: (() => void) | undefined) {
   return { handlers, justFired: () => Date.now() - fired.current < 700 };
 }
 
-/** 详情抽屉的标题：直接改名 */
+/** 详情抽屉的标题：直接改名。长标题整段换行显示，不截断（LYC 2026-12-07：标题里写的东西很重要，要全部看得到） */
 function DetailTitle({ ctx, task }: { ctx: Ctx; task: Task }) {
   const { t } = useLingui();
+  const [draft, setDraft] = useState<string | null>(null);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const value = draft ?? task.title;
+  // 高度跟着内容走（textarea 不会自己长高）
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  const save = () => {
+    const title = draft?.trim();
+    if (title && title !== task.title) ctx.run(() => ctx.actions.update(task._id, { title }));
+    setDraft(null);
+  };
   return (
-    <TextCell
-      value={task.title}
-      ariaLabel={t`标题`}
-      onSave={(title) => title && ctx.run(() => ctx.actions.update(task._id, { title }))}
-      className="w-full text-lg font-semibold leading-7 text-ink"
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      aria-label={t`标题`}
+      // 标题是一行：粘贴进来的换行换成空格
+      onChange={(e) => setDraft(e.target.value.replace(/\s*\n\s*/g, " "))}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+        if (e.key === "Escape") {
+          setDraft(null);
+          setTimeout(() => (e.target as HTMLTextAreaElement).blur());
+        }
+      }}
+      className="block w-full resize-none overflow-hidden bg-transparent py-1 text-lg font-semibold leading-7 break-words text-ink outline-none"
     />
   );
 }
