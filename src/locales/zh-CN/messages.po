@@ -1790,6 +1790,10 @@ msgstr "求和"
 msgid "没保存成功，名字最多 40 个字"
 msgstr "没保存成功，名字最多 40 个字"
 
+#: src/features/tasks/Timeline.tsx
+msgid "没排期"
+msgstr "没排期"
+
 #. placeholder {0}: unscheduled.length
 #: src/features/tasks/Calendar.tsx
 msgid "没排期（{0}）"
@@ -1855,6 +1859,10 @@ msgstr "点一下排在这一天"
 #: src/features/members/MembersView.tsx
 msgid "点击切换角色"
 msgstr "点击切换角色"
+
+#: src/features/tasks/Timeline.tsx
+msgid "点开任务设开始 / 截止"
+msgstr "点开任务设开始 / 截止"
 
 #: src/features/settings/SettingsPage.tsx
 msgid "版本"
@@ -2061,6 +2069,10 @@ msgstr "第 {level} 层的名字"
 #: src/features/tasks/TasksView.tsx
 msgid "等 {deps} 项"
 msgstr "等 {deps} 项"
+
+#: src/features/tasks/Timeline.tsx
+msgid "等 {waiting}"
+msgstr "等 {waiting}"
 
 #: src/features/graph/DepsView.tsx
 msgid "等 {waiting} 项"
@@ -2299,6 +2311,10 @@ msgstr "这个视图里没有任务。"
 #: src/features/tasks/Calendar.tsx
 msgid "这个视图里的任务都排上日期了。"
 msgstr "这个视图里的任务都排上日期了。"
+
+#: src/features/tasks/Timeline.tsx
+msgid "这个视图里的任务都还没排期。"
+msgstr "这个视图里的任务都还没排期。"
 
 #: src/features/members/MembersView.tsx
 msgid "这个空间下面还挂着别的空间，要先删除或挪走那个空间。"
