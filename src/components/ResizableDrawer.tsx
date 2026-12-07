@@ -1,12 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 
 /**
  * 右侧抽屉（任务详情、笔记、编辑视图）：左边缘可以拖动调整宽度（LYC 2026-12-04）。
  * 学 Notion 的侧边预览：拖动边缘调整大小，点一下边缘（没拖）关闭，⌘\ / Ctrl+\ 也关闭。
  * 宽度存在这台设备上（每种抽屉一份），键盘聚焦后左右方向键每次 32px。
- * 手机上占满整屏，左边缘不能拖（拖不了也没地方拖），关闭用抽屉里的关闭按钮。
+ * 手机上占满整屏，左边缘不能拖（拖不了也没地方拖）；像 iPhone 的弹出页，从上面往下滑就关掉
+ * （内容已经滚到最上面时才算，输入框、笔记里拖动不算），也可以点抽屉里的关闭按钮（LYC 2026-12-07）。
  */
 const KEY = "tasktree.drawerWidth:";
 const MIN = 360;
@@ -53,6 +54,8 @@ export function ResizableDrawer({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   const [active, setActive] = useState(false);
+  const aside = useRef<HTMLElement>(null);
+  const pull = useSwipeDownToClose(aside, onClose);
   const save = (w: number | null) => {
     const next = w === null ? defaultWidth : clamp(w);
     setWidth(next);
@@ -65,11 +68,18 @@ export function ResizableDrawer({
   };
   return (
     <aside
+      ref={aside}
       role="dialog"
       aria-label={label}
-      style={{ width: Math.min(width, maxWidth()) }}
-      className="fixed inset-y-0 right-0 z-30 flex max-w-full flex-col bg-raised shadow-pop"
+      style={{
+        width: Math.min(width, maxWidth()),
+        transform: pull.offset ? `translateY(${pull.offset}px)` : undefined,
+        transition: pull.dragging ? "none" : "transform 200ms ease-out",
+      }}
+      className="fixed inset-y-0 right-0 z-30 flex max-w-full flex-col bg-raised shadow-pop motion-reduce:transition-none"
     >
+      {/* 手机上顶部一条小横杠：提示可以往下滑关掉 */}
+      <span aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line sm:hidden" />
       <span
         role="separator"
         aria-orientation="vertical"
@@ -121,4 +131,82 @@ export function ResizableDrawer({
       {children}
     </aside>
   );
+}
+
+/**
+ * 手机上往下滑关掉抽屉：手指按下时，手指下面能滚动的内容已经在最上面，才开始跟着手指往下移；
+ * 松手时拉了超过 100px（或者甩得够快）就滑出去关掉，不然弹回去。
+ * 用原生 touch 监听（passive: false），拉动时挡住页面本身的回弹。
+ */
+function useSwipeDownToClose(ref: RefObject<HTMLElement | null>, onClose: () => void) {
+  const [offset, setOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let start: { y: number; x: number; t: number } | null = null;
+    let pulling = false;
+    let dy = 0;
+    const atTop = (target: EventTarget | null) => {
+      for (let n = target as HTMLElement | null; n && n !== el; n = n.parentElement) {
+        if (n.matches("input, textarea, select, [contenteditable='true']")) return false;
+        const oy = getComputedStyle(n).overflowY;
+        if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight && n.scrollTop > 0) return false;
+      }
+      return true;
+    };
+    const onStart = (e: TouchEvent) => {
+      if (window.innerWidth >= 640 || e.touches.length !== 1 || !atTop(e.target)) return;
+      start = { y: e.touches[0].clientY, x: e.touches[0].clientX, t: Date.now() };
+      pulling = false;
+      dy = 0;
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!start) return;
+      const ddy = e.touches[0].clientY - start.y;
+      const ddx = e.touches[0].clientX - start.x;
+      if (!pulling) {
+        // 先往上滑或横着滑：交给内容自己滚
+        if (ddy < 0 || Math.abs(ddx) > Math.abs(ddy)) {
+          if (Math.abs(ddy) > 6 || Math.abs(ddx) > 6) start = null;
+          return;
+        }
+        if (ddy < 8) return;
+        pulling = true;
+        setDragging(true);
+      }
+      e.preventDefault();
+      dy = Math.max(0, ddy);
+      setOffset(dy);
+    };
+    const onEnd = () => {
+      if (!start) return;
+      const fast = pulling && dy / Math.max(1, Date.now() - start.t) > 0.6;
+      start = null;
+      if (!pulling) return;
+      pulling = false;
+      setDragging(false);
+      if (dy > 100 || fast) {
+        setOffset(window.innerHeight);
+        setTimeout(() => close.current(), 200);
+      } else {
+        setOffset(0);
+      }
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    el.addEventListener("touchcancel", onEnd);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+    };
+  }, [ref]);
+  return { offset, dragging };
 }

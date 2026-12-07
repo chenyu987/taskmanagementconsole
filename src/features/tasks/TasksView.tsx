@@ -2664,7 +2664,7 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
       role="row"
       aria-selected={sel ? picked : undefined}
       data-selected={picked || undefined}
-      className="group/row grid border-b border-line/70 transition-colors duration-150 hover:bg-fill data-[selected]:bg-selected"
+      className="group/row grid border-b border-line/70 transition-colors duration-150 hover:bg-fill data-[selected]:bg-selected touch:select-none touch:[-webkit-touch-callout:none]"
       style={{ gridTemplateColumns: ctx.grid.template }}
       {...press.handlers}
       onClickCapture={(e) => {
@@ -2765,6 +2765,8 @@ function useLongPress(onLong: (() => void) | undefined) {
       timer.current = setTimeout(() => {
         timer.current = null;
         fired.current = Date.now();
+        // 长按是在勾选，不是选字：万一系统已经选中了几个字，清掉
+        window.getSelection()?.removeAllRanges();
         navigator.vibrate?.(10);
         onLong();
       }, 450);
@@ -2775,7 +2777,8 @@ function useLongPress(onLong: (() => void) | undefined) {
     },
     onPointerUp: cancel,
     onPointerCancel: cancel,
-    // 长按时 iPhone 会弹出系统菜单（拷贝、查询…），勾选时不要
+    // 长按时 iPhone 会弹出系统菜单（拷贝、查询…），勾选时不要。
+    // 触摸设备上整行本来就不能选字（行的 touch:select-none），手机上长按只用来勾选（LYC 2026-12-07）
     onContextMenu: (e: ReactMouseEvent) => {
       if (onLong && Date.now() - fired.current < 1000) e.preventDefault();
     },

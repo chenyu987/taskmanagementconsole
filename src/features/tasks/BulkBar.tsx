@@ -52,7 +52,7 @@ export function BulkBar({
     <div
       role="toolbar"
       aria-label={t`批量修改勾选的任务`}
-      className="fixed inset-x-4 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-0.5 overflow-x-auto rounded-md bg-raised p-1 text-sm shadow-pop [scrollbar-width:none]"
+      className="fixed inset-x-4 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-0.5 rounded-md bg-raised p-1 text-sm shadow-pop"
     >
       <Item
         label={<Trans>已选择 {n} 个</Trans>}
@@ -78,6 +78,8 @@ export function BulkBar({
         )}
       />
       <Sep />
+      {/* 改字段的按钮放不下时（手机）只有这一段横着滑；左边「已选择」、右边删除和取消勾选一直看得到 */}
+      <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
       <Item
         icon={COLUMN_META.status.icon}
         label={COLUMN_META.status.label()}
@@ -180,6 +182,7 @@ export function BulkBar({
         label={COLUMN_META.actual.label()}
         menu={(close) => <NumberForm value={same("actualHours")} label={COLUMN_META.actual.label()} onSave={(v) => (close(), onPatch({ actualHours: v }))} />}
       />
+      </div>
       {onDelete && (
         <>
           <Sep />
