@@ -2262,7 +2262,7 @@ function ResizeHandle({ col, cols }: { col: ColumnId; cols: Columns }) {
 }
 
 /** 像 Notion 的选项标签（LYC 2026-12-07 起带颜色：颜色由 id 算，见 tagColor.ts）；不传颜色的是中性灰 */
-const TAG = "inline-flex max-w-full items-center rounded-sm bg-fill px-1.5 py-0.5 text-xs text-ink-2";
+const TAG = "inline-flex max-w-full items-center rounded-sm bg-fill px-1.5 text-sm leading-5 text-ink-2";
 
 /** 按人分组时：自己排第一，然后是其他成员、AI，没有负责人的放最后 */
 function groupOrder(ctx: Ctx, group: GroupBy): string[] | undefined {
