@@ -2866,6 +2866,8 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
 
 /** 树形引导线的一段（嵌套子任务） */
 const RAIL = "pointer-events-none absolute bg-ink-3/40";
+/** 每一层子任务往右缩进多少（LYC 2026-12-07：20px 太挤，上下层要隔开一点） */
+const NEST_INDENT = 28;
 
 type Nest = { level: number; kids: number; rails: boolean[]; open: boolean; onToggle: (deep: boolean) => void };
 
@@ -2881,14 +2883,14 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
   // 每个子任务从这条线拐进来（├ / └），一眼看出谁挂在谁下面
   const prefix = nest && (
     <>
-      <span aria-hidden className="relative shrink-0 self-stretch" style={{ width: nest.level * 20 }}>
+      <span aria-hidden className="relative shrink-0 self-stretch" style={{ width: nest.level * NEST_INDENT }}>
         {nest.rails.map((more, i) => {
           const own = i === nest.level - 1;
           if (!own && !more) return null;
           return (
             <span key={i}>
-              <span className={cn(RAIL, "w-px", own && !more ? "top-0 h-1/2" : "inset-y-0")} style={{ left: i * 20 + 9.5 }} />
-              {own && <span className={cn(RAIL, "top-1/2 h-px")} style={{ left: i * 20 + 10, width: nest.kids > 0 ? 12 : 24 }} />}
+              <span className={cn(RAIL, "w-px", own && !more ? "top-0 h-1/2" : "inset-y-0")} style={{ left: i * NEST_INDENT + 9.5 }} />
+              {own && <span className={cn(RAIL, "top-1/2 h-px")} style={{ left: i * NEST_INDENT + 10, width: nest.kids > 0 ? NEST_INDENT - 8 : NEST_INDENT + 4 }} />}
             </span>
           );
         })}
