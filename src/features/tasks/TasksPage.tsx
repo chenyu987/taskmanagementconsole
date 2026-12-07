@@ -12,6 +12,9 @@ import { normalizeLayouts, type Layouts } from "./layout";
 import { AppNav } from "@/features/home/AppNav";
 import { normalizeViews } from "./views";
 
+/** 乐观更新里临时行的 id 前缀（服务器确认后换成真的 id） */
+const OPTIMISTIC_PREFIX = "optimistic:";
+
 /** 多维表格（真数据），也是首页。路由：#/（旧链接 #/tasks 也到这里） */
 export function TasksPage() {
   const { t } = useLingui();
@@ -127,10 +130,10 @@ export function TasksPage() {
       update: async (id, patch) => {
         await update({ nodeId: id as Id<"nodes">, ...patch });
       },
-      create: async (workspaceId, title, patch, parentId) => {
+      create: async (workspaceId, title, patch, parentId, props) => {
         const ws = workspaces.find((w) => w._id === workspaceId);
         if (!ws?.rootNodeId) return null;
-        return await create({
+        const args = {
           parentId: (parentId as Id<"nodes"> | undefined) ?? ws.rootNodeId,
           title,
           type: "task",
@@ -138,6 +141,60 @@ export function TasksPage() {
           ...(patch.status ? { status: patch.status } : {}),
           ...(patch.assigneeId ? { assigneeId: patch.assigneeId } : {}),
           ...(patch.priority ? { priority: patch.priority } : {}),
+        };
+        // 新任务立刻出现在表格里（乐观更新），不等服务器把整张表重新算完（LYC 2026-12-07「加新任务有延迟」）
+        return await convex.mutation(api.nodes.create, args, {
+          optimisticUpdate: (store) => {
+            const cur = store.getQuery(api.tasks.list, {});
+            if (!cur) return;
+            const parentRow = cur.find((r) => r._id === args.parentId);
+            const now = Date.now();
+            const tempId = `${OPTIMISTIC_PREFIX}${now}-${Math.random().toString(36).slice(2)}` as Id<"nodes">;
+            const row: (typeof cur)[number] = {
+              _id: tempId,
+              parentId: args.parentId,
+              title,
+              type: "task",
+              workspaceId: ws._id as Id<"workspaces">,
+              status: args.status,
+              assigneeId: args.assigneeId,
+              priority: args.priority,
+              startDate: undefined,
+              dueDate: undefined,
+              completedAt: args.status === "done" ? now : undefined,
+              estimatedHours: undefined,
+              actualHours: undefined,
+              logged: undefined,
+              notes: undefined,
+              hasNote: false,
+              createdAt: now,
+              project: parentRow ? (parentRow.type === "project" ? { _id: parentRow._id, title: parentRow.title } : parentRow.project) : null,
+              // 服务器在没有领域时返回 null（类型推成了非空）
+              area: (parentRow?.area ?? null) as (typeof cur)[number]["area"],
+              areas: parentRow ? parentRow.areas : [],
+              props: { ...(props ?? {}) },
+              // 排在同一组的最后（服务器生成的 sortKey 也是接在最后）
+              sortKey: "~",
+              parent: parentRow
+                ? { _id: parentRow._id, title: parentRow.title, type: parentRow.type, status: parentRow.status }
+                : { _id: args.parentId, title: ws.name, type: "area", status: undefined },
+              children: [],
+              alsoParents: [],
+              alsoChildren: [],
+              depth: parentRow ? parentRow.depth + 1 : 1,
+              dependsOn: [],
+              blocking: [],
+              openDeps: 0,
+            };
+            store.setQuery(api.tasks.list, {}, [
+              ...cur.map((r) =>
+                r._id === args.parentId
+                  ? { ...r, children: [...r.children, { _id: tempId, title, type: "task", status: args.status }] }
+                  : r,
+              ),
+              row,
+            ]);
+          },
         });
       },
       addDependency: async (fromId, toId) => {
@@ -195,7 +252,9 @@ export function TasksPage() {
       workspaces={workspaces}
       actions={actions}
       nav={<AppNav current="tasks" />}
-      renderDetail={(task, close, panel) => (
+      renderDetail={(task, close, panel) =>
+        // 刚建好、服务器还没确认的任务（乐观更新的临时行）先不开详情
+        task._id.startsWith(OPTIMISTIC_PREFIX) ? null : (
         <TaskDetail
           task={task}
           panel={panel}

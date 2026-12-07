@@ -3,6 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, ListTree, Loader, Minus, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
 import { GRAY_TAG, STATUS_GROUP_TAG, STATUS_TAG, tagColor } from "./tagColor";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { OverflowTooltip } from "@/components/OverflowTooltip";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
 import { isNarrow, isTouch } from "@/lib/touch";
@@ -96,7 +97,8 @@ export type TaskPatch = {
 export type TasksActions = {
   update: (id: string, patch: TaskPatch) => Promise<void>;
   /** 新建任务，返回新任务的 id（用来接着填自定义属性）；parentId 不传 = 建在空间根下面 */
-  create: (workspaceId: string, title: string, patch: TaskPatch, parentId?: string) => Promise<string | null | void>;
+  /** props：这个新任务要填的自定义属性值，只用来在服务器确认前先显示（真正写入还是 setProp） */
+  create: (workspaceId: string, title: string, patch: TaskPatch, parentId?: string, props?: Record<string, unknown>) => Promise<string | null | void>;
   addDependency: (fromId: string, toId: string) => Promise<void>;
   /** 删掉一条连线（依赖或「同时服务于」，convex/links.ts 的 remove） */
   removeDependency: (linkId: string) => Promise<void>;
@@ -2357,6 +2359,7 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
   const inset = { paddingLeft: 8 + gutter };
   return (
     <div ref={scroller} className={cn("flex-1 overflow-x-auto pb-6", gutter ? "-mr-2 max-sm:-ml-2 sm:-ml-9" : "-mx-2")}>
+      <OverflowTooltip container={scroller} />
       <div role="table" className="min-w-max">
         {/* 不分组时表头只在最上面；分组时每组下面各有一行表头（像 Notion） */}
         {(group === "none" || groups.length === 0) && <HeaderRow ctx={ctx} ids={rows.map((r) => r._id)} />}
@@ -2644,7 +2647,7 @@ function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: 
     // 属性只能填在同一个空间的任务上
     const fill = Object.entries(props).filter(([id]) => ctx.defs.get(id)?.workspaceId === ws);
     ctx.run(async () => {
-      const id = await ctx.actions.create(ws, value, patch);
+      const id = await ctx.actions.create(ws, value, patch, undefined, Object.fromEntries(fill));
       if (id && setProp) for (const [propertyId, v] of fill) await setProp(id, propertyId, v);
     });
   };
