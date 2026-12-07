@@ -89,13 +89,14 @@ export function TaskDetailView({
             </>
           )}
         </div>
+        {/* 电脑上删除在右上角；手机上放到最下面（LYC 2026-12-07），免得点关闭时误点 */}
         {panel?.onDelete && (
           <button
             type="button"
             onClick={panel.onDelete}
             aria-label={t`删除这个任务`}
             title={t`删除这个任务（可以撤销）`}
-            className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-danger touch:size-9"
+            className="grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-danger touch:size-9 max-sm:hidden"
           >
             <Trash2 size={15} />
           </button>
@@ -210,6 +211,17 @@ export function TaskDetailView({
               />
             ))}
           </ol>
+        )}
+        {panel?.onDelete && (
+          <button
+            type="button"
+            onClick={panel.onDelete}
+            title={t`删除这个任务（可以撤销）`}
+            className="mt-10 mb-[env(safe-area-inset-bottom)] flex h-11 w-full items-center justify-center gap-2 rounded-md border border-line text-sm text-danger transition-colors duration-150 hover:bg-fill sm:hidden"
+          >
+            <Trash2 size={15} />
+            <Trans>删除这个任务</Trans>
+          </button>
         )}
       </div>
       </ResizableDrawer>

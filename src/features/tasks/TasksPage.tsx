@@ -65,13 +65,23 @@ export function TasksPage() {
     );
   });
   const createProperty = useMutation(api.properties.create);
-  const updateProperty = useMutation(api.properties.update).withOptimisticUpdate((store, { propertyId, name, type, options }) => {
+  const updateProperty = useMutation(api.properties.update).withOptimisticUpdate((store, { propertyId, name, type, options, numberFormat }) => {
     const cur = store.getQuery(api.properties.list, {});
     if (!cur) return;
     store.setQuery(
       api.properties.list,
       {},
-      cur.map((p) => (p._id === propertyId ? { ...p, ...(name !== undefined ? { name } : {}), ...(type ? { type } : {}), ...(options ? { options } : {}) } : p)),
+      cur.map((p) =>
+        p._id === propertyId
+          ? {
+              ...p,
+              ...(name !== undefined ? { name } : {}),
+              ...(type ? { type } : {}),
+              ...(options ? { options } : {}),
+              ...(numberFormat !== undefined ? { numberFormat: numberFormat ?? undefined } : {}),
+            }
+          : p,
+      ),
     );
   });
   const duplicateProperty = useMutation(api.properties.duplicate);

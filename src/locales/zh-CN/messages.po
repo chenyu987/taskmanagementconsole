@@ -251,6 +251,10 @@ msgstr "主"
 msgid "人员"
 msgstr "人员"
 
+#: src/features/tasks/TasksView.tsx
+msgid "人民币"
+msgstr "人民币"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/home/AppNav.tsx
 #: src/features/offline/OfflineApp.tsx
@@ -548,6 +552,10 @@ msgid "加依赖"
 msgstr "加依赖"
 
 #: src/features/tasks/TasksView.tsx
+msgid "加元"
+msgstr "加元"
+
+#: src/features/tasks/TasksView.tsx
 msgid "加回删掉的视图"
 msgstr "加回删掉的视图"
 
@@ -647,6 +655,10 @@ msgstr "变更记录"
 msgid "只影响你自己看到的样子，三张图共用。"
 msgstr "只影响你自己看到的样子，三张图共用。"
 
+#: src/features/tasks/TasksView.tsx
+msgid "只改你自己看到的样子，所有视图都一样。"
+msgstr "只改你自己看到的样子，所有视图都一样。"
+
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能改空间名。"
 msgstr "只有所有者能改空间名。"
@@ -703,6 +715,10 @@ msgstr "图"
 #: src/features/graph/StyleMenu.tsx
 msgid "图的样式"
 msgstr "图的样式"
+
+#: src/features/tasks/TasksView.tsx
+msgid "圆圈"
+msgstr "圆圈"
 
 #: src/features/graph/StyleMenu.tsx
 msgid "圆角"
@@ -841,6 +857,10 @@ msgid "小于"
 msgstr "小于"
 
 #: src/features/tasks/TasksView.tsx
+msgid "小数位数"
+msgstr "小数位数"
+
+#: src/features/tasks/TasksView.tsx
 msgid "层级"
 msgstr "层级"
 
@@ -883,6 +903,14 @@ msgstr "嵌套：折叠在上一层下面"
 #: src/features/tasks/TasksView.tsx
 msgid "已修改「{0}」的计算"
 msgstr "已修改「{0}」的计算"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已修改「{label}」的显示格式"
+msgstr "已修改「{label}」的显示格式"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已修改「{name}」的显示格式"
+msgstr "已修改「{name}」的显示格式"
 
 #: src/features/tasks/TasksView.tsx
 msgid "已修改「{name}」的选项"
@@ -1073,6 +1101,10 @@ msgstr "已隐藏「{0}」"
 #: src/features/tasks/ViewEditor.tsx
 msgid "布局"
 msgstr "布局"
+
+#: src/features/tasks/TasksView.tsx
+msgid "带千位分隔符的数字"
+msgstr "带千位分隔符的数字"
 
 #: src/features/tasks/TasksView.tsx
 msgid "平均值"
@@ -1298,6 +1330,10 @@ msgstr "收起子任务"
 msgid "改了 {0} 个任务"
 msgstr "改了 {0} 个任务"
 
+#: src/features/tasks/TasksView.tsx
+msgid "改了之后，显示这个属性的所有视图都按这个样子显示（这个空间的人看到的都一样）。"
+msgstr "改了之后，显示这个属性的所有视图都按这个样子显示（这个空间的人看到的都一样）。"
+
 #: src/features/members/MembersView.tsx
 msgid "改空间名"
 msgstr "改空间名"
@@ -1313,6 +1349,10 @@ msgstr "放大到这一项 / 回到上一层"
 #: src/features/tasks/TasksView.tsx
 msgid "数字"
 msgstr "数字"
+
+#: src/features/tasks/TasksView.tsx
+msgid "数字格式"
+msgstr "数字格式"
 
 #: src/features/graph/DepsView.tsx
 #: src/features/graph/MindMapView.tsx
@@ -1438,6 +1478,14 @@ msgid "显示「同时服务于」"
 msgstr "显示「同时服务于」"
 
 #: src/features/tasks/TasksView.tsx
+msgid "显示为"
+msgstr "显示为"
+
+#: src/features/tasks/TasksView.tsx
+msgid "显示数字"
+msgstr "显示数字"
+
+#: src/features/tasks/TasksView.tsx
 msgid "显示的属性"
 msgstr "显示的属性"
 
@@ -1503,6 +1551,10 @@ msgstr "条件之间的关系"
 msgid "条件组"
 msgstr "条件组"
 
+#: src/features/tasks/TasksView.tsx
+msgid "条形"
+msgstr "条形"
+
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "标为完成"
@@ -1554,6 +1606,10 @@ msgstr "根在下，往上长"
 #: src/features/home/AppNav.tsx
 msgid "检查更新"
 msgstr "检查更新"
+
+#: src/features/tasks/TasksView.tsx
+msgid "欧元"
+msgstr "欧元"
 
 #: src/App.tsx
 #: src/features/activity/ActivityView.tsx
@@ -1668,6 +1724,10 @@ msgstr "登录"
 #: src/features/auth/SignIn.tsx
 msgid "登录失败，请重试"
 msgstr "登录失败，请重试"
+
+#: src/features/tasks/TasksView.tsx
+msgid "百分比"
+msgstr "百分比"
 
 #: src/features/outline/OutlineView.tsx
 msgid "目标"
@@ -1842,6 +1902,10 @@ msgid "给每一层起个名字（只有你看得到）"
 msgstr "给每一层起个名字（只有你看得到）"
 
 #: src/features/tasks/TasksView.tsx
+msgid "编辑属性"
+msgstr "编辑属性"
+
+#: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "编辑视图"
 msgstr "编辑视图"
@@ -1857,6 +1921,10 @@ msgstr "缩放"
 #: src/features/outline/OutlineView.tsx
 msgid "缩进 / 反缩进"
 msgstr "缩进 / 反缩进"
+
+#: src/features/tasks/TasksView.tsx
+msgid "美元"
+msgstr "美元"
 
 #: src/features/graph/StyleMenu.tsx
 msgid "胶囊"
@@ -1900,8 +1968,8 @@ msgid "设置失败，请重试"
 msgstr "设置失败，请重试"
 
 #: src/features/auth/SignIn.tsx
-msgid "设置密码（至少 10 位）"
-msgstr "设置密码（至少 10 位）"
+msgid "设置密码（至少 8 位）"
+msgstr "设置密码（至少 8 位）"
 
 #: src/features/auth/SignIn.tsx
 msgid "设置密码并登录"
@@ -2109,6 +2177,10 @@ msgid "降序"
 msgstr "降序"
 
 #: src/features/tasks/TasksView.tsx
+msgid "除以"
+msgstr "除以"
+
+#: src/features/tasks/TasksView.tsx
 msgid "隐藏"
 msgstr "隐藏"
 
@@ -2141,3 +2213,7 @@ msgstr "预估工时"
 #: src/features/tasks/ViewEditor.tsx
 msgid "领域"
 msgstr "领域"
+
+#: src/features/tasks/TasksView.tsx
+msgid "默认"
+msgstr "默认"

@@ -38,6 +38,17 @@ export const propertyOption = v.object({
   group: v.optional(v.union(v.literal("todo"), v.literal("doing"), v.literal("done"))),
 });
 
+/** 数字属性怎么显示（只改显示，值不动；前端 src/features/tasks/numberFormat.ts） */
+export const numberFormat = v.object({
+  format: v.optional(
+    v.union(v.literal("number"), v.literal("comma"), v.literal("percent"), v.literal("usd"), v.literal("cad"), v.literal("cny"), v.literal("eur")),
+  ),
+  decimals: v.optional(v.number()),
+  display: v.optional(v.union(v.literal("number"), v.literal("bar"), v.literal("ring"))),
+  divideBy: v.optional(v.number()),
+  showNumber: v.optional(v.boolean()),
+});
+
 export const linkKind = v.union(v.literal("depends_on"), v.literal("serves"));
 
 export const graphView = v.union(
@@ -85,6 +96,8 @@ export default defineSchema({
     name: v.string(),
     type: propertyType,
     options: v.optional(v.array(propertyOption)),
+    /** 数字属性的显示格式（像 Notion 的「编辑属性」） */
+    numberFormat: v.optional(numberFormat),
     sortKey: v.string(),
     createdAt: v.number(),
     updatedAt: v.number(),

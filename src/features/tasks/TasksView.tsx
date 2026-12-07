@@ -27,6 +27,7 @@ import {
 import { isSubItem, nestRows } from "./model";
 import { ViewEditor } from "./ViewEditor";
 import { BulkBar } from "./BulkBar";
+import { DECIMAL_CHOICES, defaultDivideBy, fillFraction, formatNumber, NUMBER_STYLES, normalizeNumberFormat, type NumberDisplay, type NumberFormat, type NumberStyle } from "./numberFormat";
 import { Timeline } from "./Timeline";
 import { Calendar as CalendarView } from "./Calendar";
 import { LogToCalendar } from "./LogToCalendar";
@@ -50,6 +51,7 @@ import {
   type Layouts,
   type SubItems,
   type ViewLayout,
+  FORMAT_COLUMNS,
 } from "./layout";
 import {
   GROUPABLE,
@@ -110,7 +112,7 @@ export type TasksActions = {
   /** 自定义属性（convex/properties.ts）；不传就不能加 / 改属性 */
   setProp?: (nodeId: string, propertyId: string, value: unknown) => Promise<void>;
   createProperty?: (workspaceId: string, name: string, type: PropertyType) => Promise<string>;
-  updateProperty?: (id: string, patch: { name?: string; type?: PropertyType; options?: PropOption[] }) => Promise<void>;
+  updateProperty?: (id: string, patch: PropPatch) => Promise<void>;
   duplicateProperty?: (id: string, name: string) => Promise<string>;
   removeProperty?: (id: string) => Promise<void>;
   restoreProperty?: (id: string) => Promise<void>;
@@ -133,7 +135,8 @@ export type AreaOption = { _id: string; title: string; workspaceId: string };
 export type Workspace = { _id: string; name: string };
 
 /** 一笔可以撤销的操作 */
-type PropPatch = { name?: string; type?: PropertyType; options?: PropOption[] };
+/** 改自定义属性：名字 / 类型 / 选项 / 数字的显示格式（null = 恢复默认） */
+export type PropPatch = { name?: string; type?: PropertyType; options?: PropOption[]; numberFormat?: NumberFormat | null };
 /** 怎么改回去：都是可以存进 localStorage 的数据（刷新页面后还能撤销） */
 type UndoAction =
   | { kind: "layouts"; prev: Layouts }
@@ -625,6 +628,9 @@ export function TasksView({
     return () => document.removeEventListener("keydown", onKey);
   });
 
+  /** 数字列的显示格式：自定义属性看属性上的，内置的预估 / 实际看自己的设置 */
+  const numberFormatOf = (col: ColumnId): NumberFormat | undefined =>
+    isPropKey(col) ? defs.get(propIdOf(col))?.numberFormat : allLayouts[ALL_VIEWS]?.numberFormats?.[col as BuiltinColumn];
   /** 存整份 layouts；带 label 时记一笔撤销（改回这次之前的整份设置） */
   const saveAllLayouts = (next: Layouts, label?: string) => {
     if (!onSaveLayouts) return;
@@ -752,7 +758,7 @@ export function TasksView({
     def: (col) => (isPropKey(col) ? defs.get(propIdOf(col)) : undefined),
     updateProperty: actions.updateProperty && ((id, patch) => {
       const name = defs.get(id)?.name ?? "";
-      updateProp(id, patch, patch.type ? t`已更改「${name}」的类型` : t`已修改「${name}」的选项`);
+      updateProp(id, patch, patch.type ? t`已更改「${name}」的类型` : patch.numberFormat !== undefined ? t`已修改「${name}」的显示格式` : t`已修改「${name}」的选项`);
     }),
     insertSpaces: actions.createProperty ? workspaces.filter((w) => inSpaces(spaces, w._id)) : [],
     insert: (anchor, side, workspaceId, type) => {
@@ -801,14 +807,35 @@ export function TasksView({
       });
     },
     canRemove: (col) => col !== "title" && (!isPropKey(col) || !!actions.removeProperty),
+    numberFormat: (col) => numberFormatOf(col),
+    canFormat: (col) => {
+      if (isPropKey(col)) return defs.get(propIdOf(col))?.type === "number" && !!actions.updateProperty;
+      return FORMAT_COLUMNS.includes(col as BuiltinColumn) && !!onSaveLayouts;
+    },
+    setNumberFormat: (col, raw) => {
+      const fmt = normalizeNumberFormat(raw);
+      const label = columnLabel(col);
+      if (isPropKey(col)) {
+        const def = defs.get(propIdOf(col));
+        if (def) updateProp(def._id, { numberFormat: fmt ?? null }, t`已修改「${label}」的显示格式`);
+        return;
+      }
+      // 内置的预估 / 实际：只影响自己，所有视图共用
+      const all = allLayouts[ALL_VIEWS];
+      const fmts = { ...all?.numberFormats };
+      if (fmt) fmts[col as BuiltinColumn] = fmt;
+      else delete fmts[col as BuiltinColumn];
+      saveAllLayouts({ ...allLayouts, [ALL_VIEWS]: cleanLayout({ ...all, numberFormats: fmts }) }, t`已修改「${label}」的显示格式`);
+    },
   };
   /** 改自定义属性（名字 / 类型 / 选项），记一笔撤销：把改到的字段改回原来的值 */
-  function updateProp(id: string, patch: { name?: string; type?: PropertyType; options?: PropOption[] }, label: string) {
+  function updateProp(id: string, patch: PropPatch, label: string) {
     const { updateProperty } = actions;
     const def = defs.get(id);
     if (!updateProperty || !def) return;
-    const back: { name?: string; type?: PropertyType; options?: PropOption[] } = {};
+    const back: PropPatch = {};
     if (patch.name !== undefined) back.name = def.name;
+    if (patch.numberFormat !== undefined) back.numberFormat = def.numberFormat ?? null;
     if (patch.type !== undefined || patch.options !== undefined) {
       if (patch.type !== undefined) back.type = def.type;
       back.options = def.options;
@@ -1006,6 +1033,7 @@ export function TasksView({
     saveLevelNames: onSaveLevelNames,
     subItems: layout.subItems,
     select,
+    numFmt: numberFormatOf,
   };
 
   // 详情抽屉：全部属性（不管这个视图隐藏了哪些列；「删除属性」删掉的内置列不显示），按这个视图的列顺序
@@ -1266,6 +1294,8 @@ type Ctx = {
   subItems?: SubItems;
   /** 勾选（批量修改，像 Notion）；不传 = 不能勾选（看板、时间线） */
   select?: Selection;
+  /** 数字列的显示格式（numberFormat.ts） */
+  numFmt: (col: ColumnId) => NumberFormat | undefined;
 };
 
 /** 表格左边的勾选（LYC 2026-12-04，像 Notion）：勾了几行，下面出现批量修改的工具条 */
@@ -1598,7 +1628,7 @@ type ViewActions = {
   rename: (col: ColumnId, name: string) => void;
   canRename: (col: ColumnId) => boolean;
   def: (col: ColumnId) => PropertyDef | undefined;
-  updateProperty?: (id: string, patch: { name?: string; type?: PropertyType; options?: PropOption[] }) => void;
+  updateProperty?: (id: string, patch: PropPatch) => void;
   /** 能在哪些空间里新建属性（空 = 不能新建） */
   insertSpaces: Workspace[];
   insert: (anchor: ColumnId, side: "left" | "right", workspaceId: string, type: PropertyType) => void;
@@ -1607,7 +1637,65 @@ type ViewActions = {
   canRemove: (col: ColumnId) => boolean;
   /** 拖动表头换顺序：把 from 放到 to 的左边 / 右边 */
   move: (from: ColumnId, to: ColumnId, side: "left" | "right") => void;
+  /** 数字列的显示格式（「编辑属性」）：自定义属性存在属性上，内置的预估 / 实际只影响自己 */
+  numberFormat: (col: ColumnId) => NumberFormat | undefined;
+  canFormat: (col: ColumnId) => boolean;
+  setNumberFormat: (col: ColumnId, fmt: NumberFormat | undefined) => void;
 };
+
+function numberStyleLabel(style: NumberStyle) {
+  switch (style) {
+    case "number":
+      return tGlobal`数字`;
+    case "comma":
+      return tGlobal`带千位分隔符的数字`;
+    case "percent":
+      return tGlobal`百分比`;
+    case "usd":
+      return tGlobal`美元`;
+    case "cad":
+      return tGlobal`加元`;
+    case "cny":
+      return tGlobal`人民币`;
+    case "eur":
+      return tGlobal`欧元`;
+  }
+}
+
+function numberDisplayLabel(d: NumberDisplay) {
+  switch (d) {
+    case "number":
+      return tGlobal`数字`;
+    case "bar":
+      return tGlobal`条形`;
+    case "ring":
+      return tGlobal`圆圈`;
+  }
+}
+
+/** 条形 / 圆圈的「除以」：松手或回车时存；空 = 默认 */
+function DivideByInput({ value, placeholder, onSave }: { value: number | undefined; placeholder: number; onSave: (v: number | undefined) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const save = () => {
+    if (draft === null) return;
+    const n = draft.trim() === "" ? undefined : Number(draft);
+    setDraft(null);
+    if (n === undefined || (Number.isFinite(n) && n > 0)) {
+      if (n !== value) onSave(n);
+    }
+  };
+  return (
+    <input
+      inputMode="decimal"
+      value={draft ?? (value === undefined ? "" : String(value))}
+      placeholder={String(placeholder)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
+      className="w-20 rounded-sm border border-line bg-canvas px-2 py-0.5 text-right font-mono text-xs text-ink outline-none focus:border-accent touch:text-base"
+    />
+  );
+}
 
 function calcLabel(fn: CalcFn) {
   switch (fn) {
@@ -1630,7 +1718,15 @@ function calcLabel(fn: CalcFn) {
   }
 }
 
-type MenuPage = { name: "main" } | { name: "calc" } | { name: "type" } | { name: "options" } | { name: "insert"; side: "left" | "right"; workspaceId?: string };
+type MenuPage =
+  | { name: "main" }
+  | { name: "calc" }
+  | { name: "type" }
+  | { name: "options" }
+  | { name: "insert"; side: "left" | "right"; workspaceId?: string }
+  | { name: "format" }
+  | { name: "formatStyle" }
+  | { name: "formatDecimals" };
 
 /**
  * 列菜单（对照 Notion 的表头菜单）：最上面改名字；自定义属性可以编辑选项、更改类型；
@@ -1699,6 +1795,110 @@ function ColumnMenu({ ctx, view, col, onClose }: { ctx: Ctx; view: ViewActions; 
             </button>
           );
         })}
+      </Popover>
+    );
+  }
+  if (page.name === "format" || page.name === "formatStyle" || page.name === "formatDecimals") {
+    const fmt = view.numberFormat(col);
+    const set = (patch: Partial<NumberFormat>) => view.setNumberFormat(col, { ...fmt, ...patch });
+    if (page.name === "formatStyle") {
+      return (
+        <Popover onClose={onClose} tall>
+          {back(<Trans>数字格式</Trans>, { name: "format" })}
+          {NUMBER_STYLES.map((style) => (
+            <button key={style} type="button" role="menuitem" className={MENU_ITEM} onClick={() => (set({ format: style }), setPage({ name: "format" }))}>
+              <span className="flex min-w-0 items-center gap-2">
+                {numberStyleLabel(style)}
+                <span className="font-mono text-xs text-ink-3">{formatNumber(style === "percent" ? 0.42 : 1234.5, { format: style })}</span>
+              </span>
+              {(fmt?.format ?? "number") === style && <Check size={12} />}
+            </button>
+          ))}
+        </Popover>
+      );
+    }
+    if (page.name === "formatDecimals") {
+      return (
+        <Popover onClose={onClose} tall>
+          {back(<Trans>小数位数</Trans>, { name: "format" })}
+          {[undefined, ...DECIMAL_CHOICES].map((d) => (
+            <button key={d ?? "default"} type="button" role="menuitem" className={MENU_ITEM} onClick={() => (set({ decimals: d }), setPage({ name: "format" }))}>
+              <span className="flex items-center gap-2">
+                {d === undefined ? <Trans>默认</Trans> : d}
+                <span className="font-mono text-xs text-ink-3">{formatNumber(fmt?.format === "percent" ? 0.42 : 42, { ...fmt, decimals: d })}</span>
+              </span>
+              {fmt?.decimals === d && <Check size={12} />}
+            </button>
+          ))}
+        </Popover>
+      );
+    }
+    const display = fmt?.display ?? "number";
+    return (
+      <Popover onClose={onClose} wide tall>
+        {back(<Trans>编辑属性</Trans>)}
+        <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => setPage({ name: "formatStyle" })}>
+          <Trans>数字格式</Trans>
+          <span className="flex items-center gap-1 text-xs text-ink-3">
+            {numberStyleLabel(fmt?.format ?? "number")}
+            <ChevronRight size={12} />
+          </span>
+        </button>
+        <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => setPage({ name: "formatDecimals" })}>
+          <Trans>小数位数</Trans>
+          <span className="flex items-center gap-1 text-xs text-ink-3">
+            {fmt?.decimals === undefined ? <Trans>默认</Trans> : fmt.decimals}
+            <ChevronRight size={12} />
+          </span>
+        </button>
+        <div className="my-1 h-px bg-line" />
+        <p className="px-2 pb-1.5 pt-1 text-xs text-ink-3">
+          <Trans>显示为</Trans>
+        </p>
+        <div className="grid grid-cols-3 gap-1.5 px-1 pb-1" role="radiogroup" aria-label={t`显示为`}>
+          {(["number", "bar", "ring"] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              role="radio"
+              aria-checked={display === d}
+              onClick={() => set({ display: d })}
+              className={cn(
+                "flex h-16 flex-col items-center justify-center gap-1.5 rounded-md border text-xs transition-colors duration-150",
+                display === d ? "border-accent text-accent" : "border-line text-ink-2 hover:bg-fill",
+              )}
+            >
+              {d === "number" ? (
+                <span className="font-mono text-base leading-4">42</span>
+              ) : (
+                <span className="flex h-4 w-12 items-center justify-center">
+                  <NumberVisual display={d} fraction={0.5} className={d === "bar" ? "flex-none w-12" : undefined} />
+                </span>
+              )}
+              {numberDisplayLabel(d)}
+            </button>
+          ))}
+        </div>
+        {display !== "number" && (
+          <>
+            <label className="flex items-center justify-between gap-3 px-2 py-1.5 text-sm text-ink">
+              <Trans>除以</Trans>
+              <DivideByInput value={fmt?.divideBy} placeholder={defaultDivideBy(fmt)} onSave={(divideBy) => set({ divideBy })} />
+            </label>
+            <label className="flex cursor-pointer items-center justify-between gap-3 px-2 py-1.5 text-sm text-ink">
+              <Trans>显示数字</Trans>
+              <input
+                type="checkbox"
+                checked={fmt?.showNumber !== false}
+                onChange={(e) => set({ showNumber: e.target.checked ? undefined : false })}
+                className="size-4 accent-[var(--color-accent)]"
+              />
+            </label>
+          </>
+        )}
+        <p className="px-2 pb-1 pt-2 text-xs leading-5 text-ink-3">
+          {def ? <Trans>改了之后，显示这个属性的所有视图都按这个样子显示（这个空间的人看到的都一样）。</Trans> : <Trans>只改你自己看到的样子，所有视图都一样。</Trans>}
+        </p>
       </Popover>
     );
   }
@@ -1775,6 +1975,18 @@ function ColumnMenu({ ctx, view, col, onClose }: { ctx: Ctx; view: ViewActions; 
           <div className="my-1 h-px bg-line" />
         </>
       )}
+      {view.canFormat(col) && (
+        <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => setPage({ name: "format" })}>
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal className={icon} />
+            <Trans>编辑属性</Trans>
+          </span>
+          <span className="flex items-center gap-1 text-xs text-ink-3">
+            {numberStyleLabel(view.numberFormat(col)?.format ?? "number")}
+            <ChevronRight size={12} />
+          </span>
+        </button>
+      )}
       {hasOptions && view.updateProperty && (
         <button type="button" role="menuitem" className={MENU_ITEM} onClick={() => setPage({ name: "options" })}>
           <span className="flex items-center gap-2">
@@ -1799,7 +2011,7 @@ function ColumnMenu({ ctx, view, col, onClose }: { ctx: Ctx; view: ViewActions; 
           </span>
         </button>
       )}
-      {(hasOptions || def) && view.updateProperty && <div className="my-1 h-px bg-line" />}
+      {((hasOptions || def) && view.updateProperty) || view.canFormat(col) ? <div className="my-1 h-px bg-line" /> : null}
       {view.canFilter(col) && (
         <button type="button" role="menuitem" className={item} onClick={run(() => view.filter(col))}>
           <ListFilter className={icon} />
@@ -2350,7 +2562,11 @@ function PropertiesMenu({ ctx, view, onClose }: { ctx: Ctx; view: ViewActions; o
 }
 
 /** 每组最下面的计算行（像 Notion）：只在这个视图设了计算时出现 */
+/** 这几种计算的结果和这一列的值是同一个单位，按这一列的格式显示（计数、百分比不按） */
+const CALC_KEEPS_FORMAT: ReadonlySet<CalcFn> = new Set(["sum", "avg", "min", "max"]);
+
 function CalcRow({ ctx, tasks }: { ctx: Ctx; tasks: Task[] }) {
+  const { i18n } = useLingui();
   const calc = ctx.layout.calc ?? {};
   if (!ctx.grid.visible.some((id) => calc[id])) return null;
   return (
@@ -2372,7 +2588,9 @@ function CalcRow({ ctx, tasks }: { ctx: Ctx; tasks: Task[] }) {
               <>
                 {/* 窄列只显示数字，名字放在悬停提示里 */}
                 {ctx.cols.width(id) >= 112 && <span className="truncate text-ink-3">{calcLabel(fn)}</span>}
-                <span className="font-mono text-ink-2">{fn === "percentFilled" ? `${value}%` : value}</span>
+                <span className="font-mono text-ink-2">
+                  {fn === "percentFilled" ? `${value}%` : CALC_KEEPS_FORMAT.has(fn) && ctx.numFmt(id) ? formatNumber(value, ctx.numFmt(id), i18n.locale) : value}
+                </span>
               </>
             )}
           </div>
@@ -2529,13 +2747,13 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
     estimate: [
       cn(cell, "justify-end"),
       <>
-      <NumberCell value={task.estimatedHours} ariaLabel={t`预估工时`} onSave={(estimatedHours) => up({ estimatedHours })} />
+      <NumberCell value={task.estimatedHours} ariaLabel={t`预估工时`} format={ctx.numFmt("estimate")} onSave={(estimatedHours) => up({ estimatedHours })} />
       </>,
     ],
     actual: [
       cn(cell, "justify-end"),
       <>
-      <NumberCell value={task.actualHours} ariaLabel={t`实际工时`} onSave={(actualHours) => up({ actualHours })} />
+      <NumberCell value={task.actualHours} ariaLabel={t`实际工时`} format={ctx.numFmt("actual")} onSave={(actualHours) => up({ actualHours })} />
       </>,
     ],
     deps: [
@@ -2664,7 +2882,7 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
       role="row"
       aria-selected={sel ? picked : undefined}
       data-selected={picked || undefined}
-      className="group/row grid border-b border-line/70 transition-colors duration-150 hover:bg-fill data-[selected]:bg-selected"
+      className="group/row grid border-b border-line/70 transition-colors duration-150 hover:bg-fill data-[selected]:bg-selected touch:select-none touch:[-webkit-touch-callout:none]"
       style={{ gridTemplateColumns: ctx.grid.template }}
       {...press.handlers}
       onClickCapture={(e) => {
@@ -2765,6 +2983,8 @@ function useLongPress(onLong: (() => void) | undefined) {
       timer.current = setTimeout(() => {
         timer.current = null;
         fired.current = Date.now();
+        // 长按是在勾选，不是选字：万一系统已经选中了几个字，清掉
+        window.getSelection()?.removeAllRanges();
         navigator.vibrate?.(10);
         onLong();
       }, 450);
@@ -2775,7 +2995,8 @@ function useLongPress(onLong: (() => void) | undefined) {
     },
     onPointerUp: cancel,
     onPointerCancel: cancel,
-    // 长按时 iPhone 会弹出系统菜单（拷贝、查询…），勾选时不要
+    // 长按时 iPhone 会弹出系统菜单（拷贝、查询…），勾选时不要。
+    // 触摸设备上整行本来就不能选字（行的 touch:select-none），手机上长按只用来勾选（LYC 2026-12-07）
     onContextMenu: (e: ReactMouseEvent) => {
       if (onLong && Date.now() - fired.current < 1000) e.preventDefault();
     },
@@ -2976,13 +3197,18 @@ function NumberCell({
   onSave,
   ariaLabel,
   allowNegative,
+  format,
 }: {
   value: number | undefined;
   onSave: (v: number | null) => void;
   ariaLabel: string;
   allowNegative?: boolean;
+  /** 显示格式（「编辑属性」）；编辑时总是显示原来的数字 */
+  format?: NumberFormat;
 }) {
+  const { i18n } = useLingui();
   const [draft, setDraft] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
   const save = () => {
     if (draft !== null) {
       const n = draft.trim() === "" ? null : Number(draft);
@@ -2991,17 +3217,55 @@ function NumberCell({
       }
     }
     setDraft(null);
+    setFocused(false);
   };
-  return (
+  const raw = value === undefined ? "" : String(value);
+  const shown = focused ? (draft ?? raw) : value === undefined ? "" : formatNumber(value, format, i18n.locale);
+  const visual = format?.display && value !== undefined ? format.display : undefined;
+  const input = (
     <input
       inputMode="decimal"
-      value={draft ?? (value === undefined ? "" : String(value))}
+      value={shown}
       aria-label={ariaLabel}
+      onFocus={() => setFocused(true)}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={save}
       onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      className="w-full bg-transparent py-1 text-right font-mono text-xs text-ink-2 outline-none"
+      className={cn(
+        "bg-transparent py-1 text-right font-mono text-xs text-ink-2 outline-none",
+        visual && !focused ? "w-auto min-w-0 shrink-0 [field-sizing:content]" : "w-full",
+        // 只显示条形 / 圆圈时数字藏起来（点这一格还是能改）
+        visual && !focused && format?.showNumber === false && "sr-only",
+      )}
     />
+  );
+  // 条形 / 圆圈：点整格都能改（label 把点击转给输入框）。结构不随编辑变，不然输入框会被换掉、丢了焦点
+  return (
+    <label className="flex w-full min-w-0 cursor-text items-center justify-end gap-2">
+      {input}
+      {visual && !focused && <NumberVisual display={visual} fraction={fillFraction(value!, format)} />}
+    </label>
+  );
+}
+
+/** 数字显示成条形 / 圆圈（像 Notion）：颜色用 accent，底色用 line */
+function NumberVisual({ display, fraction, className }: { display: NumberDisplay; fraction: number; className?: string }) {
+  if (display === "bar") {
+    return (
+      <span aria-hidden className={cn("h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-line", className)}>
+        <span className="block h-full rounded-full bg-accent" style={{ width: `${fraction * 100}%` }} />
+      </span>
+    );
+  }
+  const r = 6;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className={cn("size-4 shrink-0 -rotate-90", className)}>
+      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.5" className="stroke-line" />
+      {fraction > 0 && (
+        <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={`${fraction * c} ${c}`} className="stroke-accent" />
+      )}
+    </svg>
   );
 }
 
@@ -4004,7 +4268,7 @@ const GROUP_DOT: Record<StatusGroup, string> = { todo: "bg-ink-3", doing: "bg-ac
  * 自定义属性的一格，按类型显示和编辑。属性只能填在同一个空间的任务上：别的空间的任务这一格是空的、不能点。
  */
 function PropCell({ ctx, task, def }: { ctx: Ctx; task: Task; def: PropertyDef }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { setProp } = ctx.actions;
   if (def.workspaceId !== task.workspaceId) return null;
   const value = readProp(task, def);
@@ -4048,9 +4312,16 @@ function PropCell({ ctx, task, def }: { ctx: Ctx; task: Task; def: PropertyDef }
       );
     case "number":
       return readonly ? (
-        <span className="font-mono text-xs text-ink-2">{value as number}</span>
+        value === undefined ? null : (
+          <span className="flex w-full min-w-0 items-center justify-end gap-2">
+            {def.numberFormat?.showNumber !== false || !def.numberFormat?.display ? (
+              <span className="font-mono text-xs text-ink-2">{formatNumber(value as number, def.numberFormat, i18n.locale)}</span>
+            ) : null}
+            {def.numberFormat?.display && <NumberVisual display={def.numberFormat.display} fraction={fillFraction(value as number, def.numberFormat)} />}
+          </span>
+        )
       ) : (
-        <NumberCell value={value as number | undefined} ariaLabel={label} allowNegative onSave={(v) => set(v)} />
+        <NumberCell value={value as number | undefined} ariaLabel={label} allowNegative format={def.numberFormat} onSave={(v) => set(v)} />
       );
     case "date":
       return readonly ? (

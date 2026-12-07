@@ -1,3 +1,5 @@
+import type { NumberFormat } from "./numberFormat";
+
 /**
  * 自定义属性（像 Notion 的属性，convex/properties.ts）的前端纯函数：值的解读、比较、分组、筛选。
  * 表格里自定义属性的列 id 是 "p:<属性 id>"（PropKey），和内置列（title、status……）放在一起。
@@ -8,7 +10,7 @@ export const PROPERTY_TYPES: PropertyType[] = ["text", "number", "select", "mult
 export type StatusGroup = "todo" | "doing" | "done";
 export const STATUS_GROUPS: StatusGroup[] = ["todo", "doing", "done"];
 export type PropOption = { id: string; name: string; group?: StatusGroup };
-export type PropertyDef = { _id: string; workspaceId: string; name: string; type: PropertyType; options: PropOption[] };
+export type PropertyDef = { _id: string; workspaceId: string; name: string; type: PropertyType; options: PropOption[]; numberFormat?: NumberFormat };
 export type PropDefs = ReadonlyMap<string, PropertyDef>;
 
 export type PropKey = `p:${string}`;
