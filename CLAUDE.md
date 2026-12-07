@@ -195,7 +195,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 
 成员与登录：
 
-- 登录方式是邮箱 + 密码（Better Auth）。**不公开注册**：只有 `memberships` 里有未认领邀请的邮箱才能建账号（`convex/auth.ts` 的 `databaseHooks.user.create.before` → `invites.hasPendingInvite`），以后加 Google / GitHub 也走同一道门禁。只有空间的所有者（LYC）能发邀请，在「空间与成员」页面操作（`convex/members.ts`）。邀请私人这类上层空间时，对方必须已在挂在它下面的空间里（挂载规则）；每个空间至少保留一个已加入的所有者。
+- 登录方式是邮箱 + 密码（Better Auth），密码至少 8 位（`convex/auth.ts` 的 `minPasswordLength`，LYC 2026-12-07 从 10 位改成 8 位）。**不公开注册**：只有 `memberships` 里有未认领邀请的邮箱才能建账号（`convex/auth.ts` 的 `databaseHooks.user.create.before` → `invites.hasPendingInvite`），以后加 Google / GitHub 也走同一道门禁。只有空间的所有者（LYC）能发邀请，在「空间与成员」页面操作（`convex/members.ts`）。邀请私人这类上层空间时，对方必须已在挂在它下面的空间里（挂载规则）；每个空间至少保留一个已加入的所有者。
 - 门禁放行的邮箱注册时直接标记为已验证（邀请即验证），之后前端调用 `memberships.claimInvites` 按邮箱绑定成员资格。已知风险：没有发信验证，谁先用被邀请的邮箱注册谁就拿到邀请——发出邀请后让对方尽快注册；以后接入发信服务再加邮箱验证。
 - 登录成功不代表有权限，权限只看 `memberships`。
 - 会话 90 天有效，每天使用会自动续期（`session.expiresIn` / `updateAge`），手机 PWA 上基本不用重新登录。

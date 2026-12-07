@@ -73,9 +73,9 @@ export function SignIn() {
         <input
           type="password"
           required
-          minLength={mode === "signUp" ? 10 : undefined}
+          minLength={mode === "signUp" ? 8 : undefined}
           autoComplete={mode === "signIn" ? "current-password" : "new-password"}
-          placeholder={mode === "signIn" ? t`密码` : t`设置密码（至少 10 位）`}
+          placeholder={mode === "signIn" ? t`密码` : t`设置密码（至少 8 位）`}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           className={inputClass}

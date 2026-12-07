@@ -1968,8 +1968,8 @@ msgid "设置失败，请重试"
 msgstr "设置失败，请重试"
 
 #: src/features/auth/SignIn.tsx
-msgid "设置密码（至少 10 位）"
-msgstr "设置密码（至少 10 位）"
+msgid "设置密码（至少 8 位）"
+msgstr "设置密码（至少 8 位）"
 
 #: src/features/auth/SignIn.tsx
 msgid "设置密码并登录"
