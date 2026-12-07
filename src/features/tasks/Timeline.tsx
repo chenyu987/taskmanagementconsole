@@ -43,13 +43,16 @@ const HEAD_H = 52;
  * 两种排法：
  * - 宽屏：左边一列标题（288px），右边是条；没排期的任务也占一行，点那一行就排在那天。
  * - 手机（LYC 2026-12-07「task 名字挡住大多数」）：没有标题列，整屏都是时间线。每个任务两层：
- *   上面一行标题从条的开头写起，条往左滚出屏幕时标题贴在屏幕左边；下面是条。
+ *   每个任务两层：上面是标题，下面一条细的状态色条。标题从条的开头写起，条往左滚出屏幕时贴在屏幕左边，
+ *   条在屏幕右边外面时贴在屏幕右边（所以标题永远看得到、不会被切掉）。
+ *   不画依赖线、不画贯穿的今天竖线（LYC 2026-12-07「线贯穿很丑」）：
+ *   今天是一列很淡的底色，在条后面；等前置任务的在标题后面写「等 N」。
  *   没排期的任务不占时间线，收进下面的「没排期」列表，点一下打开详情排期。
  *   触摸时条不抢滚动：点一下打开详情，长按约 0.4 秒再拖才改日期。
  */
 type Metrics = { rowH: number; leftW: number; barTop: number; barH: number };
 const WIDE: Metrics = { rowH: 36, leftW: 288, barTop: 6, barH: 24 };
-const COMPACT: Metrics = { rowH: 48, leftW: 0, barTop: 24, barH: 16 };
+const COMPACT: Metrics = { rowH: 46, leftW: 0, barTop: 27, barH: 8 };
 const LONG_PRESS_MS = 400;
 const ZOOM_KEY = "tasks.timelineZoom";
 
@@ -62,6 +65,17 @@ const BAR: Record<Status | "none", string> = {
   blocked: "bg-danger/30 border-danger/70",
   done: "bg-success/30 border-success/70",
   cancelled: "bg-line border-line",
+};
+
+/** 手机上的细条：实色状态色（细条用浅色看不清），完成 / 取消淡一点 */
+const THIN_BAR: Record<Status | "none", string> = {
+  none: "bg-ink-3/45",
+  backlog: "bg-ink-3/45",
+  pending: "bg-warning",
+  in_progress: "bg-accent",
+  blocked: "bg-danger",
+  done: "bg-success/50",
+  cancelled: "bg-line",
 };
 
 type Row =
@@ -455,58 +469,67 @@ export function Timeline({
                     style={{ left: xOf(d), width: dayW }}
                   />
                 ))}
-            <div
-              className="absolute inset-y-0 w-px bg-accent"
-              style={{ left: xOf(today) + dayW / 2 }}
-            />
+            {compact ? (
+              <div
+                className="absolute inset-y-0 bg-accent/8"
+                style={{ left: xOf(today), width: Math.max(dayW, 2) }}
+              />
+            ) : (
+              <div
+                className="absolute inset-y-0 w-px bg-accent"
+                style={{ left: xOf(today) + dayW / 2 }}
+              />
+            )}
           </div>
 
-          {/* 依赖箭头 */}
-          <svg
-            aria-hidden
-            className="pointer-events-none absolute z-[1] overflow-visible"
-            style={{
-              left: LEFT_W,
-              top: HEAD_H,
-              width,
-              height: rows.length * ROW_H,
-            }}
-          >
-            <defs>
-              <marker
-                id="tl-arrow"
-                viewBox="0 0 8 8"
-                refX="7"
-                refY="4"
-                markerWidth="6"
-                markerHeight="6"
-                orient="auto"
-              >
-                <path d="M0,0 L8,4 L0,8 z" className="fill-ink-3" />
-              </marker>
-              <marker
-                id="tl-arrow-bad"
-                viewBox="0 0 8 8"
-                refX="7"
-                refY="4"
-                markerWidth="6"
-                markerHeight="6"
-                orient="auto"
-              >
-                <path d="M0,0 L8,4 L0,8 z" className="fill-danger" />
-              </marker>
-            </defs>
-            {arrows.map((a) => (
-              <path
-                key={a.key}
-                d={a.path}
-                fill="none"
-                strokeWidth={1.25}
-                className={a.conflict ? "stroke-danger" : "stroke-ink-3"}
-                markerEnd={`url(#${a.conflict ? "tl-arrow-bad" : "tl-arrow"})`}
-              />
-            ))}
-          </svg>
+          {/* 依赖箭头（手机上不画，见上面） */}
+          {!compact && (
+            <svg
+              aria-hidden
+              className="pointer-events-none absolute z-[1] overflow-visible"
+              style={{
+                left: LEFT_W,
+                top: HEAD_H,
+                width,
+                height: rows.length * ROW_H,
+              }}
+            >
+              <defs>
+                <marker
+                  id="tl-arrow"
+                  viewBox="0 0 8 8"
+                  refX="7"
+                  refY="4"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto"
+                >
+                  <path d="M0,0 L8,4 L0,8 z" className="fill-ink-3" />
+                </marker>
+                <marker
+                  id="tl-arrow-bad"
+                  viewBox="0 0 8 8"
+                  refX="7"
+                  refY="4"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto"
+                >
+                  <path d="M0,0 L8,4 L0,8 z" className="fill-danger" />
+                </marker>
+              </defs>
+              {arrows.map((a) => (
+                <path
+                  key={a.key}
+                  d={a.path}
+                  fill="none"
+                  strokeWidth={1.25}
+                  className={a.conflict ? "stroke-danger" : "stroke-ink-3"}
+                  markerEnd={`url(#${a.conflict ? "tl-arrow-bad" : "tl-arrow"})`}
+                />
+              ))}
+            </svg>
+          )}
 
           {/* 行 */}
           {rows.map((r, i) =>
@@ -725,6 +748,8 @@ function TaskLine({
     : "";
   // 条太窄放不下标题时，标题写在条的右边
   const inside = !compact && w >= 96;
+  const label = task.title || t`（无标题）`;
+  const waiting = done ? 0 : task.openDeps;
   const touch = isTouch();
   return (
     <div
@@ -735,24 +760,6 @@ function TaskLine({
       )}
       style={{ top, height: ROW_H, left: 0, width: LEFT_W + width }}
     >
-      {compact && bar && (
-        // 标题从条的开头写起；条的开头滚出屏幕时贴在左边，整条滚出去才跟着走
-        <div
-          className="pointer-events-none absolute top-0 flex h-6 items-end"
-          style={{ left, width: Math.max(w, 6) + 200 }}
-        >
-          <button
-            type="button"
-            onClick={() => onOpen?.(task._id)}
-            className={cn(
-              "pointer-events-auto sticky left-2 max-w-[calc(100vw-2rem)] truncate pb-0.5 text-left text-sm",
-              done ? "text-ink-3" : "text-ink",
-            )}
-          >
-            {task.title || t`（无标题）`}
-          </button>
-        </div>
-      )}
       {!compact && (
         <div
           role="rowheader"
@@ -786,14 +793,16 @@ function TaskLine({
         {bar && (
           <div
             className={cn(
-              "absolute flex items-center rounded-sm border text-xs text-ink transition-shadow duration-150",
-              BAR[task.status ?? "none"],
+              "absolute flex items-center text-xs transition-shadow duration-150",
+              compact
+                ? cn("rounded-full", THIN_BAR[task.status ?? "none"])
+                : cn("rounded-sm border text-ink", BAR[task.status ?? "none"]),
               editable && "cursor-grab",
               // 鼠标：按下就拖；触摸：照常滚动，长按才拖（拖动中由 Timeline 拦住 touchmove）
               editable && !touch && "touch-none",
               touch && "select-none [-webkit-touch-callout:none]",
               dragging && "cursor-grabbing shadow-pop",
-              done && "text-ink-3",
+              done && !compact && "text-ink-3",
             )}
             style={{
               left,
@@ -828,13 +837,27 @@ function TaskLine({
             )}
           </div>
         )}
-        {bar && !inside && !compact && (
-          <span
-            className="pointer-events-none absolute top-1.5 flex h-6 items-center truncate pl-2 text-xs text-ink-2"
-            style={{ left: left + Math.max(w, 6), maxWidth: 240 }}
-          >
-            {task.title}
-          </span>
+        {bar && compact && (
+          // 标题层铺满整行，标题放在条的开头；左右都 sticky：条的开头滚出屏幕时贴左边，条在屏幕右边外面时贴右边
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex h-6 items-end">
+            {/* 用占位推到条的开头（不能用 margin：sticky 不会把元素的 margin 挪出父元素） */}
+            <span aria-hidden className="shrink-0" style={{ width: left }} />
+            <button
+              type="button"
+              onClick={() => onOpen?.(task._id)}
+              className={cn(
+                "pointer-events-auto sticky right-3 left-3 flex max-w-[calc(100vw-3rem)] min-w-0 items-baseline gap-1.5 text-left text-sm whitespace-nowrap",
+                done ? "text-ink-3" : "text-ink",
+              )}
+            >
+              <span className="truncate">{label}</span>
+              {waiting > 0 && (
+                <span className="shrink-0 text-xs text-ink-3">
+                  <Trans>等 {waiting}</Trans>
+                </span>
+              )}
+            </button>
+          </div>
         )}
       </div>
     </div>
