@@ -301,14 +301,16 @@ export type NestedRow<T> = {
   join?: { top: boolean; down: boolean };
 };
 
-/** 一个任务在这批行里的全部子孙（只看主上一层）；⌥ 点展开箭头时整枝一起展开 / 收起 */
-export function descendantIds<T extends Pick<Task, "_id" | "parent">>(rows: readonly T[], id: string): string[] {
+/** 一个任务在这批行里的全部子孙（主上一层 + 「同时服务于」都算，组下面共同的下一层也包括）；⌥ 点展开箭头时整枝一起展开 / 收起 */
+export function descendantIds<T extends Pick<Task, "_id" | "parent"> & NestParent>(rows: readonly T[], id: string): string[] {
   const kids = new Map<string, string[]>();
   for (const r of rows) {
-    if (!r.parent || r.parent._id === r._id) continue;
-    const list = kids.get(r.parent._id);
-    if (list) list.push(r._id);
-    else kids.set(r.parent._id, [r._id]);
+    for (const p of [r.parent, ...(r.alsoParents ?? [])]) {
+      if (!p || p._id === r._id) continue;
+      const list = kids.get(p._id);
+      if (list) list.push(r._id);
+      else kids.set(p._id, [r._id]);
+    }
   }
   const out: string[] = [];
   const seen = new Set([id]);
@@ -330,7 +332,7 @@ type NestParent = { _id: string; parent?: { _id: string } | null; alsoParents?: 
  * 上一层也在 rows 里的行挪到上一层下面（保持原来的先后），只有展开了的才把下面的列出来。
  * 上一层不在这批行里（被筛掉了、在别的组）的就留在最外层。
  * 一个任务有好几个上一层（主上一层 + 「同时服务于」），而且这几个上一层是同一层的兄弟时：
- * 这几个上一层排在一起连成一组，这个任务一直挂在这一组下面（排在组的最后一项后面；几项同等重要，不跟着谁展开 / 收起）。
+ * 这几个上一层排在一起连成一组，这个任务挂在这一组下面（排在组的最后一项后面），由组的第一项（最上面）的箭头展开 / 收起。
  */
 export function nestRows<T extends Pick<Task, "_id" | "parent"> & NestParent>(rows: readonly T[], expanded: ReadonlySet<string>): NestedRow<T>[] {
   const ids = new Set(rows.map((r) => r._id));
@@ -391,8 +393,9 @@ export function nestRows<T extends Pick<Task, "_id" | "parent"> & NestParent>(ro
       // 最外层（level 0）没有拐角，rails 是空的
       const mine0 = level === 0 ? [] : [...rails, more];
       if (!("members" in it)) return walk(it, level, mine0);
-      // 组里几项同等重要，没有谁「拥有」共同的下一层：它一直列在组下面（LYC 2026-12-07）
-      const shared = it.shared;
+      // 组里几项同等重要，展开 / 收起共同的下一层的箭头放在组的第一项（最上面）上，只看位置、不看谁是主上一层（LYC 2026-12-07）
+      const head = it.members[0];
+      const shared = expanded.has(head) ? it.shared : [];
       it.members.forEach((id, j) => {
         const m = byId.get(id)!;
         if (seen.has(id)) return;
@@ -403,7 +406,7 @@ export function nestRows<T extends Pick<Task, "_id" | "parent"> & NestParent>(ro
         const down = !last || open || shared.length > 0;
         // 组里不是最后一项：上一层那一列的竖线要接着往下（下面还有同一组的兄弟）
         const mr = level === 0 ? [] : [...rails, more || !last];
-        out.push({ task: m, level, kids: mine.length, rails: mr, join: { top: j > 0, down } });
+        out.push({ task: m, level, kids: mine.length + (id === head ? it.shared.length : 0), rails: mr, join: { top: j > 0, down } });
         if (open) walkList(mine, level + 1, mr, !last || shared.length > 0);
       });
       walkList(shared, level + 1, mine0, false);
