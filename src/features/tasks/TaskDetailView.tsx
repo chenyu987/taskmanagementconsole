@@ -76,7 +76,7 @@ export function TaskDetailView({
       <header className="flex items-start gap-3 border-b border-line px-4 pb-4 pt-5 sm:px-6 sm:pt-6">
         <div className="min-w-0 flex-1">
           {panel ? (
-            <h2 className="flex">{panel.title}</h2>
+            <h2>{panel.title}</h2>
           ) : (
             <>
               <h2 className="text-lg font-semibold leading-7 text-ink">{task.title || t`（无标题）`}</h2>

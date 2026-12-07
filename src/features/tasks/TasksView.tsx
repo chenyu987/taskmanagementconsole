@@ -2,7 +2,7 @@ import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, ListTree, Loader, Minus, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
 import { GRAY_TAG, STATUS_GROUP_TAG, STATUS_TAG, tagColor } from "./tagColor";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { OverflowTooltip } from "@/components/OverflowTooltip";
 import { outlineErrorText } from "@/features/outline/OutlineView";
 import { errorCode } from "@/lib/errorCode";
@@ -26,7 +26,7 @@ import {
   type Status,
   type Task,
 } from "./model";
-import { isSubItem, nestRows } from "./model";
+import { descendantIds, isSubItem, nestRows, type NestedRow } from "./model";
 import { ViewEditor } from "./ViewEditor";
 import { BulkBar } from "./BulkBar";
 import { DECIMAL_CHOICES, defaultDivideBy, fillFraction, formatNumber, NUMBER_STYLES, normalizeNumberFormat, type NumberDisplay, type NumberFormat, type NumberStyle } from "./numberFormat";
@@ -2330,11 +2330,15 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
     });
   // 嵌套显示时哪些任务展开了（记在这台设备上，刷新后还在）
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(loadExpanded);
-  const toggleRow = (id: string) =>
+  // deep（⌥ 点箭头）：这个任务连同下面所有层一起展开 / 收起（LYC 2026-12-07「一键展开下面的子任务」）
+  const toggleRow = (id: string, deep = false) =>
     setExpanded((c) => {
       const next = new Set(c);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      const open = !next.has(id);
+      for (const x of deep ? [id, ...descendantIds(rows, id)] : [id]) {
+        if (open) next.add(x);
+        else next.delete(x);
+      }
       saveExpanded(next);
       return next;
     });
@@ -2351,7 +2355,7 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
       ? []
       : ctx.subItems === "nested"
         ? nestRows(g.tasks, expanded)
-        : g.tasks.map((task) => ({ task, level: 0, kids: 0 })),
+        : g.tasks.map((task): NestedRow<Task> => ({ task, level: 0, kids: 0, rails: [] })),
   }));
   const order = shown.flatMap((x) => x.list.map((r) => r.task._id));
   const gutter = ctx.grid.gutter;
@@ -2384,13 +2388,13 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
                 </button>
               )}
               {!shut && group !== "none" && <HeaderRow ctx={ctx} ids={g.tasks.map((x) => x._id)} />}
-              {list.map(({ task, level, kids }) => (
+              {list.map(({ task, level, kids, rails, join }) => (
                 <TaskRow
                   key={task._id}
                   ctx={ctx}
                   task={task}
                   order={order}
-                  nest={ctx.subItems === "nested" ? { level, kids, open: expanded.has(task._id), onToggle: () => toggleRow(task._id) } : undefined}
+                  nest={ctx.subItems === "nested" ? { level, kids, rails, join, open: expanded.has(task._id), onToggle: (deep) => toggleRow(task._id, deep) } : undefined}
                 />
               ))}
               {!shut && <AddRow ctx={ctx} group={group} groupKey={g.key} />}
@@ -2860,7 +2864,12 @@ function useTaskCells(ctx: Ctx, task: Task): Record<BuiltinColumn, [string, Reac
   };
 }
 
-type Nest = { level: number; kids: number; open: boolean; onToggle: () => void };
+/** 树形引导线的一段（嵌套子任务） */
+const RAIL = "pointer-events-none absolute bg-ink-3/40";
+/** 每一层子任务往右缩进多少（LYC 2026-12-07：20px 太挤，上下层要隔开一点） */
+const NEST_INDENT = 28;
+
+type Nest = { level: number; kids: number; rails: boolean[]; join?: { top: boolean; down: boolean }; open: boolean; onToggle: (deep: boolean) => void };
 
 function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest; order?: string[] }) {
   const { t } = useLingui();
@@ -2869,21 +2878,45 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
   const picked = !!sel?.has(task._id);
   const press = useLongPress(sel?.touch ? () => sel.toggle(task._id) : undefined);
   const cell = CELL;
-  // 嵌套显示：标题前面缩进 + 展开箭头（有子任务时），旁边是子任务数
+  // 嵌套显示：标题前面缩进 + 展开箭头（有子任务时），旁边是子任务数。
+  // 树形引导线（LYC 2026-12-07「子任务不够明显」，像文件树）：展开的上一层从箭头下面垂下一条线，
+  // 每个子任务从这条线拐进来（├ / └），一眼看出谁挂在谁下面
   const prefix = nest && (
     <>
-      <span aria-hidden className="shrink-0" style={{ width: nest.level * 20 }} />
+      <span aria-hidden className="relative shrink-0 self-stretch" style={{ width: nest.level * NEST_INDENT }}>
+        {nest.rails.map((more, i) => {
+          const own = i === nest.level - 1;
+          if (!own && !more) return null;
+          return (
+            <span key={i}>
+              <span className={cn(RAIL, "w-px", own && !more ? "top-0 h-1/2" : "inset-y-0")} style={{ left: i * NEST_INDENT + 9.5 }} />
+              {own && <span className={cn(RAIL, "top-1/2 h-px")} style={{ left: i * NEST_INDENT + 10, width: nest.kids > 0 ? NEST_INDENT - 8 : NEST_INDENT + 4 }} />}
+            </span>
+          );
+        })}
+      </span>
       {nest.kids > 0 ? (
-        <button
+        <span className="relative grid w-5 shrink-0 place-items-center self-stretch">
+          {(nest.open || nest.join?.down) && <span aria-hidden className={cn(RAIL, "bottom-0 top-[calc(50%+8px)] left-[9.5px] w-px")} />}
+          {nest.join?.top && <span aria-hidden className={cn(RAIL, "top-0 bottom-[calc(50%+8px)] left-[9.5px] w-px")} />}
+          <button
           type="button"
           aria-expanded={nest.open}
           aria-label={nest.open ? t`收起子任务` : t`展开子任务（${nest.kids} 项）`}
-          title={nest.open ? t`收起子任务` : t`展开子任务（${nest.kids} 项）`}
-          onClick={nest.onToggle}
+          title={nest.open ? t`收起子任务（⌥ 点击：连同下面所有层）` : t`展开子任务（${nest.kids} 项；⌥ 点击：展开下面所有层）`}
+          onClick={(e) => nest.onToggle(e.altKey)}
           className="grid size-5 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-line/60 hover:text-ink"
         >
           <ChevronRight size={14} className={cn("transition-transform duration-150 motion-reduce:transition-none", nest.open && "rotate-90")} />
-        </button>
+          </button>
+        </span>
+      ) : nest.join ? (
+        // 和别的几项一起连着同一个下一层：这一列画线把它们连起来，中间一个小圆点
+        <span aria-hidden className="relative w-5 shrink-0 self-stretch">
+          {nest.join.top && <span className={cn(RAIL, "top-0 h-1/2 left-[9.5px] w-px")} />}
+          {nest.join.down && <span className={cn(RAIL, "bottom-0 h-1/2 left-[9.5px] w-px")} />}
+          <span className="absolute top-1/2 left-[7.5px] size-[5px] -translate-y-1/2 rounded-full bg-ink-3/70" />
+        </span>
       ) : (
         <span aria-hidden className="size-5 shrink-0" />
       )}
@@ -2929,7 +2962,13 @@ function TaskRow({ ctx, task, nest, order }: { ctx: Ctx; task: Task; nest?: Nest
           );
         }
         return (
-          <div key={id} role="cell" className={cn(cells[id][0], sticky?.className)} style={sticky?.style}>
+          <div
+            key={id}
+            role="cell"
+            // 子任务的标题用常规字重，上一层保持加粗，层次更清楚
+            className={cn(cells[id][0], id === "title" && nest && nest.level > 0 && "[&_input]:font-normal [&>button]:font-normal", sticky?.className)}
+            style={sticky?.style}
+          >
             {id === "title" && prefix}
             {cells[id][1]}
             {id === "title" && nest && nest.kids > 0 && !nest.open && (
@@ -3017,15 +3056,44 @@ function useLongPress(onLong: (() => void) | undefined) {
   return { handlers, justFired: () => Date.now() - fired.current < 700 };
 }
 
-/** 详情抽屉的标题：直接改名 */
+/** 详情抽屉的标题：直接改名。长标题整段换行显示，不截断（LYC 2026-12-07：标题里写的东西很重要，要全部看得到） */
 function DetailTitle({ ctx, task }: { ctx: Ctx; task: Task }) {
   const { t } = useLingui();
+  const [draft, setDraft] = useState<string | null>(null);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const value = draft ?? task.title;
+  // 高度跟着内容走（textarea 不会自己长高）
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  const save = () => {
+    const title = draft?.trim();
+    if (title && title !== task.title) ctx.run(() => ctx.actions.update(task._id, { title }));
+    setDraft(null);
+  };
   return (
-    <TextCell
-      value={task.title}
-      ariaLabel={t`标题`}
-      onSave={(title) => title && ctx.run(() => ctx.actions.update(task._id, { title }))}
-      className="w-full text-lg font-semibold leading-7 text-ink"
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      aria-label={t`标题`}
+      // 标题是一行：粘贴进来的换行换成空格
+      onChange={(e) => setDraft(e.target.value.replace(/\s*\n\s*/g, " "))}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+        if (e.key === "Escape") {
+          setDraft(null);
+          setTimeout(() => (e.target as HTMLTextAreaElement).blur());
+        }
+      }}
+      className="block w-full resize-none overflow-hidden bg-transparent py-1 text-lg font-semibold leading-7 break-words text-ink outline-none"
     />
   );
 }

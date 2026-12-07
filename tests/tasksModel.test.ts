@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { PRESETS, applyPreset, isSubItem, isTodayTask, groupTasks, nestRows, relativeDate, sortTasks, type Task } from "../src/features/tasks/model";
+import { PRESETS, applyPreset, descendantIds, isSubItem, isTodayTask, groupTasks, nestRows, relativeDate, sortTasks, type Task } from "../src/features/tasks/model";
 
 const base = (p: Partial<Task> & Pick<Task, "_id" | "status">): Task => ({
   title: p._id,
@@ -95,6 +95,46 @@ describe("子任务：嵌套 / 只看上层", () => {
       ["c", 1],
       ["e", 0],
     ]);
+  });
+
+  test("引导线：每一列的竖线在后面还有兄弟时接着往下画", () => {
+    expect(nestRows(rows, new Set(["a", "b"])).map((n) => [n.task._id, n.rails])).toEqual([
+      ["a", []],
+      ["b", [true]], // b 后面还有 c：├
+      ["d", [true, false]], // 第 0 列 b 的竖线继续；d 是 b 的最后一个：└
+      ["c", [false]], // a 的最后一个：└
+      ["e", []],
+    ]);
+  });
+
+  test("几项一起连着同一个下一层：排在一起连成一组，共同的下一层挂在组下面", () => {
+    // p 下面有 s1、x、s2、s3；k 的主上一层是 s1，另外也服务于 s2、s3（同一层的兄弟）
+    const k = { _id: "k", parent: ref("s1"), alsoParents: [ref("s2"), ref("s3")] };
+    const list = [r("p"), r("s1", "p"), r("x", "p"), r("s2", "p"), r("s3", "p"), k, r("k2", "k")];
+    const out = nestRows(list, new Set(["p", "s1", "k"])); // s1 是组的第一项：它的箭头管共同的下一层
+    expect(out.map((n) => [n.task._id, n.level, n.kids, n.rails, n.join])).toEqual([
+      ["p", 0, 4, [], undefined],
+      ["s1", 1, 1, [true], { top: false, down: true }],
+      ["s2", 1, 0, [true], { top: true, down: true }],
+      ["s3", 1, 0, [true], { top: true, down: true }],
+      ["k", 2, 1, [true, false], undefined],
+      ["k2", 3, 0, [true, false, false], undefined],
+      ["x", 1, 0, [false], undefined],
+    ]);
+    // 组的第一项收起：组还在一起，共同的下一层不列出来，最后一项下面不再接线
+    const shut = nestRows(list, new Set(["p"]));
+    expect(shut.map((n) => [n.task._id, n.kids, n.join?.down])).toEqual([
+      ["p", 4, undefined],
+      ["s1", 1, true],
+      ["s2", 0, true],
+      ["s3", 0, false],
+      ["x", 0, undefined],
+    ]);
+  });
+
+  test("descendantIds：整枝子孙（⌥ 点箭头一起展开）", () => {
+    expect(descendantIds(rows, "a").sort()).toEqual(["b", "c", "d"]);
+    expect(descendantIds(rows, "d")).toEqual([]);
   });
 
   test("isSubItem：上一层是任务表里的任务才算子任务", () => {

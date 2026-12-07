@@ -284,33 +284,141 @@ export function isSubItem(task: Pick<Task, "parent">, taskIds: ReadonlySet<strin
   return !!task.parent && taskIds.has(task.parent._id);
 }
 
-export type NestedRow<T> = { task: T; level: number; kids: number };
+/**
+ * rails：画树形引导线用（LYC 2026-12-07「子任务不够明显」）。长度 = level；
+ * rails[i] = 第 i 列那条竖线在这一行下面还要不要接着往下画（i = level - 1 是自己的拐角「└ / ├」，前面的是祖先那几列）。
+ */
+export type NestedRow<T> = {
+  task: T;
+  level: number;
+  kids: number;
+  rails: boolean[];
+  /**
+   * 几项一起连着同一个下一层（LYC 2026-12-07：饮食、控制AV、睡眠、薄肌一起连着「精力/注意力分配」）：
+   * 这几项排在一起，自己那一列（第 level 列，箭头那一列）画一条线把它们连起来，一直连到下面共同的下一层。
+   * top = 这一行上半截有线（不是第一项），down = 下半截有线（后面还有这一组的行）
+   */
+  join?: { top: boolean; down: boolean };
+};
+
+/** 一个任务在这批行里的全部子孙（主上一层 + 「同时服务于」都算，组下面共同的下一层也包括）；⌥ 点展开箭头时整枝一起展开 / 收起 */
+export function descendantIds<T extends Pick<Task, "_id" | "parent"> & NestParent>(rows: readonly T[], id: string): string[] {
+  const kids = new Map<string, string[]>();
+  for (const r of rows) {
+    for (const p of [r.parent, ...(r.alsoParents ?? [])]) {
+      if (!p || p._id === r._id) continue;
+      const list = kids.get(p._id);
+      if (list) list.push(r._id);
+      else kids.set(p._id, [r._id]);
+    }
+  }
+  const out: string[] = [];
+  const seen = new Set([id]);
+  const stack = [...(kids.get(id) ?? [])];
+  while (stack.length) {
+    const x = stack.pop()!;
+    if (seen.has(x)) continue;
+    seen.add(x);
+    out.push(x);
+    stack.push(...(kids.get(x) ?? []));
+  }
+  return out;
+}
+
+type NestParent = { _id: string; parent?: { _id: string } | null; alsoParents?: readonly { _id: string }[] };
 
 /**
  * 嵌套显示（LYC 2026-12-03，像 Notion 的「Sub-items：嵌套」）：rows 是已经筛选、排序好的行，
  * 上一层也在 rows 里的行挪到上一层下面（保持原来的先后），只有展开了的才把下面的列出来。
  * 上一层不在这批行里（被筛掉了、在别的组）的就留在最外层。
+ * 一个任务有好几个上一层（主上一层 + 「同时服务于」），而且这几个上一层是同一层的兄弟时：
+ * 这几个上一层排在一起连成一组，这个任务挂在这一组下面（排在组的最后一项后面），由组的第一项（最上面）的箭头展开 / 收起。
  */
-export function nestRows<T extends Pick<Task, "_id" | "parent">>(rows: readonly T[], expanded: ReadonlySet<string>): NestedRow<T>[] {
+export function nestRows<T extends Pick<Task, "_id" | "parent"> & NestParent>(rows: readonly T[], expanded: ReadonlySet<string>): NestedRow<T>[] {
   const ids = new Set(rows.map((r) => r._id));
+  const ROOT = "";
+  const nestParentOf = (r: T) => (r.parent && ids.has(r.parent._id) && r.parent._id !== r._id ? r.parent._id : ROOT);
   const kids = new Map<string, T[]>();
-  const roots: T[] = [];
   for (const r of rows) {
-    if (r.parent && ids.has(r.parent._id) && r.parent._id !== r._id) {
-      const list = kids.get(r.parent._id);
-      if (list) list.push(r);
-      else kids.set(r.parent._id, [r]);
-    } else roots.push(r);
+    const p = nestParentOf(r);
+    const list = kids.get(p);
+    if (list) list.push(r);
+    else kids.set(p, [r]);
   }
+  const byId = new Map(rows.map((r) => [r._id, r]));
+
+  // 找「几项一起连着同一个下一层」的组：这个任务看得到的上一层 ≥ 2 个，而且都在同一个上一层下面（兄弟）
+  type Group = { members: string[]; shared: T[] };
+  const groupOf = new Map<string, Group>(); // 成员 id → 组
+  const sharedIds = new Set<string>();
+  for (const r of rows) {
+    if (!r.parent || !ids.has(r.parent._id) || r.parent._id === r._id) continue;
+    const ps = [...new Set([r.parent._id, ...(r.alsoParents ?? []).map((p) => p._id)])].filter((id) => id !== r._id && ids.has(id));
+    if (ps.length < 2) continue;
+    const home = nestParentOf(byId.get(ps[0])!);
+    if (!ps.every((id) => nestParentOf(byId.get(id)!) === home)) continue;
+    const key = [...ps].sort().join(",");
+    const existing = groupOf.get(ps[0]);
+    if (existing && [...existing.members].sort().join(",") === key) {
+      existing.shared.push(r);
+      sharedIds.add(r._id);
+      continue;
+    }
+    if (ps.some((id) => groupOf.has(id))) continue; // 一项只进一个组
+    const sibs = kids.get(home) ?? [];
+    const g: Group = { members: sibs.filter((x) => ps.includes(x._id)).map((x) => x._id), shared: [r] };
+    for (const id of g.members) groupOf.set(id, g);
+    sharedIds.add(r._id);
+  }
+  // 共同的下一层不再挂在主上一层下面单独列（改成挂在组下面）
+  const own = (id: string) => (kids.get(id) ?? []).filter((c) => !sharedIds.has(c._id));
+
   const out: NestedRow<T>[] = [];
   const seen = new Set<string>();
-  const walk = (r: T, level: number) => {
+  // tail：这一串后面（同一列）还有东西，最后一项的竖线也要接着往下画
+  const walkList = (list: T[], level: number, rails: boolean[], tail: boolean) => {
+    const items: (T | Group)[] = [];
+    const used = new Set<Group>();
+    for (const r of list) {
+      const g = groupOf.get(r._id);
+      if (g && g.members.length > 1) {
+        if (!used.has(g)) {
+          used.add(g);
+          items.push(g);
+        }
+      } else items.push(r);
+    }
+    items.forEach((it, i) => {
+      const more = i < items.length - 1 || tail;
+      // 最外层（level 0）没有拐角，rails 是空的
+      const mine0 = level === 0 ? [] : [...rails, more];
+      if (!("members" in it)) return walk(it, level, mine0);
+      // 组里几项同等重要，展开 / 收起共同的下一层的箭头放在组的第一项（最上面）上，只看位置、不看谁是主上一层（LYC 2026-12-07）
+      const head = it.members[0];
+      const shared = expanded.has(head) ? it.shared : [];
+      it.members.forEach((id, j) => {
+        const m = byId.get(id)!;
+        if (seen.has(id)) return;
+        seen.add(id);
+        const last = j === it.members.length - 1;
+        const mine = own(id);
+        const open = expanded.has(id) && mine.length > 0;
+        const down = !last || open || shared.length > 0;
+        // 组里不是最后一项：上一层那一列的竖线要接着往下（下面还有同一组的兄弟）
+        const mr = level === 0 ? [] : [...rails, more || !last];
+        out.push({ task: m, level, kids: mine.length + (id === head ? it.shared.length : 0), rails: mr, join: { top: j > 0, down } });
+        if (open) walkList(mine, level + 1, mr, !last || shared.length > 0);
+      });
+      walkList(shared, level + 1, mine0, false);
+    });
+  };
+  const walk = (r: T, level: number, rails: boolean[]) => {
     if (seen.has(r._id)) return;
     seen.add(r._id);
-    const children = kids.get(r._id) ?? [];
-    out.push({ task: r, level, kids: children.length });
-    if (expanded.has(r._id)) for (const c of children) walk(c, level + 1);
+    const children = own(r._id).filter((c) => !seen.has(c._id));
+    out.push({ task: r, level, kids: children.length, rails });
+    if (expanded.has(r._id)) walkList(children, level + 1, rails, false);
   };
-  for (const r of roots) walk(r, 0);
+  walkList(kids.get(ROOT) ?? [], 0, [], false);
   return out;
 }

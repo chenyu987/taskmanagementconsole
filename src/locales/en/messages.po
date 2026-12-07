@@ -943,6 +943,11 @@ msgstr "Expand ({0} items)"
 
 #. placeholder {0}: nest.kids
 #: src/features/tasks/TasksView.tsx
+msgid "展开子任务（{0} 项；⌥ 点击：展开下面所有层）"
+msgstr "Expand subtasks ({0}; ⌥-click: expand all levels)"
+
+#. placeholder {0}: nest.kids
+#: src/features/tasks/TasksView.tsx
 msgid "展开子任务（{0} 项）"
 msgstr "Expand subtasks ({0})"
 
@@ -1412,6 +1417,10 @@ msgstr "Show less"
 #: src/features/tasks/TasksView.tsx
 msgid "收起子任务"
 msgstr "Collapse subtasks"
+
+#: src/features/tasks/TasksView.tsx
+msgid "收起子任务（⌥ 点击：连同下面所有层）"
+msgstr "Collapse subtasks (⌥-click: all levels)"
 
 #. placeholder {0}: ids.length
 #: src/features/tasks/TasksView.tsx
