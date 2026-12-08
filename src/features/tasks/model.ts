@@ -70,9 +70,27 @@ export const STATUS_ORDER: Status[] = ["in_progress", "blocked", "pending", "don
 export const PRIORITIES: Priority[] = ["p0", "p1", "p2"];
 
 /** p:<属性 id> = 按自定义属性分组 / 排序 */
-export type GroupBy = "assignee" | "status" | "workspace" | "priority" | "project" | "none" | PropKey;
+export type GroupBy = "assignee" | "status" | "workspace" | "priority" | "project" | "area" | "dueDate" | "none" | PropKey;
 /** manual = 手动顺序（sortKey），对应 Notion 里没有排序条件时的行顺序 */
-export type SortKey = "status" | "priority" | "dueDate" | "startDate" | "title" | "recent" | "manual" | "estimate" | "actual" | PropKey;
+export type SortKey =
+  | "status"
+  | "priority"
+  | "dueDate"
+  | "startDate"
+  | "title"
+  | "recent"
+  | "manual"
+  | "estimate"
+  | "actual"
+  /** 完成日期（早的在前；没完成的排最后） */
+  | "completed"
+  /** 所属项目的名字 */
+  | "project"
+  /** 第一个领域的名字 */
+  | "area"
+  /** 层级（树上第几层） */
+  | "level"
+  | PropKey;
 
 export type ViewKind = "table" | "board" | "timeline" | "calendar";
 
@@ -164,6 +182,26 @@ export function compareTasks(a: Task, b: Task, key: SortKey, defs?: PropDefs): n
       return (b.completedAt ?? b.createdAt) - (a.completedAt ?? a.createdAt);
     case "manual":
       return a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0;
+    case "completed": {
+      const x = a.completedAt;
+      const y = b.completedAt;
+      if (x === y) return 0;
+      if (x === undefined) return 1;
+      if (y === undefined) return -1;
+      return x - y;
+    }
+    case "project":
+    case "area": {
+      // 没有的排最后
+      const x = key === "project" ? a.project?.title : a.areas[0]?.title;
+      const y = key === "project" ? b.project?.title : b.areas[0]?.title;
+      if (x === y) return 0;
+      if (x === undefined) return 1;
+      if (y === undefined) return -1;
+      return x.localeCompare(y);
+    }
+    case "level":
+      return a.depth - b.depth;
     case "estimate":
     case "actual": {
       // 没填的排最后
@@ -190,8 +228,27 @@ export function sortTasks(tasks: readonly Task[], keys: readonly SortKey[], defs
 
 const statusRank = (s: Status | undefined) => (s ? STATUS_ORDER.indexOf(s) : STATUS_ORDER.length);
 
-/** 分组的键；没有值的统一用 "" */
-export function groupKey(t: Task, by: GroupBy, defs?: PropDefs): string {
+/**
+ * 按截止日分组的几段（像 Notion 按日期分组）：已过 / 今天 / 明天 / 本周（星期一开始）/ 下周 / 以后；没有截止日 = ""。
+ * 已完成的任务截止日过了也在「已过」里。
+ */
+export const DUE_BUCKETS = ["past", "today", "tomorrow", "thisWeek", "nextWeek", "later"] as const;
+export type DueBucket = (typeof DUE_BUCKETS)[number];
+export function dueBucket(date: string | undefined, today: string): DueBucket | "" {
+  if (!date) return "";
+  const d = dayDiff(date, today);
+  if (d < 0) return "past";
+  if (d === 0) return "today";
+  if (d === 1) return "tomorrow";
+  // 今天是星期几（星期一 = 0）
+  const wd = (new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10))).getUTCDay() + 6) % 7;
+  if (d <= 6 - wd) return "thisWeek";
+  if (d <= 13 - wd) return "nextWeek";
+  return "later";
+}
+
+/** 分组的键；没有值的统一用 ""。领域是多选：这里只给第一个（groupTasks 里一个任务会进它每个领域的组） */
+export function groupKey(t: Task, by: GroupBy, defs?: PropDefs, today: string = todayString()): string {
   if (isPropKey(by)) {
     const def = defs?.get(propIdOf(by));
     return def ? propGroupKey(t, def) : "";
@@ -207,6 +264,10 @@ export function groupKey(t: Task, by: GroupBy, defs?: PropDefs): string {
       return t.priority ?? "";
     case "project":
       return t.project?._id ?? "";
+    case "area":
+      return t.areas[0]?._id ?? "";
+    case "dueDate":
+      return dueBucket(t.dueDate, today);
     case "none":
       return "";
   }
@@ -217,14 +278,21 @@ export type Group = { key: string; tasks: Task[] };
 /**
  * 分组并保持组内顺序。组的顺序：状态 / 优先级按固定顺序，其他按第一次出现，「没有值」放最后。
  */
-export function groupTasks(tasks: readonly Task[], by: GroupBy, order?: readonly string[], defs?: PropDefs): Group[] {
+export function groupTasks(tasks: readonly Task[], by: GroupBy, order?: readonly string[], defs?: PropDefs, today: string = todayString()): Group[] {
   const map = new Map<string, Task[]>();
+  const put = (k: string, t: Task) => {
+    const list = map.get(k);
+    if (list) list.push(t);
+    else map.set(k, [t]);
+  };
   for (const t of tasks) {
-    const k = groupKey(t, by, defs);
-    map.set(k, [...(map.get(k) ?? []), t]);
+    // 领域是多选（像 Notion 按多选分组）：有几个领域就出现在几个组里
+    if (by === "area" && t.areas.length > 0) for (const a of t.areas) put(a._id, t);
+    else put(groupKey(t, by, defs, today), t);
   }
   const def = isPropKey(by) ? defs?.get(propIdOf(by)) : undefined;
-  const fixed = by === "status" ? STATUS_ORDER : by === "priority" ? PRIORITIES : def ? (propGroupOrder(def) ?? order) : order;
+  const fixed =
+    by === "status" ? STATUS_ORDER : by === "priority" ? PRIORITIES : by === "dueDate" ? DUE_BUCKETS : def ? (propGroupOrder(def) ?? order) : order;
   const keys = [...map.keys()].sort((a, b) => {
     if (a === "") return 1;
     if (b === "") return -1;
