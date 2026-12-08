@@ -235,6 +235,7 @@ Members and sign-in:
 - **Every frontend change must follow [DESIGN.md](./DESIGN.md)** ([English](./DESIGN.en.md)).
 - Every PR with a frontend change includes screenshots (light + dark).
 - Only the design tokens defined in `@theme` in `src/index.css` may be used; no hard-coded colors, spacing, radii or shadows.
+- **Enter with a Chinese IME (LYC 2026-12-08, hard rule; this bug came back several times)**: while typing with a Chinese input method, Enter confirms the IME candidate (e.g. the English letters typed so far) and must not be treated as submit / create / save. **Always check Enter with `isEnterKey(e)` from `src/lib/keys.ts`** (use `isImeComposing(e)` to skip IME keys entirely); never write `e.key === "Enter"` directly. Checking `isComposing` alone is not enough: in Safari (including the PWA on Mac / iPhone) the Enter that confirms the candidate arrives with `isComposing` already false and `keyCode` 229. ESLint (`no-restricted-syntax`) and `tests/imeEnter.test.ts` block code that compares against `"Enter"` directly.
 
 ## Development
 

@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { isEnterKey } from "@/lib/keys";
 import { useMutation, useQuery } from "convex/react";
 import { Database, KeyRound, LogOut, Mail, SlidersHorizontal, UserRound, Users } from "lucide-react";
 import { Component, useEffect, useState, type ReactNode } from "react";
@@ -189,7 +190,7 @@ function AccountSection() {
           }}
           onBlur={() => void saveName()}
           onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
+            if (isEnterKey(e)) e.currentTarget.blur();
             if (e.key === "Escape") {
               setNameDraft(null);
               e.currentTarget.blur();

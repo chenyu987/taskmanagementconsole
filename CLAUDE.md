@@ -235,6 +235,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - **所有前端改动必须遵守 [DESIGN.md](./DESIGN.md)。**
 - 每次前端改动的 PR 都要附截图（浅色 + 深色）。
 - 只能用 `src/index.css` 里 `@theme` 定义的 design tokens，不写死颜色、间距、圆角、阴影。
+- **中文输入法的回车（LYC 2026-12-08，硬性，这个问题出现过好几次）**：用中文输入法打字时按回车是确认输入法里的英文 / 选字，不能被当成「提交 / 新建 / 保存」。**判断回车一律用 `src/lib/keys.ts` 的 `isEnterKey(e)`**（要整段跳过输入法按键用 `isImeComposing(e)`），不能直接写 `e.key === "Enter"`：只看 `isComposing` 不够，Safari（含 Mac / iPhone 上的 PWA）确认选字那次回车的 `isComposing` 已经是 false、`keyCode` 是 229。ESLint（`no-restricted-syntax`）和 `tests/imeEnter.test.ts` 会拦住直接比较 `"Enter"` 的代码。
 
 ## 开发
 

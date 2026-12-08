@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { isEnterKey } from "@/lib/keys";
 import {
   Handle,
   MarkerType,
@@ -417,7 +418,7 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
     if (e.key === "Tab") {
       e.preventDefault();
       addChild(it);
-    } else if (e.key === "Enter") {
+    } else if (isEnterKey(e)) {
       e.preventDefault();
       if (it.depth === 0) ctx.startEdit(it.id);
       else addSibling(it);
@@ -777,7 +778,7 @@ function TitleInput({ initial, onDone, display }: { initial: string; onDone: (v:
       onBlur={() => finish(v)}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Enter" && !e.nativeEvent.isComposing) finish(v);
+        if (isEnterKey(e)) finish(v);
         if (e.key === "Escape") finish(null);
       }}
       className={cn("nodrag min-w-0 flex-1 bg-transparent outline-none", display ? "font-display text-[15px] font-semibold" : "text-sm")}

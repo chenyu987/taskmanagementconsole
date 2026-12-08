@@ -1,4 +1,5 @@
 import { t as tGlobal } from "@lingui/core/macro";
+import { isEnterKey, isImeComposing } from "@/lib/keys";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, ChevronRight, Ellipsis, FileText } from "lucide-react";
 import {
@@ -475,20 +476,20 @@ function OutlineRow({
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>, commit: (v: string) => void) => {
     // 中文输入法选字时的回车 / 方向键交给输入法
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (isImeComposing(e)) return;
     const el = e.currentTarget;
     const caret = el.selectionStart;
     const mod = e.metaKey || e.ctrlKey;
 
-    if (e.key === "Enter" && mod) {
+    if (isEnterKey(e) && mod) {
       e.preventDefault();
       ops.toggleDone(row);
-    } else if (e.key === "Enter" && e.shiftKey && canNote) {
+    } else if (isEnterKey(e) && e.shiftKey && canNote) {
       // 像 Workflowy：⇧Enter 打开这一项的笔记
       e.preventDefault();
       commit(el.value);
       ops.openNote(row);
-    } else if (e.key === "Enter" && !e.shiftKey) {
+    } else if (isEnterKey(e) && !e.shiftKey) {
       e.preventDefault();
       const before = el.value.slice(0, caret);
       const after = el.value.slice(el.selectionEnd);

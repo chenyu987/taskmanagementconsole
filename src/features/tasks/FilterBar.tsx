@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { isEnterKey } from "@/lib/keys";
 import { ArrowDownUp, ChevronDown, ListFilter, Plus, Rows3, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,7 @@ function FieldMenu({ defs, onPick }: { defs: PropDefs; onPick: (f: FilterField) 
         placeholder={t`按哪一列筛选…`}
         aria-label={t`按哪一列筛选…`}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && shown[0]) onPick(shown[0]);
+          if (isEnterKey(e) && shown[0]) onPick(shown[0]);
         }}
         className="mb-1 h-8 w-full rounded-sm bg-fill px-2 text-sm text-ink outline-none placeholder:text-ink-3 touch:text-base"
       />
