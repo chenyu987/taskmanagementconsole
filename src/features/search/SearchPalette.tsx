@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { isEnterKey } from "@/lib/keys";
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/useQuery";
 import { FileText, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";

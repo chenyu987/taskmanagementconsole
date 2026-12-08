@@ -1,4 +1,4 @@
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/useQuery";
 import { useMemo, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { ActivityView, rangeStart, type ActivityItem, type Range } from "./ActivityView";

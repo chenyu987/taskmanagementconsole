@@ -1,6 +1,6 @@
 import { Trans } from "@lingui/react/macro";
 import { lazy, Suspense, useEffect } from "react";
-import { AuthLoading, Authenticated, Unauthenticated, useMutation } from "convex/react";
+import { useConvexAuth, useMutation } from "convex/react";
 import { api } from "../convex/_generated/api";
 import { ActivityPage } from "@/features/activity/ActivityPage";
 import { SignIn } from "@/features/auth/SignIn";
@@ -15,6 +15,8 @@ import { OfflineApp } from "@/features/offline/OfflineApp";
 import { loadSnapshot } from "@/lib/offlineSnapshot";
 import { navigate, useHashRoute } from "@/lib/useHashRoute";
 import { useOnline } from "@/lib/useOnline";
+import { useAuthStatus } from "@/lib/ConvexAuth";
+import { CacheOwner } from "@/lib/useQuery";
 
 // 图（React Flow + ELK）较大，打开时才加载
 const MindMapPage = lazy(() => import("@/features/graph/MindMapPage").then((m) => ({ default: m.MindMapPage })));
@@ -23,25 +25,29 @@ const DepsPage = lazy(() => import("@/features/graph/DepsPage").then((m) => ({ d
 export default function App() {
   const route = useHashRoute();
   const online = useOnline();
+  // 秒开：设备上存着会话就直接显示 App（先用上次的数据），不等服务器确认登录（src/lib/ConvexAuth.tsx）
+  const auth = useAuthStatus();
   // 没网时 Convex 连不上、登录状态也确认不了：直接显示这台设备上的离线快照（只读）
   if (!online) return <OfflineApp snapshot={loadSnapshot()} route={route} />;
   return (
     <>
-      <AuthLoading>
+      {auth === "loading" && (
         <main className="grid min-h-dvh place-items-center text-ink-3">
           <span className="text-sm">
             <Trans>正在加载…</Trans>
           </span>
         </main>
-      </AuthLoading>
-      <Unauthenticated>
-        <SignIn />
-      </Unauthenticated>
-      <Authenticated>
+      )}
+      {auth === "signedOut" && <SignIn />}
+      {auth === "signedIn" && (
+      <>
+        <CacheOwner />
         <LocaleSync />
-        <ClaimInvites />
+        <ConfirmedOnly>
+          <ClaimInvites />
+          <OfflineSync />
+        </ConfirmedOnly>
         <SearchPalette />
-        <OfflineSync />
         {settingsRoute(route) ? (
           <SettingsPage section={settingsRoute(route)!} />
         ) : route === "/activity" ? (
@@ -76,9 +82,16 @@ export default function App() {
           // 首页 = 任务表（LYC 2026-12-03：像他的 Notion Tasks，几个空间的任务放一张表；看今天要做什么是其中一个视图 / #/today）
           <TasksPage />
         )}
-      </Authenticated>
+      </>
+      )}
     </>
   );
+}
+
+/** 服务器确认登录之后才挂上（一打开就要写数据的：认领邀请、交离线改动） */
+function ConfirmedOnly({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated } = useConvexAuth();
+  return isAuthenticated ? <>{children}</> : null;
 }
 
 /** 登录后按邮箱认领邀请（以前放在今日页，首页换成任务表后放到这里，进哪一页都会认领） */

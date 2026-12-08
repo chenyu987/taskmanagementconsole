@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
-import { useConvex, useMutation, useQuery } from "convex/react";
+import { useConvex, useMutation } from "convex/react";
+import { useQuery } from "@/lib/useQuery";
 import { useEffect, useMemo } from "react";
 import { errorCode } from "@/lib/errorCode";
 import { saveSnapshot } from "@/lib/offlineSnapshot";

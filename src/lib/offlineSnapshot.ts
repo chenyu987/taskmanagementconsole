@@ -3,6 +3,7 @@ import type { Person, Task } from "@/features/tasks/model";
 import type { TodayData } from "@/features/today/TodayView";
 import { clearNotes } from "./noteCache";
 import { clearEdits } from "./offlineEdits";
+import { clearQueryCache } from "./queryCache";
 
 /**
  * 离线快照（PWA）：在线时把今日视图和任务表最近一次的数据存在这台设备的 localStorage，
@@ -52,6 +53,8 @@ export function clearSnapshot() {
   clearNotes();
   clearEdits();
   clearUndoHistory();
+  // 秒开用的 query 缓存和 Convex 通行证
+  clearQueryCache();
   try {
     localStorage.removeItem(KEY);
   } catch {

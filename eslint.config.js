@@ -30,6 +30,19 @@ export default tseslint.config(
     },
   },
   {
+    // 秒开：前端的 useQuery 一律从 src/lib/useQuery.ts 导入（先显示这台设备上次的数据）
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/useQuery.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "convex/react", importNames: ["useQuery"], message: "请从 @/lib/useQuery 导入 useQuery（秒开缓存，见 CLAUDE.md）" }],
+        },
+      ],
+    },
+  },
+  {
     // 权限规则：公开函数只能用 lib/functions.ts 的 authedQuery / authedMutation
     files: ["convex/**/*.ts"],
     ignores: ["convex/lib/functions.ts"],
