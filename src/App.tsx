@@ -1,6 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import { lazy, Suspense, useEffect } from "react";
-import { useConvexAuth, useMutation } from "convex/react";
+import { useConvexAuth } from "convex/react";
+import { useMutation } from "@/lib/useMutation";
 import { api } from "../convex/_generated/api";
 import { ActivityPage } from "@/features/activity/ActivityPage";
 import { SignIn } from "@/features/auth/SignIn";
@@ -10,6 +11,7 @@ import { TasksPage } from "@/features/tasks/TasksPage";
 import { SearchPalette } from "@/features/search/SearchPalette";
 import { SettingsPage, settingsRoute } from "@/features/settings/SettingsPage";
 import { OfflineSync } from "@/features/offline/OfflineSync";
+import { BackgroundErrors } from "@/features/offline/BackgroundErrors";
 import { LocaleSync } from "@/lib/LocaleSync";
 import { OfflineApp } from "@/features/offline/OfflineApp";
 import { loadSnapshot } from "@/lib/offlineSnapshot";
@@ -48,6 +50,7 @@ export default function App() {
           <OfflineSync />
         </ConfirmedOnly>
         <SearchPalette />
+        <BackgroundErrors />
         {settingsRoute(route) ? (
           <SettingsPage section={settingsRoute(route)!} />
         ) : route === "/activity" ? (

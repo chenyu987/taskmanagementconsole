@@ -1,5 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { isEnterKey, isImeComposing } from "@/lib/keys";
+import { canonical, stableKey } from "@/lib/tempIds";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, ChevronRight, Ellipsis, FileText } from "lucide-react";
 import {
@@ -342,12 +343,13 @@ export function OutlineView({
           <ul role="tree">
             {rows.map((row) => (
               <OutlineRow
-                key={row.node._id}
+                // 新建的行从临时 id 换成真 id 时 key 不变：输入框不重新挂载，光标不跳
+                key={stableKey(row.node._id)}
                 row={row}
                 tree={tree}
                 workspaces={workspaces}
                 ops={ops}
-                focusCaret={focus?.id === row.node._id ? focus.caret : undefined}
+                focusCaret={focus && canonical(focus.id) === row.node._id ? focus.caret : undefined}
                 onFocused={() => setFocus(null)}
                 onTitle={(title) => void run(() => actions.update(row.node._id, { title }))}
                 canNote={!!renderNote}

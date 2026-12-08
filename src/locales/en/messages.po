@@ -1906,6 +1906,10 @@ msgstr "Every space needs at least one owner."
 msgid "求和"
 msgstr "Sum"
 
+#: src/features/offline/BackgroundErrors.tsx
+msgid "没保存上，已经改回去了：{why}"
+msgstr "Not saved, so it was changed back: {why}"
+
 #: src/features/settings/SettingsPage.tsx
 msgid "没保存成功，名字最多 40 个字"
 msgstr "Couldn't save. Names can be up to 40 characters"
@@ -2480,6 +2484,10 @@ msgstr "This email is already in use"
 #: src/features/tasks/BulkBar.tsx
 msgid "这些任务所在的空间里还没有领域。"
 msgstr "The spaces of these tasks have no areas yet."
+
+#: src/features/offline/BackgroundErrors.tsx
+msgid "这样会形成循环依赖。"
+msgstr "That would create a circular dependency."
 
 #: src/features/activity/ActivityView.tsx
 msgid "这段时间没有变化。"

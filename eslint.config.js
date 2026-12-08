@@ -32,12 +32,15 @@ export default tseslint.config(
   {
     // 秒开：前端的 useQuery 一律从 src/lib/useQuery.ts 导入（先显示这台设备上次的数据）
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/lib/useQuery.ts"],
+    ignores: ["src/lib/useQuery.ts", "src/lib/useMutation.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
-          paths: [{ name: "convex/react", importNames: ["useQuery"], message: "请从 @/lib/useQuery 导入 useQuery（秒开缓存，见 CLAUDE.md）" }],
+          paths: [
+            { name: "convex/react", importNames: ["useQuery"], message: "请从 @/lib/useQuery 导入 useQuery（秒开缓存，见 CLAUDE.md）" },
+            { name: "convex/react", importNames: ["useMutation"], message: "请从 @/lib/useMutation 导入 useMutation（修改立刻显示，见 CLAUDE.md）" },
+          ],
         },
       ],
     },

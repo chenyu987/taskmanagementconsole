@@ -1,5 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
-import { useConvex, useMutation } from "convex/react";
+import { useConvex } from "convex/react";
+import { useMutation } from "@/lib/useMutation";
+import { moveUpdater, removeNodeOptimistic, removeUpdater, restoreNodeOptimistic } from "@/lib/nodeActions";
+import { tasksAddDependency, tasksAddServes, tasksRemoveLink, type TRow } from "@/lib/nodeOps";
+import { isTemp } from "@/lib/tempIds";
 import { useQuery } from "@/lib/useQuery";
 import { useEffect, useMemo } from "react";
 import { errorCode } from "@/lib/errorCode";
@@ -13,8 +17,6 @@ import { normalizeLayouts, type Layouts } from "./layout";
 import { AppNav } from "@/features/home/AppNav";
 import { normalizeViews } from "./views";
 
-/** 乐观更新里临时行的 id 前缀（服务器确认后换成真的 id） */
-const OPTIMISTIC_PREFIX = "optimistic:";
 
 /** 多维表格（真数据），也是首页。路由：#/（旧链接 #/tasks 也到这里） */
 export function TasksPage() {
@@ -31,9 +33,19 @@ export function TasksPage() {
     store.setQuery(api.tasks.list, {}, cur.map((r) => (r._id === nodeId ? { ...r, ...fields } : r)));
   });
   const create = useMutation(api.nodes.create);
-  const move = useMutation(api.nodes.move);
+  // 像 Apple Notes：换上一层、删除、撤销、加 / 删连线都先在表格里生效，服务器在后台确认（src/lib/pending.ts）
+  const move = useMutation(api.nodes.move).withOptimisticUpdate(moveUpdater);
   const convex = useConvex();
   const addDependency = useMutation(api.links.addDependency);
+  const addDependencyNow = useMemo(
+    () =>
+      addDependency.withTempId((linkId) => (store, a) => {
+        const cur = store.getQuery(api.tasks.list, {});
+        const next = tasksAddDependency(cur as unknown as TRow[], { ...a, linkId });
+        if (next && next !== (cur as unknown)) store.setQuery(api.tasks.list, {}, next as never);
+      }),
+    [addDependency],
+  );
   const areaOptions = useQuery(api.areas.options, {});
   // 改领域立刻显示（乐观更新）：按候选里的标题换掉这一行的 areas
   const setAreas = useMutation(api.areas.set).withOptimisticUpdate((store, { nodeId, areaIds }) => {
@@ -46,10 +58,23 @@ export function TasksPage() {
     });
     store.setQuery(api.tasks.list, {}, cur.map((r) => (r._id === nodeId ? { ...r, areas, area: areas[0] ?? null } : r)));
   });
-  const removeDependency = useMutation(api.links.remove);
-  const removeNode = useMutation(api.nodes.remove);
+  const removeDependency = useMutation(api.links.remove).withOptimisticUpdate((store, { linkId }) => {
+    const cur = store.getQuery(api.tasks.list, {});
+    const next = tasksRemoveLink(cur as unknown as TRow[], linkId);
+    if (next && next !== (cur as unknown)) store.setQuery(api.tasks.list, {}, next as never);
+  });
+  const removeNode = useMutation(api.nodes.remove).withOptimisticUpdate(removeUpdater);
   const restoreNode = useMutation(api.nodes.restore);
   const addServes = useMutation(api.links.addServes);
+  const addServesNow = useMemo(
+    () =>
+      addServes.withTempId((linkId) => (store, a) => {
+        const cur = store.getQuery(api.tasks.list, {});
+        const next = tasksAddServes(cur as unknown as TRow[], { ...a, linkId });
+        if (next && next !== (cur as unknown)) store.setQuery(api.tasks.list, {}, next as never);
+      }),
+    [addServes],
+  );
 
   // 自定义属性（convex/properties.ts）：填值立刻显示（乐观更新）
   const properties = useQuery(api.properties.list, {});
@@ -143,14 +168,13 @@ export function TasksPage() {
           ...(patch.assigneeId ? { assigneeId: patch.assigneeId } : {}),
           ...(patch.priority ? { priority: patch.priority } : {}),
         };
-        // 新任务立刻出现在表格里（乐观更新），不等服务器把整张表重新算完（LYC 2026-12-07「加新任务有延迟」）
-        return await convex.mutation(api.nodes.create, args, {
-          optimisticUpdate: (store) => {
+        // 新任务立刻出现在表格里（临时 id，src/lib/tempIds.ts），不等服务器（LYC 2026-12-07「加新任务有延迟」）
+        const now = Date.now();
+        return create.withTempId((temp) => (store) => {
             const cur = store.getQuery(api.tasks.list, {});
             if (!cur) return;
             const parentRow = cur.find((r) => r._id === args.parentId);
-            const now = Date.now();
-            const tempId = `${OPTIMISTIC_PREFIX}${now}-${Math.random().toString(36).slice(2)}` as Id<"nodes">;
+            const tempId = temp as Id<"nodes">;
             const row: (typeof cur)[number] = {
               _id: tempId,
               parentId: args.parentId,
@@ -195,20 +219,19 @@ export function TasksPage() {
               ),
               row,
             ]);
-          },
-        });
+        })(args);
       },
       addDependency: async (fromId, toId) => {
-        await addDependency({ fromId: fromId as Id<"nodes">, toId: toId as Id<"nodes"> });
+        addDependencyNow({ fromId: fromId as Id<"nodes">, toId: toId as Id<"nodes"> });
       },
       removeDependency: async (linkId) => {
-        await removeDependency({ linkId: linkId as Id<"nodeLinks"> });
+        removeDependency.fire({ linkId: linkId as Id<"nodeLinks"> });
       },
       addServes: async (fromId, toId) => {
-        await addServes({ fromId: fromId as Id<"nodes">, toId: toId as Id<"nodes"> });
+        addServesNow({ fromId: fromId as Id<"nodes">, toId: toId as Id<"nodes"> });
       },
       move: async (id, parentId) => {
-        await move({ nodeId: id as Id<"nodes">, parentId: parentId as Id<"nodes"> });
+        move.fire({ nodeId: id as Id<"nodes">, parentId: parentId as Id<"nodes"> });
       },
       parentOptions: (workspaceId) =>
         convex.query(api.tasks.parentOptions, { workspaceId: workspaceId as Id<"workspaces"> }),
@@ -237,13 +260,13 @@ export function TasksPage() {
         await restoreProperty({ propertyId: id as Id<"properties"> });
       },
       remove: async (id) => {
-        await removeNode({ nodeId: id as Id<"nodes"> });
+        removeNodeOptimistic(removeNode, restoreNode, id);
       },
       restore: async (id) => {
-        await restoreNode({ nodeId: id as Id<"nodes"> });
+        restoreNodeOptimistic(restoreNode, id);
       },
     }),
-    [update, create, addDependency, removeDependency, addServes, move, convex, workspaces, setAreas, setProp, createProperty, updateProperty, duplicateProperty, removeProperty, restoreProperty, removeNode, restoreNode, t],
+    [update, create, addDependencyNow, removeDependency, addServesNow, move, convex, workspaces, setAreas, setProp, createProperty, updateProperty, duplicateProperty, removeProperty, restoreProperty, removeNode, restoreNode, t],
   );
 
   return (
@@ -255,7 +278,7 @@ export function TasksPage() {
       nav={<AppNav current="tasks" />}
       renderDetail={(task, close, panel) =>
         // 刚建好、服务器还没确认的任务（乐观更新的临时行）先不开详情
-        task._id.startsWith(OPTIMISTIC_PREFIX) ? null : (
+        isTemp(task._id) ? null : (
         <TaskDetail
           task={task}
           panel={panel}

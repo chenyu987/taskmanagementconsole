@@ -1906,6 +1906,10 @@ msgstr "每个空间至少要留一个所有者。"
 msgid "求和"
 msgstr "求和"
 
+#: src/features/offline/BackgroundErrors.tsx
+msgid "没保存上，已经改回去了：{why}"
+msgstr "没保存上，已经改回去了：{why}"
+
 #: src/features/settings/SettingsPage.tsx
 msgid "没保存成功，名字最多 40 个字"
 msgstr "没保存成功，名字最多 40 个字"
@@ -2480,6 +2484,10 @@ msgstr "这个邮箱已经有人在用了"
 #: src/features/tasks/BulkBar.tsx
 msgid "这些任务所在的空间里还没有领域。"
 msgstr "这些任务所在的空间里还没有领域。"
+
+#: src/features/offline/BackgroundErrors.tsx
+msgid "这样会形成循环依赖。"
+msgstr "这样会形成循环依赖。"
 
 #: src/features/activity/ActivityView.tsx
 msgid "这段时间没有变化。"

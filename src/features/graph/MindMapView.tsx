@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { canonical } from "@/lib/tempIds";
 import { isEnterKey } from "@/lib/keys";
 import {
   Handle,
@@ -196,7 +197,9 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
   }, [mode, positions, levelNames, rootId, crumbs, items, sizes]);
 
   // ── 状态 ──
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selectedRaw, setSelected] = useState<string | null>(null);
+  // 刚新建的节点先用临时 id，服务器建好后换成真 id：选中状态跟着换（src/lib/tempIds.ts）
+  const selected = selectedRaw ? canonical(selectedRaw) : null;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [dropId, setDropId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);

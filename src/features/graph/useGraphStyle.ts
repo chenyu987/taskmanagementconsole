@@ -1,4 +1,4 @@
-import { useMutation } from "convex/react";
+import { useMutation } from "@/lib/useMutation";
 import { useQuery } from "@/lib/useQuery";
 import { useMemo } from "react";
 import { api } from "../../../convex/_generated/api";

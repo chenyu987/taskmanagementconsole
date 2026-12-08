@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { isEnterKey } from "@/lib/keys";
-import { useMutation } from "convex/react";
+import { useMutation } from "@/lib/useMutation";
 import { useQuery } from "@/lib/useQuery";
 import { Database, KeyRound, LogOut, Mail, SlidersHorizontal, UserRound, Users } from "lucide-react";
 import { Component, useEffect, useState, type ReactNode } from "react";
