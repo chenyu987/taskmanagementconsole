@@ -8,8 +8,13 @@ import { AI_ASSIGNEE, PRIORITIES, STATUS_ORDER, type GroupBy, type Person, type 
 import { statusLabel } from "./TasksView";
 import { GROUPABLE, isPropKey, orderedStatus, propIdOf, propKey, type PropDefs, type PropertyDef } from "./properties";
 import {
-  FIELD_OPS,
+  FIELDS,
+  GROUPS,
   NO_VALUE,
+  RELATIVE_DAYS,
+  RELATIVE_RANGES,
+  SORT_KEYS,
+  fieldKind,
   isGroup,
   opsFor,
   type FilterField,
@@ -51,39 +56,7 @@ export function ViewEditor({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // 单选字段的候选值（项目 / 领域从当前任务里收集）
-  const choices = useMemo(() => {
-    const uniq = (refs: ({ _id: string; title: string } | null)[]) =>
-      [...new Map(refs.filter((r): r is { _id: string; title: string } => !!r).map((r) => [r._id, r.title])).entries()].map(([value, label]) => ({ value, label }));
-    const personChoices = [...people.filter((p) => !p.pending).map((p) => ({ value: p.userId, label: p.name })), { value: AI_ASSIGNEE, label: "AI" }];
-    const propChoices = Object.fromEntries(
-      properties.flatMap((p) => {
-        if (p.type === "select" || p.type === "multi_select") return [[propKey(p._id), p.options.map((o) => ({ value: o.id, label: o.name }))]];
-        if (p.type === "status") return [[propKey(p._id), orderedStatus(p.options).map((o) => ({ value: o.id, label: o.name }))]];
-        if (p.type === "person") return [[propKey(p._id), personChoices]];
-        if (p.type === "checkbox")
-          return [
-            [
-              propKey(p._id),
-              [
-                { value: "true", label: tGlobal`已勾选` },
-                { value: "false", label: tGlobal`未勾选` },
-              ],
-            ],
-          ];
-        return [];
-      }),
-    );
-    return {
-      ...propChoices,
-      status: STATUS_ORDER.map((s) => ({ value: s, label: statusLabel(s) })),
-      assignee: [...people.map((p) => ({ value: p.userId, label: p.name })), { value: AI_ASSIGNEE, label: "AI" }],
-      workspace: workspaces.map((w) => ({ value: w._id, label: w.name })),
-      area: uniq(tasks.flatMap((x) => x.areas)),
-      priority: PRIORITIES.map((p) => ({ value: p, label: p.toUpperCase() })),
-      project: uniq(tasks.map((x) => x.project)),
-    } as Partial<Record<FilterField, { value: string; label: string }[]>>;
-  }, [people, workspaces, tasks, properties]);
+  const choices = useFilterChoices(tasks, people, workspaces, properties);
   const defs: PropDefs = useMemo(() => new Map(properties.map((p) => [p._id, p])), [properties]);
 
   const set = (patch: Partial<SavedView>) => onChange({ ...view, ...patch });
@@ -139,13 +112,12 @@ export function ViewEditor({
         </Section>
 
         <Section title={<Trans>分组</Trans>}>
-          <Select
-            value={view.group}
-            ariaLabel={t`分组`}
-            options={[...GROUPS, ...properties.filter((p) => GROUPABLE.has(p.type)).map((p) => propKey(p._id))]
-              .concat(isPropKey(view.group) && !defs.has(propIdOf(view.group)) ? [view.group] : [])
-              .map((g) => ({ value: g, label: groupLabel(g, defs) }))}
-            onChange={(g) => set({ group: g as GroupBy })}
+          <GroupPicker
+            group={view.group}
+            subGroup={view.kind === "board" ? (view.subGroup ?? "status") : undefined}
+            properties={properties}
+            onGroup={(g) => set({ group: g })}
+            onSubGroup={(g) => set({ subGroup: g })}
           />
         </Section>
       </div>
@@ -160,9 +132,96 @@ export function ViewEditor({
   );
 }
 
-const GROUPS: GroupBy[] = ["assignee", "status", "workspace", "priority", "project", "none"];
-const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "estimate", "actual", "title", "recent", "manual"];
-const FIELDS = Object.keys(FIELD_OPS) as FilterField[];
+export type Choices = Partial<Record<FilterField, { value: string; label: string }[]>>;
+
+/** 单选字段的候选值（项目 / 领域从当前任务里收集）；编辑器和工具栏的条件标签共用 */
+export function useFilterChoices(tasks: Task[], people: Person[], workspaces: { _id: string; name: string }[], properties: PropertyDef[]): Choices {
+  return useMemo(() => {
+    const uniq = (refs: ({ _id: string; title: string } | null)[]) =>
+      [...new Map(refs.filter((r): r is { _id: string; title: string } => !!r).map((r) => [r._id, r.title])).entries()].map(([value, label]) => ({ value, label }));
+    const personChoices = [...people.filter((p) => !p.pending).map((p) => ({ value: p.userId, label: p.name })), { value: AI_ASSIGNEE, label: "AI" }];
+    const propChoices = Object.fromEntries(
+      properties.flatMap((p) => {
+        if (p.type === "select" || p.type === "multi_select") return [[propKey(p._id), p.options.map((o) => ({ value: o.id, label: o.name }))]];
+        if (p.type === "status") return [[propKey(p._id), orderedStatus(p.options).map((o) => ({ value: o.id, label: o.name }))]];
+        if (p.type === "person") return [[propKey(p._id), personChoices]];
+        if (p.type === "checkbox")
+          return [
+            [
+              propKey(p._id),
+              [
+                { value: "true", label: tGlobal`已勾选` },
+                { value: "false", label: tGlobal`未勾选` },
+              ],
+            ],
+          ];
+        return [];
+      }),
+    );
+    return {
+      ...propChoices,
+      status: STATUS_ORDER.map((s) => ({ value: s, label: statusLabel(s) })),
+      assignee: [...people.map((p) => ({ value: p.userId, label: p.name })), { value: AI_ASSIGNEE, label: "AI" }],
+      workspace: workspaces.map((w) => ({ value: w._id, label: w.name })),
+      area: uniq(tasks.flatMap((x) => x.areas)),
+      priority: PRIORITIES.map((p) => ({ value: p, label: p.toUpperCase() })),
+      project: uniq(tasks.map((x) => x.project)),
+      logged: [
+        { value: "true", label: tGlobal`已写入` },
+        { value: "false", label: tGlobal`还没写入` },
+      ],
+    } as Partial<Record<FilterField, { value: string; label: string }[]>>;
+  }, [people, workspaces, tasks, properties]);
+}
+
+/** 分组（看板另有子分组）。分组和子分组的选项一样：内置的 + 能分组的自定义属性 */
+export function GroupPicker({
+  group,
+  subGroup,
+  properties,
+  onGroup,
+  onSubGroup,
+}: {
+  group: GroupBy;
+  /** 不传 = 不是看板，没有子分组 */
+  subGroup?: GroupBy;
+  properties: PropertyDef[];
+  onGroup: (g: GroupBy) => void;
+  onSubGroup?: (g: GroupBy) => void;
+}) {
+  const { t } = useLingui();
+  const defs: PropDefs = new Map(properties.map((p) => [p._id, p]));
+  const options = (cur: GroupBy) =>
+    [...GROUPS, ...properties.filter((p) => GROUPABLE.has(p.type)).map((p) => propKey(p._id))]
+      .concat(isPropKey(cur) && !defs.has(propIdOf(cur)) ? [cur] : [])
+      .map((g) => ({ value: g, label: groupLabel(g, defs) }));
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <span className="w-14 shrink-0 text-sm text-ink-3">
+          <Trans>分组</Trans>
+        </span>
+        <Select value={group} ariaLabel={t`分组`} options={options(group)} onChange={(g) => onGroup(g as GroupBy)} className="min-w-0 flex-1" />
+      </div>
+      {subGroup !== undefined && onSubGroup && (
+        <div className="flex items-center gap-2">
+          <span className="w-14 shrink-0 text-sm text-ink-3">
+            <Trans>子分组</Trans>
+          </span>
+          <Select
+            value={subGroup}
+            ariaLabel={t`子分组`}
+            // 子分组不能和分组一样（和 Notion 一样）
+            options={options(subGroup).filter((o) => o.value === "none" || o.value !== group)}
+            onChange={(g) => onSubGroup(g as GroupBy)}
+            className="min-w-0 flex-1"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 
 function Section({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
@@ -174,7 +233,7 @@ function Section({ title, children }: { title: ReactNode; children: ReactNode })
 }
 
 /** 原生下拉，按 token 做了样式 */
-function Select({
+export function Select({
   value,
   options,
   onChange,
@@ -208,7 +267,7 @@ const SMALL_BTN =
 const REMOVE_BTN =
   "grid size-7 shrink-0 place-items-center rounded-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink touch:size-9";
 
-function GroupEditor({
+export function GroupEditor({
   group,
   depth,
   choices,
@@ -280,7 +339,7 @@ function GroupEditor({
   );
 }
 
-function RuleEditor({
+export function RuleEditor({
   rule,
   choices,
   defs,
@@ -298,6 +357,7 @@ function RuleEditor({
   const def = isPropKey(rule.field) ? defs.get(propIdOf(rule.field)) : undefined;
   const fields: FilterField[] = [...FIELDS, ...[...defs.values()].map((p) => propKey(p._id))];
   const opts = choices[rule.field];
+  const kind = fieldKind(rule.field, def);
   const input = "h-8 min-w-0 flex-1 rounded-sm border border-line bg-raised px-2 text-sm text-ink outline-none focus:border-ink-3";
   let value: ReactNode = null;
   if (!NO_VALUE.includes(rule.op)) {
@@ -311,25 +371,32 @@ function RuleEditor({
           className="min-w-0 flex-1"
         />
       );
-    } else if (rule.field === "dueDate" || rule.field === "startDate" || def?.type === "date") {
-      const today = rule.value === "today";
+    } else if (kind === "date" && rule.op === "within") {
+      value = (
+        <Select
+          value={rule.value ?? ""}
+          ariaLabel={t`时间段`}
+          options={[{ value: "", label: "—" }, ...RELATIVE_RANGES.map((r) => ({ value: r, label: rangeLabel(r) }))]}
+          onChange={(v) => onChange({ ...rule, value: v || undefined })}
+          className="min-w-0 flex-1"
+        />
+      );
+    } else if (kind === "date") {
+      const rel = (RELATIVE_DAYS as readonly string[]).includes(rule.value ?? "") ? rule.value! : "date";
       value = (
         <div className="flex min-w-0 flex-1 gap-1">
           <Select
-            value={today ? "today" : "date"}
+            value={rel}
             ariaLabel={t`日期`}
-            options={[
-              { value: "today", label: tGlobal`今天` },
-              { value: "date", label: tGlobal`指定日期` },
-            ]}
-            onChange={(v) => onChange({ ...rule, value: v === "today" ? "today" : undefined })}
+            options={[...RELATIVE_DAYS.map((d) => ({ value: d as string, label: dayLabel(d) })), { value: "date", label: tGlobal`指定日期` }]}
+            onChange={(v) => onChange({ ...rule, value: v === "date" ? undefined : v })}
           />
-          {!today && (
+          {rel === "date" && (
             <input type="date" value={rule.value ?? ""} aria-label={t`日期`} onChange={(e) => onChange({ ...rule, value: e.target.value || undefined })} className={input} />
           )}
         </div>
       );
-    } else if (rule.field === "openDeps" || def?.type === "number") {
+    } else if (kind === "number") {
       value = (
         <input type="number" min={def ? undefined : 0} value={rule.value ?? ""} aria-label={t`值`} onChange={(e) => onChange({ ...rule, value: e.target.value || undefined })} className={input} />
       );
@@ -346,14 +413,19 @@ function RuleEditor({
         options={(fields.includes(rule.field) ? fields : [rule.field, ...fields]).map((f) => ({ value: f, label: fieldLabel(f, defs) }))}
         onChange={(f) => {
           const field = f as FilterField;
-          onChange({ field, op: opsFor(field, defs)[0] ?? "is" });
+          onChange(defaultRule(field, defs));
         }}
       />
       <Select
         value={rule.op}
         ariaLabel={t`条件`}
         options={ops.map((o) => ({ value: o, label: opLabel(o, rule.field, def) }))}
-        onChange={(o) => onChange({ ...rule, op: o as FilterOp })}
+        onChange={(o) => {
+          const op = o as FilterOp;
+          // 换成 / 换出「在…之内」时值的种类不一样，清掉
+          const keep = (op === "within") === (rule.op === "within");
+          onChange({ ...rule, op, ...(keep ? {} : { value: undefined }) });
+        }}
       />
       {value ?? <span className="flex-1" />}
       <button type="button" onClick={onRemove} aria-label={t`删除条件`} className={REMOVE_BTN}>
@@ -363,7 +435,7 @@ function RuleEditor({
   );
 }
 
-function SortEditor({ sort, defs, onChange }: { sort: SortRule[]; defs: PropDefs; onChange: (s: SortRule[]) => void }) {
+export function SortEditor({ sort, defs, onChange }: { sort: SortRule[]; defs: PropDefs; onChange: (s: SortRule[]) => void }) {
   const { t } = useLingui();
   const setAt = (i: number, r: SortRule | null) => onChange(r ? sort.map((x, j) => (j === i ? r : x)) : sort.filter((_, j) => j !== i));
   const keys: SortKey[] = [...SORT_KEYS, ...[...defs.values()].map((p) => propKey(p._id))];
@@ -436,10 +508,67 @@ export function fieldLabel(f: FilterField, defs?: PropDefs) {
       return tGlobal`开始`;
     case "openDeps":
       return tGlobal`未完成依赖`;
+    case "completed":
+      return tGlobal`完成日期`;
+    case "estimate":
+      return tGlobal`预估工时`;
+    case "actual":
+      return tGlobal`实际工时`;
+    case "level":
+      return tGlobal`层级`;
+    case "logged":
+      return tGlobal`已写入日历`;
   }
 }
 
-function opLabel(o: FilterOp, field: FilterField, def?: PropertyDef) {
+/** 新加一个条件时的默认值：有候选值的先不选值（不生效），日期默认「今天」 */
+export function defaultRule(field: FilterField, defs?: PropDefs): FilterRule {
+  const op = opsFor(field, defs)[0] ?? "is";
+  if (field === "logged") return { field, op, value: "false" };
+  return { field, op };
+}
+
+export function dayLabel(d: string) {
+  switch (d) {
+    case "today":
+      return tGlobal`今天`;
+    case "yesterday":
+      return tGlobal`昨天`;
+    case "tomorrow":
+      return tGlobal`明天`;
+    default:
+      return d;
+  }
+}
+
+export function rangeLabel(r: string) {
+  switch (r) {
+    case "thisWeek":
+      return tGlobal`本周`;
+    case "lastWeek":
+      return tGlobal`上周`;
+    case "nextWeek":
+      return tGlobal`下周`;
+    case "thisMonth":
+      return tGlobal`本月`;
+    case "lastMonth":
+      return tGlobal`上个月`;
+    case "nextMonth":
+      return tGlobal`下个月`;
+    case "past7":
+      return tGlobal`最近 7 天`;
+    case "next7":
+      return tGlobal`未来 7 天`;
+    case "past30":
+      return tGlobal`最近 30 天`;
+    case "next30":
+      return tGlobal`未来 30 天`;
+    default:
+      return r;
+  }
+}
+
+export function opLabel(o: FilterOp, field: FilterField, def?: PropertyDef) {
   switch (o) {
     case "is":
       return field === "openDeps" || def?.type === "number" ? tGlobal`等于` : def?.type === "multi_select" ? tGlobal`包含` : tGlobal`是`;
@@ -459,6 +588,8 @@ function opLabel(o: FilterOp, field: FilterField, def?: PropertyDef) {
       return tGlobal`晚于`;
     case "on":
       return tGlobal`等于`;
+    case "within":
+      return tGlobal`在…之内`;
     case "gt":
       return tGlobal`大于`;
     case "lt":
@@ -487,6 +618,14 @@ export function sortLabel(k: SortKey, defs?: PropDefs) {
       return tGlobal`预估工时`;
     case "actual":
       return tGlobal`实际工时`;
+    case "completed":
+      return tGlobal`完成日期`;
+    case "project":
+      return tGlobal`项目`;
+    case "area":
+      return tGlobal`领域`;
+    case "level":
+      return tGlobal`层级`;
   }
 }
 
@@ -503,6 +642,10 @@ export function groupLabel(g: GroupBy, defs?: PropDefs) {
       return tGlobal`优先级`;
     case "project":
       return tGlobal`项目`;
+    case "area":
+      return tGlobal`领域`;
+    case "dueDate":
+      return tGlobal`截止日`;
     case "none":
       return tGlobal`不分组`;
   }

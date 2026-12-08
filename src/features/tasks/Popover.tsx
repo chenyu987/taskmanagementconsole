@@ -32,6 +32,7 @@ export function Popover({
   align = "left",
   wide,
   tall,
+  className,
 }: {
   children: ReactNode;
   onClose: () => void;
@@ -39,6 +40,8 @@ export function Popover({
   wide?: boolean;
   /** 长菜单（表头菜单）：高度放宽到窗口的 70% */
   tall?: boolean;
+  /** 改宽度（条件编辑器要更宽） */
+  className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLSpanElement>(null);
@@ -107,7 +110,7 @@ export function Popover({
           ref={ref}
           role="menu"
           style={pos ?? { position: "fixed", visibility: "hidden", top: 0, left: 0 }}
-          className={cn("z-50 overflow-y-auto rounded-md bg-raised p-1 shadow-pop", wide ? "w-64" : "w-52")}
+          className={cn("z-50 overflow-y-auto rounded-md bg-raised p-1 shadow-pop", wide ? "w-64" : "w-52", className)}
         >
           <div>{children}</div>
         </div>,

@@ -7,6 +7,11 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#. placeholder {0}: sort.length
+#: src/features/tasks/FilterBar.tsx
+msgid " 等 {0} 项"
+msgstr " + {0} more"
+
 #: src/features/offline/OfflineApp.tsx
 msgid "· {pending} 个任务的修改等联网后同步"
 msgstr "· changes to {pending} tasks will sync when you're back online"
@@ -170,8 +175,13 @@ msgid "上一行 / 下一行"
 msgstr "Previous / next line"
 
 #: src/features/tasks/Calendar.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "上个月"
 msgstr "Previous month"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "上周"
+msgstr "Last week"
 
 #: src/features/outline/OutlineView.tsx
 msgid "上移 / 下移"
@@ -182,8 +192,14 @@ msgid "下一层"
 msgstr "Children"
 
 #: src/features/tasks/Calendar.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "下个月"
 msgstr "Next month"
+
+#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
+msgid "下周"
+msgstr "Next week"
 
 #: src/features/outline/OutlineView.tsx
 msgid "下面挂着别的空间，不能整个删除。"
@@ -288,11 +304,16 @@ msgstr "Removed “{1}” from {0} tasks"
 msgid "从任务右边的小圆点拖到另一个任务 = 连线 · 点线再按 Delete 删除 · 实线：右边的等左边的完成 · 虚线：同时服务于"
 msgstr "Drag from a task's right dot to another task to link them · Click a line and press Delete to remove it · Solid: the right task waits for the left · Dashed: also serves"
 
+#: src/features/tasks/TasksView.tsx
+msgid "以后"
+msgstr "Later"
+
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "以后再说"
 msgstr "Backlog"
 
+#: src/features/tasks/FilterBar.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "任一满足"
 msgstr "Any of"
@@ -395,6 +416,7 @@ msgstr "Deselect all"
 msgid "全部显示"
 msgstr "Show all"
 
+#: src/features/tasks/FilterBar.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "全部满足"
 msgstr "All of"
@@ -444,7 +466,12 @@ msgstr "Max"
 msgid "最小值"
 msgstr "Min"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "最近 30 天"
+msgstr "Last 30 days"
+
 #: src/features/activity/ActivityView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "最近 7 天"
 msgstr "Last 7 days"
 
@@ -472,6 +499,7 @@ msgstr "Write a comment, ⌘ + Enter to post"
 msgid "冻结到这一列"
 msgstr "Freeze up to this column"
 
+#: src/features/tasks/FilterBar.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "分组"
 msgstr "Group by"
@@ -543,6 +571,10 @@ msgstr "Delete this task"
 #: src/features/tasks/TaskDetailView.tsx
 msgid "删除这个任务（可以撤销）"
 msgstr "Delete this task (can be undone)"
+
+#: src/features/tasks/FilterBar.tsx
+msgid "删除这个条件"
+msgstr "Delete filter"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "删除这个视图"
@@ -765,6 +797,10 @@ msgstr "Ring"
 msgid "圆角"
 msgstr "Rounded"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "在…之内"
+msgstr "is within"
+
 #: src/features/tasks/TasksView.tsx
 msgid "在右侧插入"
 msgstr "Insert right"
@@ -844,6 +880,10 @@ msgstr "Subtasks: nested"
 msgid "子任务：平铺"
 msgstr "Subtasks: flat"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "子分组"
+msgstr "Sub-group"
+
 #: src/features/tasks/TasksView.tsx
 msgid "子节点"
 msgstr "Child"
@@ -851,6 +891,10 @@ msgstr "Child"
 #: src/features/tasks/ViewEditor.tsx
 msgid "字段"
 msgstr "Field"
+
+#: src/features/tasks/TasksView.tsx
+msgid "存成新视图"
+msgstr "Save as new view"
 
 #: src/features/members/MembersView.tsx
 msgid "它原来挂在一个已删除的空间下面，要先恢复那个空间。"
@@ -861,6 +905,10 @@ msgstr "It was nested under a space that has been deleted. Restore that space fi
 #: src/features/tasks/TasksView.tsx
 msgid "完成"
 msgstr "Done"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "完成日期"
+msgstr "Completed"
 
 #: src/features/tasks/TasksView.tsx
 msgid "实际"
@@ -925,6 +973,7 @@ msgid "小数位数"
 msgstr "Decimal places"
 
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "层级"
 msgstr "Level"
 
@@ -993,8 +1042,25 @@ msgstr "Changed the options of “{name}”"
 msgid "已修改分组"
 msgstr "Changed grouping"
 
+#: src/features/tasks/TasksView.tsx
+msgid "已修改子分组"
+msgstr "Sub-group changed"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已修改排序"
+msgstr "Sort changed"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已修改筛选条件"
+msgstr "Filter changed"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "已写入"
+msgstr "Logged"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "已写入日历"
 msgstr "Logged"
 
@@ -1056,6 +1122,10 @@ msgstr "Joined"
 #: src/features/tasks/TasksView.tsx
 msgid "已加回视图「{0}」"
 msgstr "Brought back view “{0}”"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已加筛选条件"
+msgstr "Filter added"
 
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -1121,6 +1191,11 @@ msgstr "Renamed to “{0}”"
 msgid "已改名为「{v}」"
 msgstr "Renamed to “{v}”"
 
+#. placeholder {0}: v.name
+#: src/features/tasks/TasksView.tsx
+msgid "已新建视图「{0}」"
+msgstr "Created view “{0}”"
+
 #: src/features/members/MembersView.tsx
 msgid "已新建空间「{name}」。现在只有你能看到，可以在下面邀请别人。"
 msgstr "Created space “{name}”. Only you can see it for now; invite people below."
@@ -1157,6 +1232,10 @@ msgstr "Laid out automatically"
 #: src/features/tasks/TasksView.tsx
 msgid "已调整列顺序"
 msgstr "Reordered columns"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已过截止日"
+msgstr "Past due date"
 
 #: src/features/tasks/BulkBar.tsx
 msgid "已选择 {n} 个"
@@ -1257,6 +1336,10 @@ msgstr "My account"
 msgid "截止"
 msgstr "Due"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "截止日"
+msgstr "Due date"
+
 #: src/features/members/MembersView.tsx
 msgid "所有者"
 msgstr "Owner"
@@ -1332,10 +1415,15 @@ msgstr "A date"
 msgid "按人看板"
 msgstr "Board by person"
 
+#: src/features/tasks/FilterBar.tsx
+msgid "按哪一列筛选…"
+msgstr "Filter by…"
+
 #: src/features/tasks/TasksView.tsx
 msgid "按这一列分组"
 msgstr "Group by this column"
 
+#: src/features/tasks/FilterBar.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "排序"
 msgstr "Sort"
@@ -1579,6 +1667,10 @@ msgstr "Date"
 msgid "早于"
 msgstr "before"
 
+#: src/features/tasks/ViewEditor.tsx
+msgid "时间段"
+msgstr "Period"
+
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/Timeline.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -1589,7 +1681,13 @@ msgstr "Timeline"
 msgid "时间范围"
 msgstr "Time range"
 
+#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
+msgid "明天"
+msgstr "Tomorrow"
+
 #: src/features/activity/ActivityView.tsx
+#: src/features/tasks/ViewEditor.tsx
 msgid "昨天"
 msgstr "Yesterday"
 
@@ -1673,6 +1771,23 @@ msgid "未开始"
 msgstr "Not started"
 
 #: src/features/tasks/ViewEditor.tsx
+msgid "未来 30 天"
+msgstr "Next 30 days"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "未来 7 天"
+msgstr "Next 7 days"
+
+#: src/features/tasks/TasksView.tsx
+#: src/features/tasks/ViewEditor.tsx
+msgid "本周"
+msgstr "This week"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "本月"
+msgstr "This month"
+
+#: src/features/tasks/ViewEditor.tsx
 msgid "条件"
 msgstr "Condition"
 
@@ -1683,6 +1798,11 @@ msgstr "How conditions combine"
 #: src/features/tasks/ViewEditor.tsx
 msgid "条件组"
 msgstr "Condition group"
+
+#. placeholder {0}: (r as FilterGroup).rules.length
+#: src/features/tasks/FilterBar.tsx
+msgid "条件组 · {0} 条"
+msgstr "Group · {0} rules"
 
 #: src/features/tasks/TasksView.tsx
 msgid "条形"
@@ -1814,6 +1934,10 @@ msgstr "No priority"
 msgid "没有成功，请重试。"
 msgstr "That didn’t work. Please try again."
 
+#: src/features/tasks/TasksView.tsx
+msgid "没有截止日"
+msgstr "No due date"
+
 #: src/features/search/SearchPalette.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "没有找到"
@@ -1823,10 +1947,22 @@ msgstr "Nothing found"
 msgid "没有排序时按状态排"
 msgstr "With no sort, rows go by status"
 
+#: src/features/tasks/TasksView.tsx
+msgid "没有状态"
+msgstr "No status"
+
 #: src/features/tasks/BulkBar.tsx
 #: src/features/tasks/TasksView.tsx
 msgid "没有负责人"
 msgstr "No assignee"
+
+#: src/features/tasks/FilterBar.tsx
+msgid "没有这一列"
+msgstr "No matching property"
+
+#: src/features/tasks/TasksView.tsx
+msgid "没有领域"
+msgstr "No area"
 
 #: src/features/settings/SettingsPage.tsx
 msgid "没退出成功，请稍后再试"
@@ -1851,6 +1987,10 @@ msgstr "Clear"
 #: src/features/tasks/BulkBar.tsx
 msgid "清空状态"
 msgstr "Clear status"
+
+#: src/features/tasks/FilterBar.tsx
+msgid "点一下切换：全部满足 / 任一满足"
+msgstr "Click to switch: match all / match any"
 
 #: src/features/tasks/Timeline.tsx
 msgid "点一下排在这一天"
@@ -2082,6 +2222,7 @@ msgstr "Waiting on {waiting}"
 msgid "等于"
 msgstr "equals"
 
+#: src/features/tasks/FilterBar.tsx
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "筛选"
@@ -2253,6 +2394,10 @@ msgstr "{0} more"
 #: src/features/graph/DepsView.tsx
 msgid "还有 {waiting} 个前置任务没完成"
 msgstr "{waiting} prerequisite tasks not done yet"
+
+#: src/features/tasks/ViewEditor.tsx
+msgid "还没写入"
+msgstr "Not logged"
 
 #: src/features/tasks/TasksView.tsx
 msgid "还没有"

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { groupTasks, type Task } from "../src/features/tasks/model";
+import { dueBucket, groupTasks, type Task } from "../src/features/tasks/model";
 import { calcFns, calculate, insertColumn, normalizeLayouts, orderColumns, sortFirst } from "../src/features/tasks/layout";
 import { readProp, type PropertyDef } from "../src/features/tasks/properties";
-import { applySavedView, matchFilter, newView, normalizeViews, sortByRules, type SavedView } from "../src/features/tasks/views";
+import { applySavedView, matchFilter, newView, normalizeViews, rangeOf, sortByRules, type SavedView } from "../src/features/tasks/views";
 
 const TODAY = "2026-12-01";
 const base = (p: Partial<Task> & Pick<Task, "_id" | "status">): Task => ({
@@ -237,4 +237,87 @@ test("normalizeLayouts：子任务显示方式、删掉的预设视图", () => {
       "*": { removedPresets: ["ai", "ai", 3, "deps"] },
     }),
   ).toEqual({ all: { subItems: "nested" }, done: {}, "*": { removedPresets: ["ai", "deps"] } });
+});
+
+describe("筛选 / 排序 / 分组补全（2026-12-08）", () => {
+  // 2026-12-01 是星期二
+  const f = (rules: SavedView["filter"]["rules"], list: Task[] = tasks) =>
+    list.filter((t) => matchFilter(t, { op: "and", rules }, TODAY)).map((t) => t._id);
+
+  test("相对日期：昨天 / 明天、本周、上周、最近 7 天、本月", () => {
+    const list = [
+      base({ _id: "mon", status: "pending", dueDate: "2026-11-30" }),
+      base({ _id: "sun", status: "pending", dueDate: "2026-12-06" }),
+      base({ _id: "next", status: "pending", dueDate: "2026-12-07" }),
+      base({ _id: "last", status: "pending", dueDate: "2026-11-23" }),
+      base({ _id: "none", status: "pending" }),
+    ];
+    expect(f([{ field: "dueDate", op: "on", value: "yesterday" }], list)).toEqual(["mon"]);
+    expect(f([{ field: "dueDate", op: "within", value: "thisWeek" }], list)).toEqual(["mon", "sun"]);
+    expect(f([{ field: "dueDate", op: "within", value: "nextWeek" }], list)).toEqual(["next"]);
+    expect(f([{ field: "dueDate", op: "within", value: "lastWeek" }], list)).toEqual(["last"]);
+    expect(f([{ field: "dueDate", op: "within", value: "past7" }], list)).toEqual(["mon"]);
+    expect(f([{ field: "dueDate", op: "within", value: "thisMonth" }], list)).toEqual(["sun", "next"]);
+    expect(f([{ field: "dueDate", op: "within", value: "lastMonth" }], list)).toEqual(["mon", "last"]);
+    expect(rangeOf("next30", TODAY)).toEqual(["2026-12-01", "2026-12-30"]);
+  });
+
+  test("没有状态、完成日期、工时、层级、已写入日历", () => {
+    const list = [
+      base({ _id: "x", status: undefined, estimatedHours: 3, depth: 2 }),
+      base({ _id: "y", status: "done", completedAt: new Date(2026, 11, 1, 10).getTime(), logged: true, depth: 1 }),
+      base({ _id: "z", status: "done", completedAt: new Date(2026, 10, 20, 10).getTime(), actualHours: 1, depth: 3 }),
+    ];
+    expect(f([{ field: "status", op: "isEmpty" }], list)).toEqual(["x"]);
+    expect(f([{ field: "completed", op: "on", value: "today" }], list)).toEqual(["y"]);
+    expect(f([{ field: "completed", op: "before", value: "today" }], list)).toEqual(["z"]);
+    expect(f([{ field: "estimate", op: "gt", value: "2" }], list)).toEqual(["x"]);
+    expect(f([{ field: "actual", op: "isNotEmpty" }], list)).toEqual(["z"]);
+    expect(f([{ field: "level", op: "lt", value: "3" }], list)).toEqual(["x", "y"]);
+    expect(f([{ field: "logged", op: "is", value: "false" }], list)).toEqual(["x", "z"]);
+  });
+
+  test("按完成日期、层级、项目排序，没填的在最后", () => {
+    const list = [
+      base({ _id: "p", status: "done", completedAt: 5, depth: 2, project: { _id: "1", title: "b" } }),
+      base({ _id: "q", status: "pending", depth: 1 }),
+      base({ _id: "r", status: "done", completedAt: 2, depth: 3, project: { _id: "2", title: "a" } }),
+    ];
+    expect(sortByRules(list, [{ key: "completed", dir: "desc" }]).map((t) => t._id)).toEqual(["p", "r", "q"]);
+    expect(sortByRules(list, [{ key: "level", dir: "asc" }]).map((t) => t._id)).toEqual(["q", "p", "r"]);
+    expect(sortByRules(list, [{ key: "project", dir: "asc" }]).map((t) => t._id)).toEqual(["r", "p", "q"]);
+  });
+
+  test("按截止日分组：已过 / 今天 / 明天 / 本周 / 下周 / 以后 / 没有", () => {
+    expect(dueBucket("2026-11-30", TODAY)).toBe("past");
+    expect(dueBucket("2026-12-01", TODAY)).toBe("today");
+    expect(dueBucket("2026-12-02", TODAY)).toBe("tomorrow");
+    expect(dueBucket("2026-12-06", TODAY)).toBe("thisWeek");
+    expect(dueBucket("2026-12-13", TODAY)).toBe("nextWeek");
+    expect(dueBucket("2026-12-14", TODAY)).toBe("later");
+    expect(dueBucket(undefined, TODAY)).toBe("");
+    expect(groupTasks(tasks, "dueDate", undefined, undefined, TODAY).map((g) => g.key)).toEqual(["past", "thisWeek", ""]);
+  });
+
+  test("按领域分组：多个领域的任务出现在每个组里，没有领域的在最后", () => {
+    const list = [
+      base({ _id: "m", status: "pending", areas: [{ _id: "work", title: "工作" }, { _id: "life", title: "生活" }] }),
+      base({ _id: "n", status: "pending" }),
+      base({ _id: "o", status: "pending", areas: [{ _id: "life", title: "生活" }] }),
+    ];
+    expect(groupTasks(list, "area").map((g) => [g.key, g.tasks.map((t) => t._id)])).toEqual([
+      ["work", ["m"]],
+      ["life", ["m", "o"]],
+      ["", ["n"]],
+    ]);
+  });
+
+  test("命名视图存子分组；认不得的丢掉", () => {
+    const v = normalizeViews([{ ...newView("看板"), kind: "board", subGroup: "priority" }, { ...newView("x"), subGroup: "bogus" }]);
+    expect(v[0].subGroup).toBe("priority");
+    expect(v[1].subGroup).toBeUndefined();
+    expect(normalizeLayouts({ board: { subGroup: "none", group: "dueDate" } }).board).toEqual({ subGroup: "none", group: "dueDate" });
+    const w = normalizeViews([{ ...newView("y"), filter: { op: "and", rules: [{ field: "dueDate", op: "within", value: "thisWeek" }, { field: "completed", op: "gt" }] } }]);
+    expect(w[0].filter.rules).toEqual([{ field: "dueDate", op: "within", value: "thisWeek" }]);
+  });
 });

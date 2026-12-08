@@ -26,8 +26,9 @@ import {
   type Status,
   type Task,
 } from "./model";
-import { descendantIds, isSubItem, nestRows, type NestedRow } from "./model";
-import { ViewEditor } from "./ViewEditor";
+import { descendantIds, isSubItem, nestRows, STATUS_ORDER, type NestedRow, type Preset, type PresetEnv } from "./model";
+import { defaultRule, SortEditor, useFilterChoices, ViewEditor } from "./ViewEditor";
+import { FilterBar, ViewControls, type BarOpen } from "./FilterBar";
 import { BulkBar } from "./BulkBar";
 import { DECIMAL_CHOICES, defaultDivideBy, fillFraction, formatNumber, NUMBER_STYLES, normalizeNumberFormat, type NumberDisplay, type NumberFormat, type NumberStyle } from "./numberFormat";
 import { Timeline } from "./Timeline";
@@ -78,7 +79,7 @@ import { navigate } from "@/lib/useHashRoute";
 import { slideIn, useSwipeNav } from "@/lib/useSwipeNav";
 import { MENU_ITEM, Popover } from "./Popover";
 import { SpacePicker } from "./SpacePicker";
-import { applySavedView, isGroup, newView, normalizeViews, opsFor, sortByRules, type FilterField, type FilterRule, type SavedView, type SortRule } from "./views";
+import { applySavedView, isGroup, newView, normalizeViews, resolveDay, sortByRules, type FilterField, type FilterGroup, type FilterRule, type SavedView, type SortRule } from "./views";
 
 export type TaskPatch = {
   title?: string;
@@ -276,6 +277,30 @@ function loadActive(): string {
     /* 隐私模式等读不到本地存储时用默认视图 */
   }
   return "all";
+}
+
+/** 这个视图显示的行：命名视图按它的筛选和排序；预设视图按预设（排序可以被覆盖）；「只看上层」藏起子任务 */
+function viewRows(
+  tasks: Task[] | undefined,
+  saved: SavedView | undefined,
+  preset: Preset,
+  spaces: string[],
+  today: string,
+  sort: SortRule[] | undefined,
+  subItems: SubItems | undefined,
+  defs: PropDefs,
+  presetEnv: PresetEnv,
+): Task[] {
+  if (!tasks) return [];
+  const shown = saved
+    ? applySavedView(tasks, saved, spaces, today, defs)
+    : sort
+      ? sortByRules(applyPreset(tasks, preset, spaces, presetEnv), sort, defs)
+      : applyPreset(tasks, preset, spaces, presetEnv);
+  // 「只看上层」：上一层也是任务的（子任务）不列出来
+  if (subItems !== "parents") return shown;
+  const ids = new Set(tasks.map((x) => x._id));
+  return shown.filter((x) => !isSubItem(x, ids));
 }
 
 /** 视图标签：选中的下面一道深色线（像 Notion），其他是浅色文字 */
@@ -508,6 +533,8 @@ export function TasksView({
   const kind = saved ? saved.kind : preset.kind;
   // 预设视图的排序 / 分组可以在表头菜单里改，改动存在 layout 里；命名视图直接改在视图上
   const group = saved ? saved.group : (layout.group ?? preset.group);
+  // 看板的子分组（每列里再分段）：默认按状态
+  const subGroup: GroupBy = saved ? (saved.subGroup ?? "status") : (layout.subGroup ?? preset.subGroup ?? "status");
   const presetSort: SortRule[] = layout.sort ?? preset.sort.map((key) => ({ key, dir: "asc" }));
   const currentSort = saved ? saved.sort : presetSort;
 
@@ -658,6 +685,46 @@ export function TasksView({
     saveView(v);
     pushUndo(label, { kind: "views", prev });
   };
+  // 工具栏「筛选 / 排序 / 分组」和下面一行条件标签（FilterBar）：现在打开的是哪个弹出框
+  const [barOpen, setBarOpen] = useState<BarOpen>(null);
+  /** 加一个筛选条件，并打开它的标签让人填值。预设视图的条件写死：先复制成命名视图（带上预设的条件和列设置）再加 */
+  const addRule = (rule: FilterRule) => {
+    if (saved) {
+      changeView({ ...saved, filter: { ...saved.filter, rules: [...saved.filter.rules, rule] } }, t`已加筛选条件`);
+      setBarOpen({ kind: "rule", index: saved.filter.rules.length });
+      return;
+    }
+    if (!onSaveViews) return;
+    const base = presetLabel(presetId);
+    const rules = [...presetRules(presetId), rule];
+    const v: SavedView = { ...newView(t`${base} 副本`), kind: preset.kind, group, ...(kind === "board" ? { subGroup } : {}), sort: currentSort, filter: { op: "and", rules } };
+    const prev = views;
+    onSaveViews([...views, v]);
+    pushUndo(t`已新建视图「${v.name}」`, { kind: "views", prev });
+    const display: ViewLayout = { order: layout.order, hidden: layout.hidden, shown: layout.shown, frozen: layout.frozen, calc: layout.calc, subItems: layout.subItems };
+    if (display.order || display.hidden || display.shown || display.frozen || display.calc || display.subItems)
+      onSaveLayouts?.({ ...allLayouts, [`saved:${v.id}`]: cleanLayout(display) });
+    setActive(`saved:${v.id}`);
+    setBarOpen({ kind: "rule", index: rules.length - 1 });
+  };
+  const setFilter = (filter: FilterGroup) => saved && changeView({ ...saved, filter }, t`已修改筛选条件`);
+  const setSort = (sort: SortRule[]) => {
+    if (saved) changeView({ ...saved, sort }, t`已修改排序`);
+    else setLayout({ sort }, t`已修改排序`);
+  };
+  const setGroupBy = (g: GroupBy) => {
+    const label = g === "none" ? t`已取消分组` : t`已修改分组`;
+    if (saved) changeView({ ...saved, group: g }, label);
+    else setLayout({ group: g }, label);
+  };
+  const setSubGroup = (g: GroupBy) => {
+    if (saved) changeView({ ...saved, subGroup: g }, t`已修改子分组`);
+    else setLayout({ subGroup: g }, t`已修改子分组`);
+  };
+  /** 预设视图改过排序 / 分组：存成一个新的命名视图，预设视图回到默认 */
+  const savePresetAsView = () => {
+    duplicatePreset(presetId, presetLabel(presetId));
+  };
   // 删除内置属性 = 在所有视图里都不显示（数据还在），记在 layouts 的 "*" 里；「已隐藏」里可以加回来
   const removedBuiltins = allLayouts[ALL_VIEWS]?.hidden ?? [];
   const hiddenHere = [...new Set([...hiddenColumns(layout), ...removedBuiltins])].filter((c) => allColumns.includes(c));
@@ -701,27 +768,9 @@ export function TasksView({
     groupFor: colGroup,
     filter: (col) => {
       const field = colFilter(col);
-      if (!field) return;
-      const rule: FilterRule = { field, op: opsFor(field, defs)[0] };
-      if (saved) {
-        saveView({ ...saved, filter: { ...saved.filter, rules: [...saved.filter.rules, rule] } });
-        setEditing(true);
-        return;
-      }
-      // 预设视图的筛选是写死的：新建一个命名视图，带上预设的条件和这一列的新条件，打开编辑器
-      const base = presetLabel(presetId);
-      const v = { ...newView(t`${base} 副本`), kind: preset.kind, group, sort: currentSort, filter: { op: "and" as const, rules: [...presetRules(presetId), rule] } };
-      onSaveViews?.([...views, v]);
-      const display: ViewLayout = { order: layout.order, hidden: layout.hidden, shown: layout.shown, frozen: layout.frozen, calc: layout.calc };
-      if (display.order || display.hidden || display.shown || display.frozen || display.calc) onSaveLayouts?.({ ...allLayouts, [`saved:${v.id}`]: cleanLayout(display) });
-      setActive(`saved:${v.id}`);
-      setEditing(true);
+      if (field) addRule(defaultRule(field, defs));
     },
-    setGroup: (g) => {
-      const label = g === "none" ? t`已取消分组` : t`已修改分组`;
-      if (saved) changeView({ ...saved, group: g }, label);
-      else setLayout({ group: g }, label);
-    },
+    setGroup: setGroupBy,
     calc: (col) => layout.calc?.[col],
     setCalc: (col, fn) => {
       const calc = { ...layout.calc };
@@ -882,20 +931,25 @@ export function TasksView({
     setActive(id);
   };
   /** 复制预设视图 = 新建一个命名视图，带上预设的筛选、排序、分组和列设置 */
-  const duplicatePreset = (id: PresetId) => {
+  /** resetPreset：同时把预设视图的排序 / 分组改回默认（「存成新视图」用，像 Notion 的 Save as new view） */
+  const duplicatePreset = (id: PresetId, name?: string) => {
     const p = PRESETS.find((x) => x.id === id)!;
     const l = allLayouts[id] ?? defaultLayout(id);
+    const sub = l.subGroup ?? p.subGroup;
     const v: SavedView = {
-      ...newView(t`${presetLabel(id)} 副本`.slice(0, 60)),
+      ...newView((name ?? t`${presetLabel(id)} 副本`).slice(0, 60)),
       kind: p.kind,
       group: l.group ?? p.group,
+      ...(p.kind === "board" && sub ? { subGroup: sub } : {}),
       sort: l.sort ?? p.sort.map((key) => ({ key, dir: "asc" as const })),
       filter: { op: "and", rules: presetRules(id) },
     };
     onSaveViews?.([...views, v]);
     const display: ViewLayout = { order: l.order, hidden: l.hidden, shown: l.shown, frozen: l.frozen, calc: l.calc, subItems: l.subItems };
-    if (display.order || display.hidden || display.shown || display.frozen || display.calc || display.subItems)
-      onSaveLayouts?.({ ...allLayouts, [`saved:${v.id}`]: cleanLayout(display) });
+    const next: Layouts = { ...allLayouts };
+    if (display.order || display.hidden || display.shown || display.frozen || display.calc || display.subItems) next[`saved:${v.id}`] = cleanLayout(display);
+    if (name) next[id] = cleanLayout({ ...l, sort: undefined, group: undefined, subGroup: undefined });
+    if (next[`saved:${v.id}`] || name) onSaveLayouts?.(next);
     setActive(`saved:${v.id}`);
   };
 
@@ -1062,18 +1116,13 @@ export function TasksView({
     [properties, layout.order, layouts],
   );
 
-  const rows = useMemo(() => {
-    if (!tasks) return [];
-    const shown = saved
-      ? applySavedView(tasks, saved, spaces, today, defs)
-      : layout.sort
-        ? sortByRules(applyPreset(tasks, preset, spaces, presetEnv), layout.sort, defs)
-        : applyPreset(tasks, preset, spaces, presetEnv);
-    // 「只看上层」：上一层也是任务的（子任务）不列出来
-    if (layout.subItems !== "parents") return shown;
-    const ids = new Set(tasks.map((x) => x._id));
-    return shown.filter((x) => !isSubItem(x, ids));
-  }, [tasks, saved, preset, spaces, today, layout.sort, layout.subItems, defs, presetEnv]);
+  // 排序改过（不是默认的「按状态 + 手动顺序」，预设视图是改过它自己的排序）才在条件标签那一行显示
+  const sortCustomized = saved ? JSON.stringify(saved.sort) !== JSON.stringify(newView("").sort) && saved.sort.length > 0 : !!layout.sort;
+  const sortEditor = <SortEditor sort={currentSort} defs={defs} onChange={setSort} />;
+  const filterChoices = useFilterChoices(tasks ?? [], people, workspaces, properties ?? []);
+  // 不手写 useMemo：交给 React Compiler 记忆（手写的依赖里有 saved，编译器判断它之后可能被改，lint 会拦）
+  const rows = viewRows(tasks, saved, preset, spaces, today, layout.sort, layout.subItems, defs, presetEnv);
+
 
   return (
     <main className={cn("flex min-h-dvh flex-col px-4 pb-10 sm:px-6 sm:pt-10 md:px-10", !nav && "pt-5")}>
@@ -1147,10 +1196,10 @@ export function TasksView({
           </nav>
         </div>
         <div className="flex items-center justify-end gap-1 max-sm:pt-2 sm:shrink-0 sm:pb-1.5">
-            {!saved && onSaveLayouts && (layout.sort || layout.group) && (
+            {!saved && onSaveLayouts && (layout.sort || layout.group || layout.subGroup) && (
               <button
                 type="button"
-                onClick={() => setLayout({ sort: undefined, group: undefined }, t`已恢复默认排序和分组`)}
+                onClick={() => setLayout({ sort: undefined, group: undefined, subGroup: undefined }, t`已恢复默认排序和分组`)}
                 aria-label={t`恢复默认排序和分组`}
                 title={t`恢复默认排序和分组`}
                 className={ICON_BTN}
@@ -1162,6 +1211,22 @@ export function TasksView({
               <button type="button" onClick={undoLast} aria-label={t`撤销：${undoStack.at(-1)!.label}`} title={t`撤销：${undoStack.at(-1)!.label}（⌘Z）`} className={ICON_BTN}>
                 <Undo2 size={14} />
               </button>
+            )}
+            {onSaveLayouts && (
+              <ViewControls
+                open={barOpen}
+                setOpen={setBarOpen}
+                defs={defs}
+                filterCount={saved?.filter.rules.length ?? 0}
+                sortActive={sortCustomized}
+                group={group}
+                subGroup={kind === "board" ? subGroup : undefined}
+                properties={properties ?? []}
+                onAddRule={addRule}
+                sortEditor={sortEditor}
+                onGroup={setGroupBy}
+                onSubGroup={setSubGroup}
+              />
             )}
             {kind === "table" && onSaveLayouts && (
               <SubItemsPicker
@@ -1188,6 +1253,32 @@ export function TasksView({
         </div>
         </div>
       </header>
+      {onSaveLayouts && (
+        <FilterBar
+          open={barOpen}
+          setOpen={setBarOpen}
+          filter={saved?.filter ?? null}
+          sort={currentSort}
+          showSort={sortCustomized}
+          choices={filterChoices}
+          defs={defs}
+          onFilter={setFilter}
+          onAddRule={addRule}
+          sortEditor={sortEditor}
+          extra={
+            !saved && onSaveViews && (layout.sort || layout.group || layout.subGroup) ? (
+              <button
+                type="button"
+                onClick={savePresetAsView}
+                className="inline-flex h-7 items-center gap-1 rounded-sm px-2 text-sm text-ink-3 transition-colors duration-150 hover:bg-fill hover:text-ink touch:h-8"
+              >
+                <Plus size={12} />
+                <Trans>存成新视图</Trans>
+              </button>
+            ) : undefined
+          }
+        />
+      )}
 
       {/* 内容区撑满屏幕剩下的高度：任务少时表格下面也是一大片空白，横向滚动条贴在屏幕底部 */}
       <div ref={contentRef} className="flex flex-1 flex-col">
@@ -1209,7 +1300,7 @@ export function TasksView({
               <Trans>这个视图里没有任务。</Trans>
             </p>
           ) : (
-            <Board ctx={ctx} rows={rows} group={group} />
+            <Board ctx={ctx} rows={rows} group={group} subGroup={subGroup} />
           )}
         </>
       )}
@@ -1393,8 +1484,27 @@ function assigneeName(ctx: Ctx, id: string | undefined) {
 function groupTagColor(by: GroupBy, key: string): string {
   if (!key) return GRAY_TAG;
   if (by === "status") return STATUS_TAG[key as Status] ?? GRAY_TAG;
-  if (by === "priority") return GRAY_TAG;
+  if (by === "priority" || by === "dueDate") return GRAY_TAG;
   return tagColor(key);
+}
+
+function dueBucketLabel(key: string): ReactNode {
+  switch (key) {
+    case "past":
+      return <Trans>已过截止日</Trans>;
+    case "today":
+      return <Trans>今天</Trans>;
+    case "tomorrow":
+      return <Trans>明天</Trans>;
+    case "thisWeek":
+      return <Trans>本周</Trans>;
+    case "nextWeek":
+      return <Trans>下周</Trans>;
+    case "later":
+      return <Trans>以后</Trans>;
+    default:
+      return <Trans>没有截止日</Trans>;
+  }
 }
 
 function groupTitle(ctx: Ctx, by: GroupBy, key: string, sample: Task): ReactNode {
@@ -1403,6 +1513,8 @@ function groupTitle(ctx: Ctx, by: GroupBy, key: string, sample: Task): ReactNode
   if (by === "workspace") return ctx.wsName[key];
   if (by === "priority") return key ? key.toUpperCase() : <Trans>没有优先级</Trans>;
   if (by === "project") return sample.project?.title ?? <Trans>不属于任何项目</Trans>;
+  if (by === "area") return sample.areas.find((a) => a._id === key)?.title ?? <Trans>没有领域</Trans>;
+  if (by === "dueDate") return dueBucketLabel(key);
   if (isPropKey(by)) {
     const def = ctx.defs.get(propIdOf(by));
     if (!def || !key) return <Trans>未填写</Trans>;
@@ -2331,7 +2443,7 @@ function saveCollapsed(memoryKey: string, keys: ReadonlySet<string>) {
 }
 
 function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group: GroupBy; memoryKey: string }) {
-  const groups = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs);
+  const groups = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs, ctx.today);
   // 分组可以折叠（像 Notion 的 ▼ LYC）；折叠了哪些组按「视图 + 分组方式」记在这台设备上，刷新、换视图回来都还在
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => loadCollapsed(memoryKey));
   const toggle = (key: string) =>
@@ -2432,7 +2544,7 @@ function Table({ ctx, rows, group, memoryKey }: { ctx: Ctx; rows: Task[]; group:
 
 /** 时间线布局：和表格同样的行和分组，交给 Timeline 画 */
 function TimelineView({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy }) {
-  const groups = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs).map((g) => ({
+  const groups = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs, ctx.today).map((g) => ({
     key: g.key,
     title: group === "none" ? null : groupTitle(ctx, group, g.key, g.tasks[0]),
     tasks: g.tasks,
@@ -2646,6 +2758,8 @@ function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: 
   if (group === "assignee" && groupKey) patch.assigneeId = groupKey;
   if (group === "status" && groupKey) patch.status = groupKey as Status;
   if (group === "priority" && groupKey) patch.priority = groupKey as Priority;
+  // 按截止日分组：在「今天」「明天」下面新建就截止在那天
+  if (group === "dueDate" && (groupKey === "today" || groupKey === "tomorrow")) patch.dueDate = resolveDay(groupKey, ctx.today);
   let target = (group === "workspace" ? groupKey : ctx.space) ?? ctx.workspaces[0]?._id;
   const person = patch.assigneeId ? ctx.personById.get(patch.assigneeId) : undefined;
   if (person && target && !person.workspaceIds.includes(target)) target = person.workspaceIds[0];
@@ -4254,67 +4368,91 @@ function ChildrenCell({ ctx, task }: { ctx: Ctx; task: Task }) {
 }
 
 /** 看板：按人分列，每列里按状态分段；拖动卡片换负责人 / 换状态 */
-function Board({ ctx, rows, group }: { ctx: Ctx; rows: Task[]; group: GroupBy }) {
-  const columns = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs);
+/**
+ * 拖到另一组 = 改成这一组的值（负责人 / 状态 / 优先级 / 自定义属性）；空间、项目、领域、截止日的分组拖过去不改。
+ */
+function applyGroupDrop(ctx: Ctx, task: Task, by: GroupBy, key: string, patch: TaskPatch): void {
+  if (by === "none" || groupKey(task, by, ctx.defs, ctx.today) === key) return;
+  if (by === "assignee") patch.assigneeId = key || null;
+  else if (by === "status") patch.status = (key || null) as Status | null;
+  else if (by === "priority") patch.priority = (key || null) as Priority | null;
+  else if (isPropKey(by)) {
+    // 按自定义属性分组的看板：拖到别的列 = 改这个属性的值
+    const { setProp } = ctx.actions;
+    const def = ctx.defs.get(propIdOf(by));
+    if (setProp && def && def.workspaceId === task.workspaceId)
+      ctx.run(() => setProp(task._id, def._id, def.type === "checkbox" ? key === "1" : key || null));
+  }
+}
+
+/** 看板：按分组分列，每列里再按子分组分段（默认按状态，像 Notion 的「分组 + 子分组」） */
+function Board({ ctx, rows, group, subGroup }: { ctx: Ctx; rows: Task[]; group: GroupBy; subGroup: GroupBy }) {
+  const { t } = useLingui();
+  const columns = groupTasks(rows, group, groupOrder(ctx, group), ctx.defs, ctx.today);
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const drop = (colKey: string, status: Status) => {
+  const drop = (colKey: string, laneKey: string) => {
     const task = rows.find((r) => r._id === dragId);
     setDragId(null);
     setOver(null);
     if (!task) return;
     const patch: TaskPatch = {};
-    if (task.status !== status) patch.status = status;
-    if (group === "assignee" && groupKey(task, group) !== colKey) patch.assigneeId = colKey || null;
+    applyGroupDrop(ctx, task, subGroup, laneKey, patch);
+    applyGroupDrop(ctx, task, group, colKey, patch);
     if (Object.keys(patch).length) ctx.run(() => ctx.actions.update(task._id, patch));
-    // 按自定义属性分组的看板：拖到别的列 = 改这个属性的值
-    const { setProp } = ctx.actions;
-    if (isPropKey(group) && setProp && groupKey(task, group, ctx.defs) !== colKey) {
-      const def = ctx.defs.get(propIdOf(group));
-      if (def && def.workspaceId === task.workspaceId) ctx.run(() => setProp(task._id, def._id, def.type === "checkbox" ? colKey === "1" : colKey || null));
-    }
   };
-  const lanes: Status[] = ["in_progress", "blocked", "pending", "backlog"];
+  // 按状态分段时，拖动中把没有卡片的状态也露出来，可以拖进去（取消的不露）
+  const dragLanes: string[] = subGroup === "status" ? STATUS_ORDER.filter((x) => x !== "cancelled") : [];
   return (
-    <div className="-mx-2 flex flex-1 gap-4 overflow-x-auto px-2 pb-6">
-      {columns.map((col) => (
-        <section key={col.key} className="w-72 shrink-0">
-          <header className="flex items-baseline gap-2 px-1 pb-2 pt-1 text-sm">
-            <span className="font-medium text-ink">{groupTitle(ctx, group, col.key, col.tasks[0])}</span>
-            <span className="font-mono text-xs text-ink-3">{col.tasks.length}</span>
-          </header>
-          {lanes.map((status) => {
-            const cards = col.tasks.filter((t) => t.status === status);
-            const id = `${col.key}:${status}`;
-            if (cards.length === 0 && !dragId) return null;
-            return (
-              <div
-                key={status}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setOver(id);
-                }}
-                onDragLeave={() => setOver((o) => (o === id ? null : o))}
-                onDrop={() => drop(col.key, status)}
-                className={cn(
-                  "mb-3 rounded-md p-1 transition-colors duration-150",
-                  over === id && "bg-fill",
-                )}
-              >
-                <p className="px-1 pb-1">
-                  <StatusChip status={status} />
-                </p>
-                <div className="space-y-1.5">
-                  {cards.map((task) => (
-                    <Card key={task._id} ctx={ctx} task={task} dragging={dragId === task._id} onDrag={setDragId} />
-                  ))}
+    <div className="-mx-2 flex flex-1 gap-4 overflow-x-auto px-2 pb-6" data-no-tab-swipe={dragId ? "" : undefined}>
+      {columns.map((col) => {
+        const lanes = groupTasks(col.tasks, subGroup, groupOrder(ctx, subGroup), ctx.defs, ctx.today);
+        const keys = dragId ? [...new Set([...lanes.map((l) => l.key), ...dragLanes])] : lanes.map((l) => l.key);
+        if (subGroup === "status") keys.sort((a, b) => (a === "" ? 1 : b === "" ? -1 : STATUS_ORDER.indexOf(a as Status) - STATUS_ORDER.indexOf(b as Status)));
+        return (
+          <section key={col.key} className="w-72 shrink-0">
+            <header className="flex items-baseline gap-2 px-1 pb-2 pt-1 text-sm">
+              <span className="font-medium text-ink">{groupTitle(ctx, group, col.key, col.tasks[0])}</span>
+              <span className="font-mono text-xs text-ink-3">{col.tasks.length}</span>
+            </header>
+            {keys.map((laneKey) => {
+              const cards = lanes.find((l) => l.key === laneKey)?.tasks ?? [];
+              const id = `${col.key}:${laneKey}`;
+              return (
+                <div
+                  key={laneKey || "none"}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setOver(id);
+                  }}
+                  onDragLeave={() => setOver((o) => (o === id ? null : o))}
+                  onDrop={() => drop(col.key, laneKey)}
+                  className={cn("mb-3 rounded-md p-1 transition-colors duration-150", over === id && "bg-fill")}
+                >
+                  {subGroup !== "none" && (
+                    <p className="flex items-center gap-2 px-1 pb-1 text-xs text-ink-3">
+                      {subGroup === "status" && laneKey ? (
+                        <StatusChip status={laneKey as Status} />
+                      ) : subGroup === "status" ? (
+                        <span>{t`没有状态`}</span>
+                      ) : (
+                        <span className={cn(TAG, "truncate", groupTagColor(subGroup, laneKey))}>{cards[0] ? groupTitle(ctx, subGroup, laneKey, cards[0]) : laneKey}</span>
+                      )}
+                      {subGroup !== "status" && <span className="font-mono">{cards.length}</span>}
+                    </p>
+                  )}
+                  <div className="space-y-1.5">
+                    {cards.map((task) => (
+                      <Card key={task._id} ctx={ctx} task={task} dragging={dragId === task._id} onDrag={setDragId} />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-          <AddRow ctx={ctx} group={group} groupKey={col.key} />
-        </section>
-      ))}
+              );
+            })}
+            <AddRow ctx={ctx} group={group} groupKey={col.key} />
+          </section>
+        );
+      })}
     </div>
   );
 }

@@ -46,6 +46,8 @@ export type ViewLayout = {
   /** 只用于预设视图：覆盖预设的排序 / 分组 */
   sort?: SortRule[];
   group?: GroupBy;
+  /** 只用于预设视图：看板的子分组（覆盖预设的；"none" = 不分段） */
+  subGroup?: GroupBy;
   /** 子任务怎么显示（像 Notion 的 Sub-items）：不设 = 平铺；nested = 折叠在上一层下面；parents = 只看上层（藏起子任务） */
   subItems?: SubItems;
   /** 只用在 "*" 键：删掉（不显示）的预设视图 id */
@@ -67,6 +69,9 @@ export const COLUMN_SORT: Partial<Record<BuiltinColumn, SortKey>> = {
   done: "recent",
   due: "dueDate",
   priority: "priority",
+  project: "project",
+  area: "area",
+  depth: "level",
 };
 export const COLUMN_FILTER: Partial<Record<BuiltinColumn, FilterField>> = {
   title: "title",
@@ -78,12 +83,19 @@ export const COLUMN_FILTER: Partial<Record<BuiltinColumn, FilterField>> = {
   due: "dueDate",
   priority: "priority",
   project: "project",
+  done: "completed",
+  estimate: "estimate",
+  actual: "actual",
+  depth: "level",
+  logged: "logged",
 };
 export const COLUMN_GROUP: Partial<Record<BuiltinColumn, GroupBy>> = {
   assignee: "assignee",
   status: "status",
   priority: "priority",
   project: "project",
+  area: "area",
+  due: "dueDate",
 };
 
 export const NUMBER_COLUMNS: ReadonlySet<ColumnId> = new Set(["estimate", "actual", "depth"]);
@@ -229,6 +241,7 @@ export function normalizeLayouts(raw: unknown): Layouts {
         .map((s) => ({ key: s.key, dir: s.dir === "desc" ? "desc" : "asc" }));
     }
     if (isGroupBy(o.group)) l.group = o.group;
+    if (isGroupBy(o.subGroup)) l.subGroup = o.subGroup;
     if (SUB_ITEMS.includes(o.subItems as SubItems)) l.subItems = o.subItems as SubItems;
     if (Array.isArray(o.removedPresets)) {
       const ids = o.removedPresets.filter((x): x is string => typeof x === "string" && x.length <= 40);

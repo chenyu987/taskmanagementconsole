@@ -1,4 +1,4 @@
-import { compareTasks, sortTasks, type GroupBy, type SortKey, type Task, type ViewKind } from "./model";
+import { compareTasks, dateString, sortTasks, type GroupBy, type SortKey, type Task, type ViewKind } from "./model";
 import { inSpaces } from "../../lib/currentSpace";
 import { GROUPABLE, isPropKey, propIdOf, propText, readProp, type PropDefs, type PropertyDef, type PropKey } from "./properties";
 
@@ -19,16 +19,87 @@ export type FilterField =
   | "dueDate"
   | "startDate"
   | "openDeps"
+  /** 完成日期 */
+  | "completed"
+  | "estimate"
+  | "actual"
+  /** 层级（树上第几层，空间根 = 0） */
+  | "level"
+  /** 已写入日历 */
+  | "logged"
   | PropKey;
 
 /**
  * 条件：
  * - 单选字段（状态、负责人、空间、领域、优先级、项目）：is / isNot / isEmpty / isNotEmpty，value 是 id（或状态值）
  * - 标题：contains / notContains
- * - 日期：before / after / on / isEmpty / isNotEmpty，value 是 YYYY-MM-DD 或 "today"
- * - 未完成依赖数：is（等于）/ gt（大于），value 是数字字符串（0 = 可以开工）
+ * - 日期：before / after / on / isEmpty / isNotEmpty，value 是 YYYY-MM-DD 或相对的 "today" / "yesterday" / "tomorrow"；
+ *   within（在某段时间内），value 是 RELATIVE_RANGES 里的一个（本周、最近 7 天……，按浏览器的「今天」算）
+ * - 数字（未完成依赖数、工时、层级）：is（等于）/ gt（大于）/ lt（小于），value 是数字字符串（未完成依赖 0 = 可以开工）
+ * - 已写入日历：is，value 是 "true" / "false"
  */
-export type FilterOp = "is" | "isNot" | "isEmpty" | "isNotEmpty" | "contains" | "notContains" | "before" | "after" | "on" | "gt" | "lt";
+export type FilterOp = "is" | "isNot" | "isEmpty" | "isNotEmpty" | "contains" | "notContains" | "before" | "after" | "on" | "within" | "gt" | "lt";
+
+/** 相对的一天（before / after / on 的值） */
+export const RELATIVE_DAYS = ["today", "yesterday", "tomorrow"] as const;
+/** within 的值：一段相对的时间（星期一开始） */
+export const RELATIVE_RANGES = ["thisWeek", "lastWeek", "nextWeek", "thisMonth", "lastMonth", "nextMonth", "past7", "next7", "past30", "next30"] as const;
+export type RelativeRange = (typeof RELATIVE_RANGES)[number];
+
+const addDays = (day: string, n: number) => {
+  const d = new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10) + n));
+  return d.toISOString().slice(0, 10);
+};
+
+/** 相对的一天换成 YYYY-MM-DD；本来就是日期的原样返回 */
+export function resolveDay(value: string, today: string): string {
+  if (value === "today") return today;
+  if (value === "yesterday") return addDays(today, -1);
+  if (value === "tomorrow") return addDays(today, 1);
+  return value;
+}
+
+/** 一段相对时间的首尾（都包含），认不得的返回 null */
+export function rangeOf(value: string, today: string): [string, string] | null {
+  const wd = (new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10))).getUTCDay() + 6) % 7;
+  const monday = addDays(today, -wd);
+  const month = (offset: number): [string, string] => {
+    const y = +today.slice(0, 4);
+    const m = +today.slice(5, 7) - 1 + offset;
+    const first = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+    const last = new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10);
+    return [first, last];
+  };
+  switch (value as RelativeRange) {
+    case "thisWeek":
+      return [monday, addDays(monday, 6)];
+    case "lastWeek":
+      return [addDays(monday, -7), addDays(monday, -1)];
+    case "nextWeek":
+      return [addDays(monday, 7), addDays(monday, 13)];
+    case "thisMonth":
+      return month(0);
+    case "lastMonth":
+      return month(-1);
+    case "nextMonth":
+      return month(1);
+    case "past7":
+      return [addDays(today, -6), today];
+    case "next7":
+      return [today, addDays(today, 6)];
+    case "past30":
+      return [addDays(today, -29), today];
+    case "next30":
+      return [today, addDays(today, 29)];
+    default:
+      return null;
+  }
+}
+
+const DATE_OPS: FilterOp[] = ["before", "after", "on", "within", "isEmpty", "isNotEmpty"];
+const NUMBER_OPS: FilterOp[] = ["is", "gt", "lt", "isEmpty", "isNotEmpty"];
+/** 是日期字段（值用日期选择器） */
+export const isDateOp = (op: FilterOp) => op === "before" || op === "after" || op === "on" || op === "within";
 
 export type FilterRule = { field: FilterField; op: FilterOp; value?: string };
 export type FilterGroup = { op: "and" | "or"; rules: (FilterRule | FilterGroup)[] };
@@ -41,20 +112,49 @@ export type SavedView = {
   filter: FilterGroup;
   sort: SortRule[];
   group: GroupBy;
+  /** 看板的子分组（每一列里再按它分段）；不设 = 按状态，"none" = 不分段 */
+  subGroup?: GroupBy;
 };
 
 export const FIELD_OPS: Record<Exclude<FilterField, PropKey>, FilterOp[]> = {
-  status: ["is", "isNot"],
+  status: ["is", "isNot", "isEmpty", "isNotEmpty"],
   assignee: ["is", "isNot", "isEmpty", "isNotEmpty"],
   workspace: ["is", "isNot"],
   area: ["is", "isNot", "isEmpty", "isNotEmpty"],
   priority: ["is", "isNot", "isEmpty", "isNotEmpty"],
   project: ["is", "isNot", "isEmpty", "isNotEmpty"],
   title: ["contains", "notContains"],
-  dueDate: ["before", "after", "on", "isEmpty", "isNotEmpty"],
-  startDate: ["before", "after", "on", "isEmpty", "isNotEmpty"],
+  dueDate: DATE_OPS,
+  startDate: DATE_OPS,
+  completed: DATE_OPS,
   openDeps: ["is", "gt"],
+  estimate: NUMBER_OPS,
+  actual: NUMBER_OPS,
+  level: ["is", "gt", "lt"],
+  logged: ["is"],
 };
+
+/** 字段的值是什么样的（编辑器按它选输入方式） */
+export function fieldKind(field: FilterField, def?: PropertyDef): "date" | "number" | "bool" | "text" | "choice" {
+  if (def) return def.type === "date" ? "date" : def.type === "number" ? "number" : def.type === "checkbox" ? "bool" : def.type === "text" || def.type === "url" ? "text" : "choice";
+  switch (field) {
+    case "dueDate":
+    case "startDate":
+    case "completed":
+      return "date";
+    case "openDeps":
+    case "estimate":
+    case "actual":
+    case "level":
+      return "number";
+    case "logged":
+      return "bool";
+    case "title":
+      return "text";
+    default:
+      return "choice";
+  }
+}
 
 /** 自定义属性按类型能用的条件 */
 export function propOps(def: PropertyDef): FilterOp[] {
@@ -65,7 +165,7 @@ export function propOps(def: PropertyDef): FilterOp[] {
     case "number":
       return ["is", "gt", "lt", "isEmpty", "isNotEmpty"];
     case "date":
-      return ["before", "after", "on", "isEmpty", "isNotEmpty"];
+      return DATE_OPS;
     case "checkbox":
       return ["is"];
     default:
@@ -113,7 +213,30 @@ function fieldValue(t: Task, field: Exclude<FilterField, PropKey>): string {
       return t.startDate ?? "";
     case "openDeps":
       return String(t.openDeps);
+    case "completed":
+      return t.completedAt !== undefined ? dateString(t.completedAt) : "";
+    case "estimate":
+      return t.estimatedHours !== undefined ? String(t.estimatedHours) : "";
+    case "actual":
+      return t.actualHours !== undefined ? String(t.actualHours) : "";
+    case "level":
+      return String(t.depth);
+    case "logged":
+      return t.logged ? "true" : "false";
   }
+}
+
+/** 日期条件（before / after / on / within），v 是 YYYY-MM-DD 或空 */
+function matchDate(v: string, op: FilterOp, value: string, today: string): boolean {
+  if (v === "") return false;
+  if (op === "within") {
+    const r = rangeOf(value, today);
+    return r ? v >= r[0] && v <= r[1] : true;
+  }
+  const want = resolveDay(value, today);
+  if (op === "before") return v < want;
+  if (op === "after") return v > want;
+  return v === want;
 }
 
 /** 一个条件；值还没填的条件不生效（当作满足），编辑时不会一下把所有行都筛掉 */
@@ -131,26 +254,24 @@ function matchRule(t: Task, r: FilterRule, today: string, defs?: PropDefs): bool
   if (r.op === "isEmpty") return v === "";
   if (r.op === "isNotEmpty") return v !== "";
   if (r.value === undefined || r.value === "") return true;
-  const want = r.value === "today" ? today : r.value;
+  if (isDateOp(r.op)) return matchDate(v, r.op, r.value, today);
+  const want = r.value;
+  const numeric = fieldKind(r.field) === "number";
   switch (r.op) {
     case "is":
-      return r.field === "openDeps" ? Number(v) === Number(want) : v === want;
+      return numeric ? v !== "" && Number(v) === Number(want) : v === want;
     case "isNot":
       return v !== want;
     case "contains":
       return v.toLowerCase().includes(want.toLowerCase());
     case "notContains":
       return !v.toLowerCase().includes(want.toLowerCase());
-    case "before":
-      return v !== "" && v < want;
-    case "after":
-      return v !== "" && v > want;
-    case "on":
-      return v === want;
     case "gt":
-      return Number(v) > Number(want);
+      return v !== "" && Number(v) > Number(want);
     case "lt":
-      return Number(v) < Number(want);
+      return v !== "" && Number(v) < Number(want);
+    default:
+      return true;
   }
 }
 
@@ -160,7 +281,8 @@ function matchProp(t: Task, def: PropertyDef, r: FilterRule, today: string): boo
   if (r.op === "isEmpty") return v === undefined;
   if (r.op === "isNotEmpty") return v !== undefined;
   if (r.value === undefined || r.value === "") return true;
-  const want = r.value === "today" ? today : r.value;
+  if (isDateOp(r.op)) return matchDate(typeof v === "string" ? v : "", r.op, r.value, today);
+  const want = r.value;
   switch (r.op) {
     case "is":
       if (def.type === "number") return v !== undefined && Number(v) === Number(want);
@@ -175,12 +297,8 @@ function matchProp(t: Task, def: PropertyDef, r: FilterRule, today: string): boo
       return v !== undefined && Number(v) > Number(want);
     case "lt":
       return v !== undefined && Number(v) < Number(want);
-    case "before":
-      return v !== undefined && String(v) < want;
-    case "after":
-      return v !== undefined && String(v) > want;
-    case "on":
-      return v === want;
+    default:
+      return true;
   }
 }
 
@@ -209,6 +327,12 @@ function emptyFor(t: Task, key: SortKey, defs?: PropDefs): boolean {
     case "dueDate":
     case "startDate":
       return !t[key];
+    case "completed":
+      return t.completedAt === undefined;
+    case "project":
+      return !t.project;
+    case "area":
+      return t.areas.length === 0;
     case "estimate":
       return t.estimatedHours === undefined;
     case "actual":
@@ -249,10 +373,10 @@ export function newView(name: string): SavedView {
   };
 }
 
-const GROUPS: GroupBy[] = ["assignee", "status", "workspace", "priority", "project", "none"];
-const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "title", "recent", "manual", "estimate", "actual"];
-const FIELDS = Object.keys(FIELD_OPS) as FilterField[];
-const ALL_OPS: FilterOp[] = ["is", "isNot", "isEmpty", "isNotEmpty", "contains", "notContains", "before", "after", "on", "gt", "lt"];
+export const GROUPS: GroupBy[] = ["assignee", "status", "workspace", "priority", "project", "area", "dueDate", "none"];
+export const SORT_KEYS: SortKey[] = ["status", "priority", "dueDate", "startDate", "completed", "estimate", "actual", "title", "project", "area", "level", "recent", "manual"];
+export const FIELDS = Object.keys(FIELD_OPS) as FilterField[];
+const ALL_OPS: FilterOp[] = ["is", "isNot", "isEmpty", "isNotEmpty", "contains", "notContains", "before", "after", "on", "within", "gt", "lt"];
 /** 自定义属性的字段 / 排序 / 分组键形状对就留着（属性删了不生效，撤销删除后又回来） */
 export const isSortKey = (k: unknown): k is SortKey => SORT_KEYS.includes(k as SortKey) || isPropKey(k);
 export const isGroupBy = (g: unknown): g is GroupBy => GROUPS.includes(g as GroupBy) || isPropKey(g);
@@ -293,6 +417,7 @@ export function normalizeViews(raw: unknown): SavedView[] {
           .filter((s): s is SortRule => !!s && isSortKey((s as SortRule).key))
           .map((s) => ({ key: s.key, dir: s.dir === "desc" ? "desc" : "asc" })),
         group: isGroupBy(o.group) ? o.group : "none",
+        ...(isGroupBy(o.subGroup) ? { subGroup: o.subGroup } : {}),
       },
     ];
   });
