@@ -26,7 +26,7 @@ import {
   type Status,
   type Task,
 } from "./model";
-import { descendantIds, isSubItem, nestRows, STATUS_ORDER, type NestedRow } from "./model";
+import { descendantIds, isSubItem, nestRows, STATUS_ORDER, type NestedRow, type Preset, type PresetEnv } from "./model";
 import { defaultRule, SortEditor, useFilterChoices, ViewEditor } from "./ViewEditor";
 import { FilterBar, ViewControls, type BarOpen } from "./FilterBar";
 import { BulkBar } from "./BulkBar";
@@ -277,6 +277,30 @@ function loadActive(): string {
     /* 隐私模式等读不到本地存储时用默认视图 */
   }
   return "all";
+}
+
+/** 这个视图显示的行：命名视图按它的筛选和排序；预设视图按预设（排序可以被覆盖）；「只看上层」藏起子任务 */
+function viewRows(
+  tasks: Task[] | undefined,
+  saved: SavedView | undefined,
+  preset: Preset,
+  spaces: string[],
+  today: string,
+  sort: SortRule[] | undefined,
+  subItems: SubItems | undefined,
+  defs: PropDefs,
+  presetEnv: PresetEnv,
+): Task[] {
+  if (!tasks) return [];
+  const shown = saved
+    ? applySavedView(tasks, saved, spaces, today, defs)
+    : sort
+      ? sortByRules(applyPreset(tasks, preset, spaces, presetEnv), sort, defs)
+      : applyPreset(tasks, preset, spaces, presetEnv);
+  // 「只看上层」：上一层也是任务的（子任务）不列出来
+  if (subItems !== "parents") return shown;
+  const ids = new Set(tasks.map((x) => x._id));
+  return shown.filter((x) => !isSubItem(x, ids));
 }
 
 /** 视图标签：选中的下面一道深色线（像 Notion），其他是浅色文字 */
@@ -1096,18 +1120,8 @@ export function TasksView({
   const sortCustomized = saved ? JSON.stringify(saved.sort) !== JSON.stringify(newView("").sort) && saved.sort.length > 0 : !!layout.sort;
   const sortEditor = <SortEditor sort={currentSort} defs={defs} onChange={setSort} />;
   const filterChoices = useFilterChoices(tasks ?? [], people, workspaces, properties ?? []);
-  const rows = useMemo(() => {
-    if (!tasks) return [];
-    const shown = saved
-      ? applySavedView(tasks, saved, spaces, today, defs)
-      : layout.sort
-        ? sortByRules(applyPreset(tasks, preset, spaces, presetEnv), layout.sort, defs)
-        : applyPreset(tasks, preset, spaces, presetEnv);
-    // 「只看上层」：上一层也是任务的（子任务）不列出来
-    if (layout.subItems !== "parents") return shown;
-    const ids = new Set(tasks.map((x) => x._id));
-    return shown.filter((x) => !isSubItem(x, ids));
-  }, [tasks, saved, preset, spaces, today, layout.sort, layout.subItems, defs, presetEnv]);
+  // 不手写 useMemo：交给 React Compiler 记忆（手写的依赖里有 saved，编译器判断它之后可能被改，lint 会拦）
+  const rows = viewRows(tasks, saved, preset, spaces, today, layout.sort, layout.subItems, defs, presetEnv);
 
 
   return (
