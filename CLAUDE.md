@@ -237,7 +237,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - **所有前端改动必须遵守 [DESIGN.md](./DESIGN.md)。**
 - 每次前端改动的 PR 都要附截图（浅色 + 深色）。
 - 只能用 `src/index.css` 里 `@theme` 定义的 design tokens，不写死颜色、间距、圆角、阴影。
-- **中文输入法的回车（LYC 2026-12-08，硬性，这个问题出现过好几次）**：用中文输入法打字时按回车是确认输入法里的英文 / 选字，不能被当成「提交 / 新建 / 保存」。**判断回车一律用 `src/lib/keys.ts` 的 `isEnterKey(e)`**（要整段跳过输入法按键用 `isImeComposing(e)`），不能直接写 `e.key === "Enter"`：只看 `isComposing` 不够，Safari（含 Mac / iPhone 上的 PWA）确认选字那次回车的 `isComposing` 已经是 false、`keyCode` 是 229。ESLint（`no-restricted-syntax`）和 `tests/imeEnter.test.ts` 会拦住直接比较 `"Enter"` 的代码。
+- **中文输入法的回车（LYC 2026-12-08，硬性，这个问题出现过好几次）**：用中文输入法打字时按回车是确认输入法里的英文 / 选字，不能被当成「提交 / 新建 / 保存」。**判断回车一律用 `src/lib/keys.ts` 的 `isEnterKey(e)`**（要整段跳过输入法按键用 `isImeComposing(e)`），不能直接写 `e.key === "Enter"`：只看 `isComposing` 不够，Safari（含 Mac / iPhone 上的 PWA）确认选字那次回车的 `isComposing` 已经是 false、`keyCode` 是 229。ESLint（`no-restricted-syntax`）和 `tests/imeEnter.test.ts` 会拦住直接比较 `"Enter"` 的代码。**全站兜底（2026-12-09，笔记编辑器里又出现过：BlockNote 底下的 ProseMirror 1.44 在 Safari 里把这次回车当成换行）**：`main.tsx` 一启动就调 `installImeEnterGuard()`，在 window 的捕获阶段把输入法的回车和 Esc 拦下（只停止传播、不 preventDefault，输入法照常上屏），紧跟着的表单隐式提交也拦下；所以第三方编辑器、以后新加的任何输入框都收不到这次按键（`tests/imeGuard.test.ts`）。
 
 ## 开发
 

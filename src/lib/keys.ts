@@ -22,3 +22,32 @@ export function isImeComposing(e: KeyLike): boolean {
 export function isEnterKey(e: KeyLike): boolean {
   return e.key === "Enter" && !isImeComposing(e);
 }
+
+/**
+ * 全站兜底（LYC 2026-12-09：笔记编辑器里又出现了）：输入法确认选字的那次回车，
+ * 在所有监听器之前（window 的捕获阶段）就拦下，谁都收不到——我们自己的 onKeyDown、
+ * 第三方编辑器（BlockNote / ProseMirror 1.44 在 Safari 里会把它当成回车另起一行）、
+ * 以后新加的任何输入的地方都一样。只停止传播、不 preventDefault，输入法照常把字确认上屏。
+ * 紧跟着这次按键的表单提交（Safari 的隐式提交）也一起拦下。
+ * 选字时的 Esc（取消输入法）同理：不能顺手关掉抽屉、取消编辑。
+ */
+export function installImeEnterGuard(target: EventTarget = window): () => void {
+  let lastImeEnter = -Infinity;
+  const onKeyDown = (ev: Event) => {
+    const e = ev as KeyboardEvent;
+    if ((e.key !== "Enter" && e.key !== "Escape") || !isImeComposing(e)) return;
+    if (e.key === "Enter") lastImeEnter = Date.now();
+    e.stopImmediatePropagation();
+  };
+  const onSubmit = (e: Event) => {
+    if (Date.now() - lastImeEnter > 100) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  target.addEventListener("keydown", onKeyDown, true);
+  target.addEventListener("submit", onSubmit, true);
+  return () => {
+    target.removeEventListener("keydown", onKeyDown, true);
+    target.removeEventListener("submit", onSubmit, true);
+  };
+}
