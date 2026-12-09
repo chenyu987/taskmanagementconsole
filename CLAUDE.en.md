@@ -241,6 +241,14 @@ Members and sign-in:
 
 ## Development
 
+### Remember first: most users type with a Chinese IME (LYC 2026-12-09, hard rule)
+
+LYC and cxuq usually type with a Chinese input method (mostly Safari / the PWA on Mac and the PWA on iPhone). Any code that deals with the keyboard or text input must assume an IME is in use:
+
+- Enter, Escape, arrow keys, Tab and Backspace pressed while the IME is composing (`isComposing`, or `keyCode === 229` in Safari) belong to the IME and must not trigger our actions (submit, create, new line, close, move selection, indent…). Always check with `isEnterKey` / `isImeComposing` from `src/lib/keys.ts`; the rule and the app-wide backstop are under "Enter with a Chinese IME" in "Design rules".
+- When adding an input, a shortcut or a third-party editor (like BlockNote), think through "type some pinyin / letters, press Enter to commit": what happens? Trying it in Chrome alone is not enough; Safari behaves differently.
+- In tests, simulate Safari with an Enter that has `keyCode: 229` and `isComposing: false` (see `tests/imeEnter.test.ts`, `tests/imeGuard.test.ts`); after a change, have LYC try it on a real device with an IME, since a simulation can't replace a real input method.
+
 ### Database: one database for local and live (LYC 2026-12-01)
 
 Like ikon-app, **there is only one database: the Convex production deployment `little-dragon-391`**. The live site (https://taskmanagementconsole.lucas-yu-chen.workers.dev) and local `npm run dev` both connect to it, so everything you see and change locally is real data. The old dev deployment `proper-hawk-984` is no longer used.

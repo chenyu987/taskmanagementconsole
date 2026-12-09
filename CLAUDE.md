@@ -241,6 +241,14 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 
 ## 开发
 
+### 先记住：用的人大多在用中文输入法（LYC 2026-12-09，硬性）
+
+LYC 和 cxuq 平时都用中文输入法打字（Mac 上的 Safari / PWA、iPhone 的 PWA 居多）。写任何和键盘、输入有关的代码时都默认「对方正在用输入法」：
+
+- 输入法选字期间（`isComposing`，或 Safari 里 `keyCode === 229`）按下的回车、Esc、方向键、Tab、退格都是输入法自己的，不能触发我们的操作（提交、新建、换行、关闭、移动选中项、缩进……）。判断一律用 `src/lib/keys.ts` 的 `isEnterKey` / `isImeComposing`，规则和全站兜底见「设计规则」里的「中文输入法的回车」。
+- 新加输入框、快捷键、第三方编辑器（BlockNote 这类）时，都要想一遍：「打了几个拼音 / 英文字母，按回车上屏」会发生什么。只在 Chrome 里试不够，Safari 的行为不一样。
+- 测试里用 `keyCode: 229`、`isComposing: false` 的回车模拟 Safari（参考 `tests/imeEnter.test.ts`、`tests/imeGuard.test.ts`）；改完让 LYC 在真机上用输入法试一下，模拟替代不了真输入法。
+
 ### 数据库：本地和正式站共用一个（LYC 2026-12-01）
 
 和 ikon-app 一样，**只有一个数据库：Convex 正式部署 `little-dragon-391`**。正式站（https://taskmanagementconsole.lucas-yu-chen.workers.dev）和本地 `npm run dev` 都连它，本地看到、改动的都是真实数据。旧的 dev 部署 `proper-hawk-984` 不再使用。
