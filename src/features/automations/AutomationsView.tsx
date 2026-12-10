@@ -53,7 +53,7 @@ export type AutomationPatch = Partial<{
 type Props = {
   automations: AutomationItem[] | undefined;
   workspaces: { _id: string; name: string }[];
-  calendar: { configured: boolean; serviceAccountEmail: string | null } | undefined;
+  calendar: { configured: boolean; serviceAccountEmail: string | null; myEmail: string | null } | undefined;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   runs: RunItem[] | undefined;
@@ -318,13 +318,20 @@ function Detail(p: Props & { a: AutomationItem }) {
               ))}
             </div>
           </Field>
-          <Field title={<Trans>写进哪个日历</Trans>} description={<Trans>日历 ID，自己的主日历就是你的 Gmail 地址。不填只生成、不写。</Trans>}>
-            <TextField
-              label={t`写进哪个日历`}
-              value={a.config.calendarId ?? ""}
-              placeholder="you@gmail.com"
-              onSave={(v) => save({ calendarId: v.trim() ? v.trim() : null })}
-              className="w-56"
+          <Field
+            title={<Trans>写进我的 Google 日历</Trans>}
+            description={
+              p.calendar?.myEmail ? (
+                <Trans>写进你自己账号（{p.calendar.myEmail}）的主日历。每个人的自动任务只能写进自己的日历。关着只生成、不写。</Trans>
+              ) : (
+                <Trans>每个人的自动任务只能写进自己账号的日历。关着只生成、不写。</Trans>
+              )
+            }
+          >
+            <Switch
+              checked={!!a.config.calendarId}
+              label={t`写进我的 Google 日历`}
+              onChange={(on) => save({ calendarId: on ? (p.calendar?.myEmail ?? null) : null })}
             />
           </Field>
           <Field title={<Trans>标题前缀</Trans>} description={<Trans>加在事件标题最前面，方便在日历里认出来。</Trans>}>

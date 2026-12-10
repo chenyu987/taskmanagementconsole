@@ -4,7 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { viewerForUserId } from "./lib/access";
 import { logUpdate } from "./lib/activity";
-import { completedOn, summarize } from "./lib/automation";
+import { completedOn, ownerEmail, summarize } from "./lib/automation";
 import { serviceAccount, upsertAllDayEvent } from "./lib/googleCalendar";
 import { nextRunAt, summaryDate } from "./lib/schedule";
 
@@ -53,7 +53,9 @@ export const collect = internalQuery({
     const eventId = earlier
       .filter((r) => r.eventId)
       .sort((x, y) => y.startedAt - x.startedAt)[0]?.eventId;
-    return { date: run.date, calendarId: a.config.calendarId, taskIds: tasks.map((t) => t._id), eventId, ...summarize(a, tasks) };
+    // 写进主人现在的登录邮箱的日历（就算设置里存的是改邮箱之前的地址，也不会写到别人那里）
+    const calendarId = a.config.calendarId ? ((await ownerEmail(ctx, a.ownerId)) ?? undefined) : undefined;
+    return { date: run.date, calendarId, taskIds: tasks.map((t) => t._id), eventId, ...summarize(a, tasks) };
   },
 });
 

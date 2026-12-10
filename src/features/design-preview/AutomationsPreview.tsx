@@ -49,7 +49,7 @@ export default function AutomationsPreview() {
           { _id: "w1", name: "示例团队" },
           { _id: "w2", name: "私人" },
         ]}
-        calendar={{ configured: true, serviceAccountEmail: "tasktree@example-project.iam.gserviceaccount.com" }}
+        calendar={{ configured: true, serviceAccountEmail: "tasktree@example-project.iam.gserviceaccount.com", myEmail: "you@example.com" }}
         selectedId={selectedId}
         onSelect={setSelectedId}
         runs={RUNS}
@@ -73,6 +73,7 @@ export default function AutomationsPreview() {
                       ...(patch.day !== undefined && { day: patch.day }),
                       ...(patch.workspaceIds !== undefined && { workspaceIds: patch.workspaceIds }),
                       ...(patch.titlePrefix !== undefined && { titlePrefix: patch.titlePrefix }),
+                      ...(patch.calendarId !== undefined && { calendarId: patch.calendarId ?? undefined }),
                     },
                   },
             ),

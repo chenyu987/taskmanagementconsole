@@ -44,6 +44,12 @@ export async function completedOn(
   return out.sort((x, y) => x.completedAt - y.completedAt).map(({ completedAt: _, ...t }) => t);
 }
 
+/** 自动任务主人的登录邮箱（成员资格上的 email，和设置页「我的账号」显示的一样）。日历只能写进这个邮箱的日历 */
+export async function ownerEmail(ctx: QueryCtx, userId: string): Promise<string | null> {
+  const m = await ctx.db.query("memberships").withIndex("by_user", (q) => q.eq("userId", userId)).first();
+  return m?.email ?? null;
+}
+
 export function summarize(a: Pick<Doc<"automations">, "config">, tasks: readonly DayTask[]) {
   return buildSummary(tasks, { prefix: a.config.titlePrefix, noAssignee: "没有负责人", source: "来源：TaskTree" });
 }

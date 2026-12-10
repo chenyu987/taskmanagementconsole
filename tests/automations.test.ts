@@ -134,7 +134,7 @@ describe("自动任务", () => {
       return new Response(JSON.stringify({ id: "evt1" }));
     });
     const id = await lyc.mutation(api.automations.create, { name: "x", timeZone: "Asia/Shanghai" });
-    await lyc.mutation(api.automations.update, { automationId: id, calendarId: "me@example.com" });
+    await lyc.mutation(api.automations.update, { automationId: id, calendarId: LYC.email });
     await completeAt(t, ids.teamChild, Date.UTC(2026, 11, 10, 3, 0));
     await lyc.mutation(api.automations.runNow, { automationId: id, date: "2026-12-10" });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
@@ -147,7 +147,20 @@ describe("自动任务", () => {
     expect((await t.run((ctx) => ctx.db.get(ids.teamChild)))!.logged).toBe(true);
     // 只有服务账号邮箱给前端，没有密钥
     const status = await lyc.query(api.automations.calendarStatus, {});
-    expect(status).toEqual({ configured: true, serviceAccountEmail: "bot@x.iam.gserviceaccount.com" });
+    expect(status).toEqual({ configured: true, serviceAccountEmail: "bot@x.iam.gserviceaccount.com", myEmail: LYC.email });
+  });
+
+  test("每个自动任务跟着自己的账号：只能写进自己的日历，cxuq 填 LYC 的邮箱被拒绝", async () => {
+    const { lyc, cxuq } = await setup();
+    const mine = await lyc.mutation(api.automations.create, { name: "x", timeZone: "Asia/Shanghai" });
+    const theirs = await cxuq.mutation(api.automations.create, { name: "y", timeZone: "Asia/Shanghai" });
+    await expectError(cxuq.mutation(api.automations.update, { automationId: theirs, calendarId: LYC.email }), "CALENDAR_NOT_YOURS");
+    await cxuq.mutation(api.automations.update, { automationId: theirs, calendarId: CXUQ.email.toUpperCase() });
+    expect((await cxuq.query(api.automations.list, {}))[0].config.calendarId).toBe(CXUQ.email);
+    expect((await cxuq.query(api.automations.calendarStatus, {})).myEmail).toBe(CXUQ.email);
+    // 各看各的
+    expect((await lyc.query(api.automations.list, {})).map((a) => a._id)).toEqual([mine]);
+    expect((await cxuq.query(api.automations.list, {})).map((a) => a._id)).toEqual([theirs]);
   });
 
   test("调度员：到点的打开着的才跑，跑完排到下一天", async () => {

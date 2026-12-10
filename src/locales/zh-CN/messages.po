@@ -530,9 +530,14 @@ msgstr "写评论，⌘ + 回车发表"
 msgid "写进了日历（{0} 个任务）"
 msgstr "写进了日历（{0} 个任务）"
 
+#. placeholder {0}: p.calendar.myEmail
 #: src/features/automations/AutomationsView.tsx
-msgid "写进哪个日历"
-msgstr "写进哪个日历"
+msgid "写进你自己账号（{0}）的主日历。每个人的自动任务只能写进自己的日历。关着只生成、不写。"
+msgstr "写进你自己账号（{0}）的主日历。每个人的自动任务只能写进自己的日历。关着只生成、不写。"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "写进我的 Google 日历"
+msgstr "写进我的 Google 日历"
 
 #: src/features/tasks/TasksView.tsx
 msgid "冻结到这一列"
@@ -1771,10 +1776,6 @@ msgstr "无状态"
 msgid "日历"
 msgstr "日历"
 
-#: src/features/automations/AutomationsView.tsx
-msgid "日历 ID，自己的主日历就是你的 Gmail 地址。不填只生成、不写。"
-msgstr "日历 ID，自己的主日历就是你的 Gmail 地址。不填只生成、不写。"
-
 #. placeholder {0}: calendar.serviceAccountEmail
 #: src/features/automations/AutomationsView.tsx
 msgid "日历：已接上服务账号 <0>{0}</0>。在 Google 日历里把要写的日历共享给这个邮箱，权限选「更改活动」。"
@@ -2036,6 +2037,10 @@ msgstr "正在跑"
 #: src/features/tasks/ViewEditor.tsx
 msgid "正序"
 msgstr "正序"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "每个人的自动任务只能写进自己账号的日历。关着只生成、不写。"
+msgstr "每个人的自动任务只能写进自己账号的日历。关着只生成、不写。"
 
 #: src/features/members/MembersView.tsx
 msgid "每个空间至少要留一个所有者。"

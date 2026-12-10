@@ -2,7 +2,8 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { errors } from "./lib/access";
-import { completedOn, scopeOf, summarize } from "./lib/automation";
+import { completedOn, ownerEmail, scopeOf, summarize } from "./lib/automation";
+import { normalizeEmail } from "./lib/email";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { serviceAccount } from "./lib/googleCalendar";
 import { isTimeZone, nextRunAt, summaryDate } from "./lib/schedule";
@@ -14,7 +15,7 @@ import { isTimeZone, nextRunAt, summaryDate } from "./lib/schedule";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_PER_USER = 20;
-const fail = (code: string) => {
+const fail = (code: string): never => {
   throw new ConvexError({ code });
 };
 
@@ -36,9 +37,9 @@ export const list = authedQuery({
 /** 日历连接状态：只告诉前端有没有配置、服务账号的邮箱（要把日历共享给它），不给密钥 */
 export const calendarStatus = authedQuery({
   args: {},
-  handler: async () => {
+  handler: async (ctx) => {
     const sa = serviceAccount();
-    return { configured: sa !== null, serviceAccountEmail: sa?.client_email ?? null };
+    return { configured: sa !== null, serviceAccountEmail: sa?.client_email ?? null, myEmail: await ownerEmail(ctx, ctx.viewer.userId) };
   },
 });
 
@@ -116,8 +117,14 @@ export const update = authedMutation({
     if (f.timeZone !== undefined && !isTimeZone(f.timeZone)) fail("INVALID_TIMEZONE");
     // 只能勾自己是成员的空间（看不到的空间一律 NOT_FOUND，不泄露它存在）
     for (const w of f.workspaceIds ?? []) if (!ctx.viewer.workspaceIds.has(w)) throw errors.notFound();
-    const calendarId = f.calendarId === null ? undefined : f.calendarId?.trim() || (f.calendarId === undefined ? a.config.calendarId : undefined);
-    if (calendarId && calendarId.length > 200) fail("TOO_LONG");
+    // 只能写进自己账号的日历（LYC 2026-12-10「cron 跟着每个独立账号」）：服务账号是全站共用的，
+    // 不限制的话，谁都能填别人的邮箱，往已经共享给服务账号的别人日历里写
+    let calendarId = f.calendarId === undefined ? a.config.calendarId : f.calendarId?.trim() || undefined;
+    if (f.calendarId) {
+      const mine = await ownerEmail(ctx, ctx.viewer.userId);
+      if (!mine || normalizeEmail(f.calendarId) !== normalizeEmail(mine)) return fail("CALENDAR_NOT_YOURS");
+      calendarId = mine;
+    }
     const next = {
       name: f.name !== undefined ? f.name.trim().slice(0, 60) || a.name : a.name,
       enabled: f.enabled ?? a.enabled,
