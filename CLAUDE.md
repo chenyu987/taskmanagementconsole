@@ -69,6 +69,9 @@ convex/
   links.ts             连线：addDependency / addServes / remove（两端都要有权限；拒绝自连；依赖拒绝任何长度的环 CYCLE）
   viewer.ts            当前用户和所在空间
   exportData.ts        导出 JSON：当前用户能看到的全部数据（格式见 docs/export-format.md）
+  automations.ts       自动任务（设置页「自动任务」）：list / calendarStatus / runs / preview / create / update / remove / runNow，只有主人看得到
+  automationRuns.ts    internal：调度员 tick（crons.ts 每分钟）、collect、execute（写 Google 日历）、finish
+  crons.ts             定时：每分钟跑一次自动任务的调度员
   activity.ts          读变更记录：recent（昨天到今天 / 最近 7 天，#/activity）/ forNode（任务详情里的历史）
   comments.ts          评论：list / add / remove（跟随节点权限；只有作者能删）
   notes.ts             长笔记（prosemirror-sync 协同编辑，文档 id = 节点 id）：checkRead / checkWrite 走 lib/access，快照写 noteText + 变更记录
@@ -191,6 +194,16 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - **权限只有一套**：`authedQuery` / `authedMutation` 多收一个可选参数 `apiToken`；带了就用 `getViewerFromApiToken` 解析成 Viewer（`viaApi: true`），否则照旧用登录会话。MCP 的每个工具都是带着 token 调同一批公开函数，所以 `assertNode`、挂载规则、`CROSS_WORKSPACE`、变更记录全都一样，cxuq 的 token 只能碰 EverHarvest（`tests/mcp.test.ts`、`personalIsolation` 有用例）。因为多了这个可选参数，前端调没有参数的 query / mutation 要写 `useQuery(api.x, {})`。
 - **记成 AI**：用 token 做的修改，变更记录里 `actorKind = "ai"`（`lib/activity.ts` 的 `actorKind` / `sameActor`），而且不会和本人在网页上的修改合并成一条。
 - **签发 token**（LYC 自己在命令行运行，明文只显示一次）：`npx convex run --prod apiTokens:issue '{"email":"<你的邮箱>","name":"claude-mcp"}'`；吊销用 `apiTokens:revoke`。
+
+## 自动任务（LYC 2026-12-10）
+
+设置页「自动任务」（`#/settings/automations`，示例页 `/?preview=automations`）：定时在后台跑的任务，不依赖谁开着电脑，也不靠 Claude 的定时任务（替代原来 Notion 那个「每日总结写进日历」）。
+
+- **种类写在代码里，参数在页面上改**：现在只有一种 `dailySummary`：把某一天完成的任务（按自动任务的时区算那一天，`completedAt` 落在那天的 done 任务）总结成一条全天事件（空闲）写进 Google 日历，再把这些任务标成「已写入日历」（`logged`，变更记录里记成 AI）。页面上能改：名字、开关、几点跑、时区、总结前一天 / 当天、包括哪些空间（不勾 = 全部）、日历 ID、标题前缀；能预览某一天会写什么（不写）、现在跑一次（可以指定日期补写）、看最近 30 次运行记录、删除。以后加新种类 = 在代码里加一种。
+- **总结的格式**照原来 Notion 那个：标题 = 前缀 + 这天完成的事用「、」连起来（最多 200 字）；描述按负责人分组（【LYC】▸ …），最后「来源：TaskTree」（`convex/lib/dailySummary.ts`）。同一天再跑更新同一条事件（记在运行记录的 `eventId` 上），不重复建。
+- **调度**：`convex/crons.ts` 每分钟跑一次 `automationRuns.tick`，找打开着、`nextRunAt` 到了的，记一条运行（`automationRuns`）、排好下一次、交给 `execute`（internal action）。时区计算用 `Intl`（`convex/lib/schedule.ts`，夏令时也对）。
+- **写日历**：Google 服务账号，不走 OAuth（`convex/lib/googleCalendar.ts`）。LYC 在 Google Cloud 建服务账号，密钥（整份 JSON）放进 Convex 环境变量 `GOOGLE_SERVICE_ACCOUNT_JSON`，再在 Google 日历里把日历共享给服务账号的邮箱、权限「更改活动」。页面只显示服务账号邮箱，不显示密钥。没配置时运行记成 `NO_CALENDAR`，不勾已写入。
+- **权限**：自动任务属于建它的人，只有本人看得到、改得了（别人一律 `NOT_FOUND`）；运行时用主人的身份（`viewerForUserId`，和网页登录同一套成员资格）按空间用 `by_workspace_completedAt` 索引取数，只能勾自己是成员的空间。cxuq 的自动任务碰不到私人空间（`tests/automations.test.ts`、`personalIsolation`）。
 
 ## 权限规则（硬性，最重要）
 

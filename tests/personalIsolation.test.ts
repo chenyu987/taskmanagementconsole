@@ -167,6 +167,24 @@ describe("cxuq 碰不到私人空间", () => {
   });
 });
 
+describe("自动任务（设置页「自动任务」）", () => {
+  test("cxuq 看不到 LYC 的自动任务；自己的预览、运行历史里没有私人内容", async () => {
+    const { t, lyc, cxuq, ids } = await setup();
+    const at = Date.UTC(2026, 11, 10, 3, 0);
+    await t.run(async (ctx) => {
+      await ctx.db.patch(ids.personalChild, { status: "done", completedAt: at });
+      await ctx.db.patch(ids.teamChild, { status: "done", completedAt: at });
+    });
+    const mine = await lyc.mutation(api.automations.create, { name: `总结 ${SECRET}`, timeZone: "Asia/Shanghai" });
+    expectNoPrivateData(await cxuq.query(api.automations.list, {}), [mine]);
+    await expectError(cxuq.query(api.automations.preview, { automationId: mine }), "NOT_FOUND");
+    await expectError(cxuq.query(api.automations.runs, { automationId: mine }), "NOT_FOUND");
+    const theirs = await cxuq.mutation(api.automations.create, { name: "x", timeZone: "Asia/Shanghai" });
+    const p = await cxuq.query(api.automations.preview, { automationId: theirs, date: "2026-12-10" });
+    expectNoPrivateData(p, [ids.personalWs, ids.personalRoot, ids.personalChild]);
+  });
+});
+
 describe("你本人能看到完整的树", () => {
   test("EverHarvest 根节点保留私人父节点", async () => {
     const { lyc, ids } = await setup();

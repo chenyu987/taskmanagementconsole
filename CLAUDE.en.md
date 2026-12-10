@@ -69,6 +69,9 @@ convex/
   links.ts             links: addDependency / addServes / remove (both ends must be accessible; rejects self-links; dependencies reject cycles of any length, CYCLE)
   viewer.ts            current user and their spaces
   exportData.ts        Export JSON: everything the current user can see (format in docs/export-format.md)
+  automations.ts       automations (Automations settings section): list / calendarStatus / runs / preview / create / update / remove / runNow; only the owner sees them
+  automationRuns.ts    internal: the tick dispatcher (crons.ts, every minute), collect, execute (writes Google Calendar), finish
+  crons.ts             schedules: runs the automation dispatcher every minute
   activity.ts          reads the activity log: recent (yesterday to today / last 7 days, #/activity) / forNode (history in the task detail panel)
   comments.ts          comments: list / add / remove (follow node permissions; only the author can delete)
   notes.ts             long notes (prosemirror-sync collaborative editing, document id = node id): checkRead / checkWrite go through lib/access; snapshots write noteText + an activity entry
@@ -191,6 +194,16 @@ Lets AI clients such as Claude read and write tasks directly. URL `https://littl
 - **One set of permissions**: `authedQuery` / `authedMutation` accept an optional `apiToken` argument; when present the Viewer comes from `getViewerFromApiToken` (`viaApi: true`), otherwise from the session as before. Every MCP tool calls the same public functions with the token, so `assertNode`, the mount rule, `CROSS_WORKSPACE` and the activity log all behave the same, and cxuq's token can only touch EverHarvest (cases in `tests/mcp.test.ts` and `personalIsolation`). Because of the extra optional argument, the frontend calls no-arg queries / mutations as `useQuery(api.x, {})`.
 - **Recorded as AI**: edits made with a token get `actorKind = "ai"` in the activity log (`actorKind` / `sameActor` in `lib/activity.ts`) and are never merged with the owner's own web edits.
 - **Issuing a token** (LYC runs it himself; the plain text is shown once): `npx convex run --prod apiTokens:issue '{"email":"<your email>","name":"claude-mcp"}'`; revoke with `apiTokens:revoke`.
+
+## Automations (LYC 2026-12-10)
+
+The Automations settings section (`#/settings/automations`, sample page `/?preview=automations`): scheduled jobs that run in the background, with no computer left on and no Claude scheduled task (replacing the old Notion "daily summary to calendar" job).
+
+- **Kinds live in code, parameters on the page**: there is one kind, `dailySummary`: the tasks completed on a given day (that day in the automation's time zone; done tasks whose `completedAt` falls in it) are summarized into one all-day (free) Google Calendar event, and those tasks are marked logged (`logged`, recorded as AI in the activity log). The page edits the name, on/off, run time, time zone, previous day / same day, spaces (none checked = all), calendar ID and title prefix; it can preview a day without writing, run now (optionally for a given date), show the last 30 runs, and delete. A new kind means adding one in code.
+- **Summary format** follows the old Notion job: title = prefix + the day's completed tasks joined with "、" (at most 200 characters); the description is grouped by assignee (【LYC】▸ …) and ends with "来源：TaskTree" (`convex/lib/dailySummary.ts`). Running the same day again updates the same event (its `eventId` is kept on the run), never a duplicate.
+- **Scheduling**: `convex/crons.ts` runs `automationRuns.tick` every minute; it picks enabled automations whose `nextRunAt` has passed, records a run (`automationRuns`), schedules the next one and hands off to `execute` (an internal action). Time zone math uses `Intl` (`convex/lib/schedule.ts`, DST included).
+- **Calendar writes**: a Google service account, no OAuth (`convex/lib/googleCalendar.ts`). LYC creates a service account in Google Cloud, puts its key (the whole JSON) in the Convex environment variable `GOOGLE_SERVICE_ACCOUNT_JSON`, and shares the calendar with the service account's address with "Make changes to events". The page shows only the service account address, never the key. Without it, runs are recorded as `NO_CALENDAR` and nothing is marked logged.
+- **Permissions**: an automation belongs to its creator; only they can see or change it (anyone else gets `NOT_FOUND`). A run reads as its owner (`viewerForUserId`, the same memberships as a web login), per space through the `by_workspace_completedAt` index, and only the owner's own spaces can be selected. cxuq's automations cannot reach the private space (`tests/automations.test.ts`, `personalIsolation`).
 
 ## Permission rules (hard, most important)
 

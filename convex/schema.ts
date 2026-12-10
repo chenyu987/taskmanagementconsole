@@ -220,6 +220,55 @@ export default defineSchema({
     .index("by_workspace_at", ["workspaceId", "at"])
     .index("by_node_at", ["nodeId", "at"]),
 
+  /**
+   * 自动任务（LYC 2026-12-10，设置页「自动任务」）：每个人自己的定时任务，种类由代码定义（现在只有 dailySummary），
+   * 参数在页面上改。到点由 crons.ts 每分钟跑一次的调度员（automationRuns.tick）执行，用主人的身份按空间取数。
+   */
+  automations: defineTable({
+    ownerId: v.string(),
+    kind: v.literal("dailySummary"),
+    name: v.string(),
+    enabled: v.boolean(),
+    hour: v.number(),
+    minute: v.number(),
+    timeZone: v.string(),
+    config: v.object({
+      // 总结哪一天：前一天（半夜跑）/ 当天（晚上跑）
+      day: v.union(v.literal("yesterday"), v.literal("today")),
+      // 包括哪些空间；空 = 主人能看到的全部
+      workspaceIds: v.array(v.id("workspaces")),
+      // 写进哪个 Google 日历（通常是自己的 Gmail 地址）；没填只生成不写
+      calendarId: v.optional(v.string()),
+      titlePrefix: v.string(),
+    }),
+    nextRunAt: v.optional(v.number()),
+    lastRun: v.optional(v.object({ at: v.number(), code: v.string() })),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_owner", ["ownerId"])
+    .index("by_due", ["enabled", "nextRunAt"]),
+
+  // 自动任务每跑一次一条（运行历史）
+  automationRuns: defineTable({
+    automationId: v.id("automations"),
+    ownerId: v.string(),
+    trigger: v.union(v.literal("schedule"), v.literal("manual")),
+    // 总结的是哪一天（YYYY-MM-DD，按自动任务的时区）
+    date: v.string(),
+    startedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+    // RUNNING / OK / NO_TASKS / NO_CALENDAR / CALENDAR_ERROR / ERROR，前端按语言显示
+    code: v.string(),
+    detail: v.optional(v.string()),
+    taskCount: v.optional(v.number()),
+    // 写进日历的事件 id：同一天再跑就更新这条，不重复建
+    eventId: v.optional(v.string()),
+    title: v.optional(v.string()),
+  })
+    .index("by_automation_started", ["automationId", "startedAt"])
+    .index("by_automation_date", ["automationId", "date"]),
+
   viewPrefs: defineTable({
     userId: v.string(),
     view: v.string(),
