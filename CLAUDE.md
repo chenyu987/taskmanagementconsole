@@ -199,10 +199,11 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 
 设置页「自动任务」（`#/settings/automations`，示例页 `/?preview=automations`）：定时在后台跑的任务，不依赖谁开着电脑，也不靠 Claude 的定时任务（替代原来 Notion 那个「每日总结写进日历」）。
 
-- **种类写在代码里，参数在页面上改**：现在只有一种 `dailySummary`：把某一天完成的任务（按自动任务的时区算那一天，`completedAt` 落在那天的 done 任务）总结成一条全天事件（空闲）写进 Google 日历，再把这些任务标成「已写入日历」（`logged`，变更记录里记成 AI）。页面上能改：名字、开关、几点跑、时区、总结前一天 / 当天、包括哪些空间（不勾 = 全部）、日历 ID、标题前缀；能预览某一天会写什么（不写）、现在跑一次（可以指定日期补写）、看最近 30 次运行记录、删除。以后加新种类 = 在代码里加一种。
+- **种类写在代码里，参数在页面上改**：现在只有一种 `dailySummary`：把某一天完成的任务（按自动任务的时区算那一天，`completedAt` 落在那天的 done 任务）总结成一条全天事件（空闲）写进 Google 日历，再把这些任务标成「已写入日历」（`logged`，变更记录里记成 AI）。页面上能改：名字、开关、几点跑、时区、总结前一天 / 当天、包括哪些空间（不勾 = 全部）、要不要写进自己的 Google 日历、标题前缀；能预览某一天会写什么（不写）、现在跑一次（可以指定日期补写）、看最近 30 次运行记录、删除。以后加新种类 = 在代码里加一种。
 - **总结的格式**照原来 Notion 那个：标题 = 前缀 + 这天完成的事用「、」连起来（最多 200 字）；描述按负责人分组（【LYC】▸ …），最后「来源：TaskTree」（`convex/lib/dailySummary.ts`）。同一天再跑更新同一条事件（记在运行记录的 `eventId` 上），不重复建。
 - **调度**：`convex/crons.ts` 每分钟跑一次 `automationRuns.tick`，找打开着、`nextRunAt` 到了的，记一条运行（`automationRuns`）、排好下一次、交给 `execute`（internal action）。时区计算用 `Intl`（`convex/lib/schedule.ts`，夏令时也对）。
 - **写日历**：Google 服务账号，不走 OAuth（`convex/lib/googleCalendar.ts`）。LYC 在 Google Cloud 建服务账号，密钥（整份 JSON）放进 Convex 环境变量 `GOOGLE_SERVICE_ACCOUNT_JSON`，再在 Google 日历里把日历共享给服务账号的邮箱、权限「更改活动」。页面只显示服务账号邮箱，不显示密钥。没配置时运行记成 `NO_CALENDAR`，不勾已写入。
+- **跟着每个独立账号（LYC 2026-12-10）**：每个自动任务属于建它的账号（`ownerId`），列表、预览、运行记录、开关都只对本人；调度员虽然只有一个，但每次运行都用那个任务主人的身份取数、写日历。**日历只能写进自己账号的**：页面上是一个开关「写进我的 Google 日历」，存的是自己的登录邮箱；`update` 填别人的邮箱一律 `CALENDAR_NOT_YOURS`，运行时也按主人现在的登录邮箱写（服务账号全站共用，不限制的话谁都能往已共享给服务账号的别人日历里写）。
 - **权限**：自动任务属于建它的人，只有本人看得到、改得了（别人一律 `NOT_FOUND`）；运行时用主人的身份（`viewerForUserId`，和网页登录同一套成员资格）按空间用 `by_workspace_completedAt` 索引取数，只能勾自己是成员的空间。cxuq 的自动任务碰不到私人空间（`tests/automations.test.ts`、`personalIsolation`）。
 
 ## 权限规则（硬性，最重要）
