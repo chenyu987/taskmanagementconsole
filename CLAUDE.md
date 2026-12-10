@@ -95,6 +95,7 @@ docs/decisions/        ADR
 - 状态有 backlog / pending / in_progress / blocked / done / cancelled；节点有 `priority`（p0–p2）、`estimatedHours`、`actualHours`。
 - **变更记录**：新建、改字段、换父节点、删除、恢复、加 / 删依赖、评论，都由 `lib/activity.ts` 写进 `activityLog`；以后新增改节点的入口也必须调用它。记录里只存别的节点的 id，读的时候按读者权限解析标题；依赖的另一端读者看不到时整条不显示（cxuq 看不到「EverHarvest 任务依赖某个私人任务」）。界面：首页「变更记录」（`#/activity`），任务表格每行悬停出现「打开详情」，详情里有评论和这个任务的历史。
 - `startedAt` / `completedAt` 只能由 `lib/status.ts` 的 `applyStatusChange` 写：变成 in_progress 写 startedAt（保留首次值），变成 done 写 completedAt，离开 done 清空 completedAt。
+- **标成进行中时自动填「开始」（LYC 2026-12-10）**：状态变成 in_progress、`startDate` 还空着（这次也没同时改开始日期）时，`startDate` 填成今天；已经填了的不覆盖。「今天」按用户本地日期：前端发 `nodes.update` / `nodes.create` 时用 `src/lib/statusDates.ts` 的 `withToday` 带上 `today`，MCP 的 `update_node` / `create_task` 也可以传 `today`，没传按 UTC。规则在 `lib/status.ts` 的 `autoStartDate`，任务表的乐观更新（`statusDateEffects`）同一套规则，开始日期和完成日期都立刻显示（`tests/statusDates.test.ts`）。完成日期本来就是标成完成那天（`completedAt`）。
 
 ## 多维表格视图（LYC 的需求，2026-11-25）
 

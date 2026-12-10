@@ -1,4 +1,5 @@
 import { useMutation } from "@/lib/useMutation";
+import { withToday } from "@/lib/statusDates";
 import { createNodeOptimistic, moveUpdater, removeNodeOptimistic, removeUpdater, restoreNodeOptimistic } from "@/lib/nodeActions";
 import { useQuery } from "@/lib/useQuery";
 import { useMemo } from "react";
@@ -76,7 +77,7 @@ export function MindMapPage({
       create: async (parentId, afterId, title) =>
         createNode({ parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined, title }),
       update: async (id, patch) => {
-        update.fire({ nodeId: id as NodeId, ...patch });
+        update.fire(withToday({ nodeId: id as NodeId, ...patch }));
       },
       move: async (id, parentId, afterId) => {
         await move({ nodeId: id as NodeId, parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined });

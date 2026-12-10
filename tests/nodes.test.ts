@@ -93,6 +93,25 @@ describe("大纲编辑", () => {
     expect((await rollups()).child).toBeUndefined();
   });
 
+  test("标成进行中时开始日期空着就填今天（用前端传的本地日期），已有的不覆盖", async () => {
+    const { t, lyc, ids } = await setup();
+    const a = await lyc.mutation(api.nodes.create, { parentId: ids.teamChild, title: "A" });
+    const b = await lyc.mutation(api.nodes.create, { parentId: ids.teamChild, title: "B" });
+    await lyc.mutation(api.nodes.update, { nodeId: b, startDate: "2026-11-01" });
+    await lyc.mutation(api.nodes.update, { nodeId: a, status: "in_progress", today: "2026-12-10" });
+    await lyc.mutation(api.nodes.update, { nodeId: b, status: "in_progress", today: "2026-12-10" });
+    expect((await t.run((ctx) => ctx.db.get(a)))!.startDate).toBe("2026-12-10");
+    expect((await t.run((ctx) => ctx.db.get(b)))!.startDate).toBe("2026-11-01");
+    // 新建就是进行中也一样
+    const c = await lyc.mutation(api.nodes.create, { parentId: ids.teamChild, title: "C", status: "in_progress", today: "2026-12-09" });
+    expect((await t.run((ctx) => ctx.db.get(c)))!.startDate).toBe("2026-12-09");
+    // 没传 today（比如旧客户端）按 UTC 的今天；传了不合法的拒绝
+    const d = await lyc.mutation(api.nodes.create, { parentId: ids.teamChild, title: "D" });
+    await lyc.mutation(api.nodes.update, { nodeId: d, status: "in_progress" });
+    expect((await t.run((ctx) => ctx.db.get(d)))!.startDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(await errCode(lyc.mutation(api.nodes.update, { nodeId: a, status: "done", today: "12/10" }))).toBe("INVALID_DATE");
+  });
+
   test("其他字段：优先级、日期、工时；非法值被拒绝", async () => {
     const { t, lyc, ids } = await setup();
     await lyc.mutation(api.nodes.update, {

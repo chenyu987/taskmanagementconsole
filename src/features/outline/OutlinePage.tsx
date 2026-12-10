@@ -1,4 +1,5 @@
 import { useMutation } from "@/lib/useMutation";
+import { withToday } from "@/lib/statusDates";
 import { useQuery } from "@/lib/useQuery";
 import { lazy, Suspense, useMemo } from "react";
 import { api } from "../../../convex/_generated/api";
@@ -69,7 +70,7 @@ export function OutlinePage({
       create: async (parentId, afterId, title) =>
         createNode({ parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined, title }),
       update: async (id, patch) => {
-        update.fire({ nodeId: id as NodeId, ...patch });
+        update.fire(withToday({ nodeId: id as NodeId, ...patch }));
       },
       move: async (id, parentId, afterId) => {
         move.fire({ nodeId: id as NodeId, parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined });

@@ -15,6 +15,8 @@ import { TaskDetail } from "./TaskDetail";
 import { TasksView, type TasksActions } from "./TasksView";
 import { normalizeLayouts, type Layouts } from "./layout";
 import { AppNav } from "@/features/home/AppNav";
+import { statusDateEffects, withToday } from "@/lib/statusDates";
+import { todayString } from "./model";
 import { normalizeViews } from "./views";
 
 
@@ -29,8 +31,9 @@ export function TasksPage() {
     const cur = store.getQuery(api.tasks.list, {});
     if (!cur) return;
     const { nodeId, ...patch } = args;
-    const fields = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v ?? undefined]));
-    store.setQuery(api.tasks.list, {}, cur.map((r) => (r._id === nodeId ? { ...r, ...fields } : r)));
+    const fields = Object.fromEntries(Object.entries(patch).flatMap(([k, v]) => (k === "today" ? [] : [[k, v ?? undefined]])));
+    // 变成进行中填开始日期、变成完成记完成日期，也立刻显示（src/lib/statusDates.ts）
+    store.setQuery(api.tasks.list, {}, cur.map((r) => (r._id === nodeId ? { ...r, ...fields, ...statusDateEffects(r, args) } : r)));
   });
   const create = useMutation(api.nodes.create);
   // 像 Apple Notes：换上一层、删除、撤销、加 / 删连线都先在表格里生效，服务器在后台确认（src/lib/pending.ts）
@@ -154,7 +157,7 @@ export function TasksPage() {
   const actions: TasksActions = useMemo(
     () => ({
       update: async (id, patch) => {
-        await update({ nodeId: id as Id<"nodes">, ...patch });
+        await update(withToday({ nodeId: id as Id<"nodes">, ...patch }));
       },
       create: async (workspaceId, title, patch, parentId, props) => {
         const ws = workspaces.find((w) => w._id === workspaceId);
@@ -167,6 +170,7 @@ export function TasksPage() {
           ...(patch.status ? { status: patch.status } : {}),
           ...(patch.assigneeId ? { assigneeId: patch.assigneeId } : {}),
           ...(patch.priority ? { priority: patch.priority } : {}),
+          ...(patch.status === "in_progress" ? { today: todayString() } : {}),
         };
         // 新任务立刻出现在表格里（临时 id，src/lib/tempIds.ts），不等服务器（LYC 2026-12-07「加新任务有延迟」）
         const now = Date.now();
@@ -184,7 +188,7 @@ export function TasksPage() {
               status: args.status,
               assigneeId: args.assigneeId,
               priority: args.priority,
-              startDate: undefined,
+              startDate: args.today,
               dueDate: undefined,
               completedAt: args.status === "done" ? now : undefined,
               estimatedHours: undefined,
