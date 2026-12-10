@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { isEnterKey } from "@/lib/keys";
 import { t as tGlobal } from "@lingui/core/macro";
 import {
   ConnectionMode,
@@ -461,7 +462,7 @@ function AddTask({
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
               setActive((a) => Math.max(a - 1, 0));
-            } else if (e.key === "Enter" && matches[active] && !e.nativeEvent.isComposing) {
+            } else if (isEnterKey(e) && matches[active]) {
               e.preventDefault();
               pick(matches[active]._id);
             } else if (e.key === "Escape") setQ("");

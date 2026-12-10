@@ -69,6 +69,9 @@ convex/
   links.ts             连线：addDependency / addServes / remove（两端都要有权限；拒绝自连；依赖拒绝任何长度的环 CYCLE）
   viewer.ts            当前用户和所在空间
   exportData.ts        导出 JSON：当前用户能看到的全部数据（格式见 docs/export-format.md）
+  automations.ts       自动任务（设置页「自动任务」）：list / calendarStatus / runs / preview / create / update / remove / runNow，只有主人看得到
+  automationRuns.ts    internal：调度员 tick（crons.ts 每分钟）、collect、execute（写 Google 日历）、finish
+  crons.ts             定时：每分钟跑一次自动任务的调度员
   activity.ts          读变更记录：recent（昨天到今天 / 最近 7 天，#/activity）/ forNode（任务详情里的历史）
   comments.ts          评论：list / add / remove（跟随节点权限；只有作者能删）
   notes.ts             长笔记（prosemirror-sync 协同编辑，文档 id = 节点 id）：checkRead / checkWrite 走 lib/access，快照写 noteText + 变更记录
@@ -95,6 +98,7 @@ docs/decisions/        ADR
 - 状态有 backlog / pending / in_progress / blocked / done / cancelled；节点有 `priority`（p0–p2）、`estimatedHours`、`actualHours`。
 - **变更记录**：新建、改字段、换父节点、删除、恢复、加 / 删依赖、评论，都由 `lib/activity.ts` 写进 `activityLog`；以后新增改节点的入口也必须调用它。记录里只存别的节点的 id，读的时候按读者权限解析标题；依赖的另一端读者看不到时整条不显示（cxuq 看不到「EverHarvest 任务依赖某个私人任务」）。界面：首页「变更记录」（`#/activity`），任务表格每行悬停出现「打开详情」，详情里有评论和这个任务的历史。
 - `startedAt` / `completedAt` 只能由 `lib/status.ts` 的 `applyStatusChange` 写：变成 in_progress 写 startedAt（保留首次值），变成 done 写 completedAt，离开 done 清空 completedAt。
+- **标成进行中时自动填「开始」（LYC 2026-12-10）**：状态变成 in_progress、`startDate` 还空着（这次也没同时改开始日期）时，`startDate` 填成今天；已经填了的不覆盖。「今天」按用户本地日期：前端发 `nodes.update` / `nodes.create` 时用 `src/lib/statusDates.ts` 的 `withToday` 带上 `today`，MCP 的 `update_node` / `create_task` 也可以传 `today`，没传按 UTC。规则在 `lib/status.ts` 的 `autoStartDate`，任务表的乐观更新（`statusDateEffects`）同一套规则，开始日期和完成日期都立刻显示（`tests/statusDates.test.ts`）。完成日期本来就是标成完成那天（`completedAt`）。
 
 ## 多维表格视图（LYC 的需求，2026-11-25）
 
@@ -191,6 +195,16 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - **记成 AI**：用 token 做的修改，变更记录里 `actorKind = "ai"`（`lib/activity.ts` 的 `actorKind` / `sameActor`），而且不会和本人在网页上的修改合并成一条。
 - **签发 token**（LYC 自己在命令行运行，明文只显示一次）：`npx convex run --prod apiTokens:issue '{"email":"<你的邮箱>","name":"claude-mcp"}'`；吊销用 `apiTokens:revoke`。
 
+## 自动任务（LYC 2026-12-10）
+
+设置页「自动任务」（`#/settings/automations`，示例页 `/?preview=automations`）：定时在后台跑的任务，不依赖谁开着电脑，也不靠 Claude 的定时任务（替代原来 Notion 那个「每日总结写进日历」）。
+
+- **种类写在代码里，参数在页面上改**：现在只有一种 `dailySummary`：把某一天完成的任务（按自动任务的时区算那一天，`completedAt` 落在那天的 done 任务）总结成一条全天事件（空闲）写进 Google 日历，再把这些任务标成「已写入日历」（`logged`，变更记录里记成 AI）。页面上能改：名字、开关、几点跑、时区、总结前一天 / 当天、包括哪些空间（不勾 = 全部）、日历 ID、标题前缀；能预览某一天会写什么（不写）、现在跑一次（可以指定日期补写）、看最近 30 次运行记录、删除。以后加新种类 = 在代码里加一种。
+- **总结的格式**照原来 Notion 那个：标题 = 前缀 + 这天完成的事用「、」连起来（最多 200 字）；描述按负责人分组（【LYC】▸ …），最后「来源：TaskTree」（`convex/lib/dailySummary.ts`）。同一天再跑更新同一条事件（记在运行记录的 `eventId` 上），不重复建。
+- **调度**：`convex/crons.ts` 每分钟跑一次 `automationRuns.tick`，找打开着、`nextRunAt` 到了的，记一条运行（`automationRuns`）、排好下一次、交给 `execute`（internal action）。时区计算用 `Intl`（`convex/lib/schedule.ts`，夏令时也对）。
+- **写日历**：Google 服务账号，不走 OAuth（`convex/lib/googleCalendar.ts`）。LYC 在 Google Cloud 建服务账号，密钥（整份 JSON）放进 Convex 环境变量 `GOOGLE_SERVICE_ACCOUNT_JSON`，再在 Google 日历里把日历共享给服务账号的邮箱、权限「更改活动」。页面只显示服务账号邮箱，不显示密钥。没配置时运行记成 `NO_CALENDAR`，不勾已写入。
+- **权限**：自动任务属于建它的人，只有本人看得到、改得了（别人一律 `NOT_FOUND`）；运行时用主人的身份（`viewerForUserId`，和网页登录同一套成员资格）按空间用 `by_workspace_completedAt` 索引取数，只能勾自己是成员的空间。cxuq 的自动任务碰不到私人空间（`tests/automations.test.ts`、`personalIsolation`）。
+
 ## 权限规则（硬性，最重要）
 
 1. 每个节点属于且只属于一个工作区。能否读写一个节点，**只看当前用户是不是该工作区的成员**。
@@ -229,14 +243,25 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 - **自动更新（LYC 2026-12-04）**：PWA 用 prompt 模式（`vite.config.ts` 的 `registerType: "prompt"`）：部署后新版本在后台下载好先等着，什么时候换上由 `src/features/offline/UpdatePrompt.tsx` 决定，不会在打字时突然刷新：刚打开 / 从后台切回来 30 秒内、还没点过没打过字就直接换上（Mac 程序坞、iPhone 主屏幕上的 app 打开就是最新版，不用重装）；用着用着发现有新版本，底部提示「有新版本 · 刷新」，不点的话切到别的 app（页面藏到后台）时自动换上（正在输入时不换）。「⋯」菜单里有「检查更新」，旁边显示这一版的发布时间（打包时写进 `__BUILD_TIME__`，`src/lib/appUpdate.ts`）。app 一直开着时每 30 分钟、从后台切回来时问一次有没有新版本。只 push 不会更新网站，要部署前端（见「开发」）。
 - **手机适配（LYC 2026-12-04）**：窄屏（< 640px）边距、顶部留白都小一些；任务表的视图标签一行横着滑，这个视图的操作（撤销、子任务）和空间筛选放到视图标签横线下面靠右（宽屏上和标签在同一行右边，标签多了不换行、横着滑，右边缘淡出，横线紧贴标签），标题列最多占屏幕 55%（后面的负责人、状态露出来，横着滑看更多）；右侧抽屉占满整屏（左边缘不能拖；像 iPhone 的弹出页，内容在最上面时往下滑就关掉，也可以点右上角关闭；`ResizableDrawer` 的 `useSwipeDownToClose`）；图的工具栏只显示图标。**左右滑切换视图（LYC 2026-12-07）**：手机上在任务表的内容区左右滑一下 = 切到旁边的视图标签（手指往左 = 下一个，到头了不循环），视图标签那一行跟着滚到选中的标签，内容从滑的方向进来一点（180ms）；手指下面的表格还能往那个方向横着滚时先滚表格，滚到头了再滑才切换（触摸设备上表格的滚动区不撑满剩下的高度，表格下面的空白里滑总是切换）；在输入框、拖动柄（`touch-none`）、`data-no-swipe` / `data-no-tab-swipe` 里开始的不算；详情抽屉、编辑视图、勾选工具条开着时不切换（`src/lib/useSwipeNav.ts`，`tests/swipeNav.test.ts`）。触摸设备（`index.css` 的 `touch` 变体 / `src/lib/touch.ts`，条件是 `(hover: none) and (pointer: coarse)`）：点任务标题打开详情（不直接弹键盘，在详情里改标题）；输入框统一 16px（iPhone 上小于 16px 一点进去整页会放大）；没有悬停，所以悬停才出现的按钮要么一直显示（大纲有子项的折叠箭头），要么在正在编辑的那一行显示（大纲的「⋯」）；不显示快捷键按钮。
 - 离线能看最近数据：在线时今日视图和任务表把最近一次的数据存进本机 localStorage（`src/lib/offlineSnapshot.ts`），没网时 `App.tsx` 直接显示 `OfflineApp`（只读，顶部提示数据是哪个时间的）。退出登录时清掉快照。离线时能写长笔记（见「长笔记」）和改任务字段（见「搜索、离线改字段、删除空间、日历」），新建、移动、连线要联网。
+- **秒开（LYC 2026-12-08，目标是像 Apple Notes 一样丝滑）**：打开 App 不等网络。① 每个 query 最近一次的结果存在这台设备的 IndexedDB（`src/lib/queryCache.ts`），启动时渲染前读进内存，`src/lib/useQuery.ts` 的 `useQuery` 在服务器结果回来前先返回它，回来了再换上；**前端一律从 `@/lib/useQuery` 导入 useQuery**（ESLint 拦直接从 `convex/react` 导入）。搜索结果不存。缓存按账号分开（`CacheOwner` 用服务器返回的 `viewer.me` 认人，换账号就清），退出登录时清掉（`clearSnapshot`），退出后到下一个账号确认之前不收新结果（`tests/queryCache.test.ts`）。② 登录不再挡着：`src/lib/ConvexAuth.tsx` 替代 `ConvexBetterAuthProvider`，设备上存着会话 cookie 就先当作已登录直接显示 App，get-session 在后台确认，失效了才回登录页；Convex 的 JWT（约 15 分钟）也存一份，没过期就直接用。服务器确认前发的请求由 Convex 客户端排队，拿到通行证后才发；一打开就要写数据的（认领邀请、交离线改动）等服务器确认后才挂上（`App.tsx` 的 `ConfirmedOnly`）。
+- **修改立刻生效（LYC 2026-12-08，像 Apple Notes）**：改字段、新建、缩进 / 移动、删除、撤销、加 / 删连线、发 / 删评论都先在界面上生效，服务器在后台确认，不等网络。① **前端一律从 `@/lib/useMutation` 导入 useMutation**（ESLint 拦直接从 `convex/react` 导入）：写法和 Convex 一样（`.withOptimisticUpdate`），但乐观更新放进 `src/lib/pending.ts`，套在服务器的值或本机缓存上，所以刚打开、还没连上服务器时也生效；mutation 在服务器结果反映到 query 之后才 resolve，那时去掉乐观更新，不闪。`.fire(args)` = 不等结果，失败了界面退回去、屏幕上方提示（`BackgroundErrors`）。② **新建用临时 id**（`src/lib/tempIds.ts`，`.withTempId`）：立刻返回临时 id，界面先显示；之后对它的修改（打字、Tab 缩进、删除）先显示，发给服务器前等真 id（`resolveArgs`）。换成真 id 时 React key 用 `stableKey` 保持不变，正在打字的输入框不重新挂载、光标不跳；选中 / 聚焦按 `canonical` 比较。③ 节点操作的乐观更新是纯函数（`src/lib/nodeOps.ts`，规则和 `convex/nodes.ts` 一致，`tests/nodeOps.test.ts`），`src/lib/nodeActions.ts` 一次同时改大纲和任务表两份数据。以后新增修改入口都要带乐观更新。还没做：关掉 App 时还没发出去的修改会丢（Convex 客户端只在内存里排队）。
 
 ## 设计规则（硬性）
 
 - **所有前端改动必须遵守 [DESIGN.md](./DESIGN.md)。**
 - 每次前端改动的 PR 都要附截图（浅色 + 深色）。
 - 只能用 `src/index.css` 里 `@theme` 定义的 design tokens，不写死颜色、间距、圆角、阴影。
+- **中文输入法的回车（LYC 2026-12-08，硬性，这个问题出现过好几次）**：用中文输入法打字时按回车是确认输入法里的英文 / 选字，不能被当成「提交 / 新建 / 保存」。**判断回车一律用 `src/lib/keys.ts` 的 `isEnterKey(e)`**（要整段跳过输入法按键用 `isImeComposing(e)`），不能直接写 `e.key === "Enter"`：只看 `isComposing` 不够，Safari（含 Mac / iPhone 上的 PWA）确认选字那次回车的 `isComposing` 已经是 false、`keyCode` 是 229。ESLint（`no-restricted-syntax`）和 `tests/imeEnter.test.ts` 会拦住直接比较 `"Enter"` 的代码。**全站兜底（2026-12-09，笔记编辑器里又出现过：BlockNote 底下的 ProseMirror 1.44 在 Safari 里把这次回车当成换行）**：`main.tsx` 一启动就调 `installImeEnterGuard()`，在 window 的捕获阶段把输入法的回车和 Esc 拦下（只停止传播、不 preventDefault，输入法照常上屏），紧跟着的表单隐式提交也拦下；所以第三方编辑器、以后新加的任何输入框都收不到这次按键（`tests/imeGuard.test.ts`）。
 
 ## 开发
+
+### 先记住：用的人大多在用中文输入法（LYC 2026-12-09，硬性）
+
+LYC 和 cxuq 平时都用中文输入法打字（Mac 上的 Safari / PWA、iPhone 的 PWA 居多）。写任何和键盘、输入有关的代码时都默认「对方正在用输入法」：
+
+- 输入法选字期间（`isComposing`，或 Safari 里 `keyCode === 229`）按下的回车、Esc、方向键、Tab、退格都是输入法自己的，不能触发我们的操作（提交、新建、换行、关闭、移动选中项、缩进……）。判断一律用 `src/lib/keys.ts` 的 `isEnterKey` / `isImeComposing`，规则和全站兜底见「设计规则」里的「中文输入法的回车」。
+- 新加输入框、快捷键、第三方编辑器（BlockNote 这类）时，都要想一遍：「打了几个拼音 / 英文字母，按回车上屏」会发生什么。只在 Chrome 里试不够，Safari 的行为不一样。
+- 测试里用 `keyCode: 229`、`isComposing: false` 的回车模拟 Safari（参考 `tests/imeEnter.test.ts`、`tests/imeGuard.test.ts`）；改完让 LYC 在真机上用输入法试一下，模拟替代不了真输入法。
 
 ### 数据库：本地和正式站共用一个（LYC 2026-12-01）
 

@@ -29,3 +29,24 @@ export function applyStatusChange(
   }
   return { status: next, startedAt, completedAt };
 }
+
+/** 服务器上的「今天」（UTC），只在客户端没传本地日期时兜底用 */
+export function utcToday(now: number): string {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+/**
+ * 变成「进行中」时，开始日期还空着就填成今天（LYC 2026-12-10）。
+ * 只在状态真的变成 in_progress 时填；已经有开始日期、或这次同时改了开始日期，都不动。
+ * today 是用户本地的日期（前端传 YYYY-MM-DD），没传就用 UTC 的今天。
+ */
+export function autoStartDate(
+  prev: { status?: Status; startDate?: string },
+  next: Status | undefined,
+  startDateArg: string | null | undefined,
+  today: string,
+): string | undefined {
+  if (next !== "in_progress" || prev.status === "in_progress") return undefined;
+  if (prev.startDate || startDateArg !== undefined) return undefined;
+  return today;
+}

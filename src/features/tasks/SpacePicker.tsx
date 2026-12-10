@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { isEnterKey } from "@/lib/keys";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -131,7 +132,7 @@ export function SpacePicker({
                     setError(null);
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.nativeEvent.isComposing) void create();
+                    if (isEnterKey(e)) void create();
                     if (e.key === "Escape") {
                       e.stopPropagation();
                       setDraft(null);

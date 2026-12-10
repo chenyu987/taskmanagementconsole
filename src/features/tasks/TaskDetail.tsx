@@ -1,5 +1,6 @@
-import { useMutation, useQuery } from "convex/react";
-import { lazy, Suspense } from "react";
+import { useMutation } from "@/lib/useMutation";
+import { useQuery } from "@/lib/useQuery";
+import { lazy, Suspense, useMemo } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { ActivityItem } from "@/features/activity/ActivityView";
@@ -27,8 +28,26 @@ export function TaskDetail({
   const nodeId = task._id as Id<"nodes">;
   const comments = useQuery(api.comments.list, { nodeId });
   const history = useQuery(api.activity.forNode, { nodeId }) as ActivityItem[] | undefined;
+  const me = useQuery(api.viewer.me, {});
+  // 评论发出去立刻出现、删了立刻消失，服务器在后台确认（src/lib/pending.ts）
   const add = useMutation(api.comments.add);
-  const remove = useMutation(api.comments.remove);
+  const addNow = useMemo(
+    () =>
+      add.withTempId((tempId) => (store, a) => {
+        const cur = store.getQuery(api.comments.list, { nodeId: a.nodeId });
+        if (!cur || cur.some((c) => c._id === tempId)) return;
+        const createdAt = sentAt(tempId);
+        store.setQuery(api.comments.list, { nodeId: a.nodeId }, [
+          ...cur,
+          { _id: tempId as Id<"comments">, authorId: me?.userId ?? "", body: a.body, createdAt, mine: true },
+        ]);
+      }),
+    [add, me?.userId],
+  );
+  const remove = useMutation(api.comments.remove).withOptimisticUpdate((store, { commentId }) => {
+    const cur = store.getQuery(api.comments.list, { nodeId });
+    if (cur) store.setQuery(api.comments.list, { nodeId }, cur.filter((c) => c._id !== commentId));
+  });
   return (
     <TaskDetailView
       task={task}
@@ -45,9 +64,16 @@ export function TaskDetail({
         </Suspense>
       }
       actions={{
-        addComment: (body) => add({ nodeId, body }),
-        removeComment: (id) => remove({ commentId: id as Id<"comments"> }),
+        addComment: async (body) => addNow({ nodeId, body }),
+        removeComment: async (id) => remove.fire({ commentId: id as Id<"comments"> }),
       }}
     />
   );
+}
+
+/** 临时评论的时间：每次重新套乐观更新都用同一个 */
+const sentTimes = new Map<string, number>();
+function sentAt(tempId: string) {
+  if (!sentTimes.has(tempId)) sentTimes.set(tempId, Date.now());
+  return sentTimes.get(tempId)!;
 }

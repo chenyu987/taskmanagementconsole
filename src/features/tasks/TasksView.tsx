@@ -1,4 +1,5 @@
 import { t as tGlobal } from "@lingui/core/macro";
+import { isEnterKey } from "@/lib/keys";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpRight, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, CircleChevronDown, CircleDot, Copy, Ellipsis, Eye, EyeOff, FileText, GripVertical, Hash, Link as LinkIcon, List, ListFilter, ListTree, Loader, Minus, PanelRightOpen, Pin, PinOff, Plus, RotateCcw, Rows3, Undo2, Settings2, Sigma, SlidersHorizontal, SquareCheck, Text, Trash2, User, X, type LucideIcon } from "lucide-react";
 import { GRAY_TAG, STATUS_GROUP_TAG, STATUS_TAG, tagColor } from "./tagColor";
@@ -1828,7 +1829,7 @@ function DivideByInput({ value, placeholder, onSave }: { value: number | undefin
       placeholder={String(placeholder)}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={save}
-      onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
+      onKeyDown={(e) => isEnterKey(e) && e.currentTarget.blur()}
       className="w-20 rounded-sm border border-line bg-canvas px-2 py-0.5 text-right font-mono text-xs text-ink outline-none focus:border-accent touch:text-base"
     />
   );
@@ -2094,7 +2095,7 @@ function ColumnMenu({ ctx, view, col, onClose }: { ctx: Ctx; view: ViewActions; 
             onChange={(e) => setName(e.target.value.slice(0, 60))}
             onBlur={commitName}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              if (isEnterKey(e)) {
                 commitName();
                 onClose();
               }
@@ -2273,7 +2274,7 @@ function OptionsEditor({ def, onChange }: { def: PropertyDef; onChange: (options
         aria-label={t`选项名字`}
         onChange={(e) => setDraft((d) => ({ ...d, [o.id]: e.target.value }))}
         onBlur={() => rename(o.id)}
-        onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
+        onKeyDown={(e) => isEnterKey(e) && e.currentTarget.blur()}
         className={cn(TAG, "min-w-0 flex-1 bg-fill py-1 text-sm outline-none focus:ring-1 focus:ring-accent")}
       />
       <button
@@ -2296,7 +2297,7 @@ function OptionsEditor({ def, onChange }: { def: PropertyDef; onChange: (options
         onChange={(e) => setAdding({ group, name: e.target.value })}
         onBlur={add}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) add();
+          if (isEnterKey(e)) add();
           if (e.key === "Escape") {
             e.stopPropagation();
             setAdding(null);
@@ -2810,7 +2811,7 @@ function AddRow({ ctx, group, groupKey }: { ctx: Ctx; group: GroupBy; groupKey: 
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
           // 回车建好后留在输入框，可以连续加；Esc 收起
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) submit();
+          if (isEnterKey(e)) submit();
           if (e.key === "Escape") {
             setTitle("");
             setEditing(false);
@@ -3213,7 +3214,7 @@ function DetailTitle({ ctx, task }: { ctx: Ctx; task: Task }) {
       onChange={(e) => setDraft(e.target.value.replace(/\s*\n\s*/g, " "))}
       onBlur={save}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+        if (isEnterKey(e)) {
           e.preventDefault();
           e.currentTarget.blur();
         }
@@ -3310,7 +3311,7 @@ function DetailChildren({ ctx, task }: { ctx: Ctx; task: Task }) {
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          if (isEnterKey(e)) {
             e.preventDefault();
             add();
           }
@@ -3390,7 +3391,7 @@ function TextCell({
       onChange={(e) => setDraft(e.target.value)}
       onBlur={save}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+        if (isEnterKey(e)) e.currentTarget.blur();
         if (e.key === "Escape") {
           setDraft(null);
           setTimeout(() => (e.target as HTMLInputElement).blur());
@@ -3439,7 +3440,7 @@ function NumberCell({
       onFocus={() => setFocused(true)}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={save}
-      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      onKeyDown={(e) => isEnterKey(e) && e.currentTarget.blur()}
       className={cn(
         "bg-transparent py-1 text-right font-mono text-xs text-ink-2 outline-none",
         visual && !focused ? "w-auto min-w-0 shrink-0 [field-sizing:content]" : "w-full",
@@ -3506,7 +3507,7 @@ function DateCell({
           if ((v ?? undefined) !== value) onSave(v);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
+          if (isEnterKey(e)) e.currentTarget.blur();
           if (e.key === "Escape") setEditing(false);
         }}
         className="w-full bg-transparent text-xs text-ink outline-none"
@@ -3732,7 +3733,7 @@ function ViewTab({
               onChange={(e) => setName(e.target.value.slice(0, 60))}
               onFocus={(e) => e.target.select()}
               onKeyDown={(e) => {
-                if (e.key === "Enter") close();
+                if (isEnterKey(e)) close();
               }}
               className="mb-1 w-full rounded-sm border border-line bg-canvas px-2 py-1 text-sm text-ink outline-none focus:border-accent"
             />
@@ -3897,7 +3898,7 @@ function AreaPicker({ ctx, task }: { ctx: Ctx; task: Task }) {
             onChange={(e) => setQuery(e.target.value.slice(0, 60))}
             onKeyDown={(e) => {
               // 回车：有同名的就勾上 / 取消，没有就新建
-              if (e.key !== "Enter" || e.nativeEvent.isComposing || !q) return;
+              if (!isEnterKey(e) || !q) return;
               e.preventDefault();
               const hit = options.find((o) => o.title === q);
               if (hit) toggle(hit._id);
@@ -4034,7 +4035,7 @@ function LevelCell({ ctx, depth, ws }: { ctx: Ctx; depth: number; ws: string }) 
                   save(next);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                  if (isEnterKey(e)) e.currentTarget.blur();
                   // ⌥↑ / ⌥↓：键盘换层
                   if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
                     e.preventDefault();
@@ -4703,7 +4704,7 @@ function OptionPicker({
             placeholder={t`搜索或新建选项…`}
             onChange={(e) => setQuery(e.target.value.slice(0, 60))}
             onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.nativeEvent.isComposing || !q) return;
+              if (!isEnterKey(e) || !q) return;
               e.preventDefault();
               if (exact) pick(exact.id);
               else create();

@@ -1,4 +1,4 @@
-import { useQuery } from "convex/react";
+import { useQuery } from "@/lib/useQuery";
 import { useEffect } from "react";
 import { api } from "../../convex/_generated/api";
 import { activateLocale, isLocale } from "./i18n";

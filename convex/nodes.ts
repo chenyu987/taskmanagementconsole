@@ -8,7 +8,7 @@ import { generateNKeysBetween } from "fractional-indexing";
 import { logActivity, logUpdate } from "./lib/activity";
 import { liveChildren, sortKeyAt } from "./lib/order";
 import { refreshRollups } from "./lib/rollup";
-import { applyStatusChange } from "./lib/status";
+import { applyStatusChange, autoStartDate, utcToday } from "./lib/status";
 import { positionUnder, subtreeUpperBound } from "./lib/tree";
 
 function fail(code: string): never {
@@ -154,12 +154,16 @@ export const create = authedMutation({
     status: v.optional(nodeStatus),
     assigneeId: v.optional(v.string()),
     priority: v.optional(nodePriority),
+    // 用户本地的今天（YYYY-MM-DD）：新建就是进行中时，开始日期填这天
+    today: v.optional(v.string()),
   },
-  handler: async (ctx, { parentId, afterId, title = "", type = "bullet", status, assigneeId, priority }) => {
+  handler: async (ctx, { parentId, afterId, title = "", type = "bullet", status, assigneeId, priority, today }) => {
     const parent = await assertNode(ctx, ctx.viewer, parentId);
     if (title.length > MAX_TITLE) fail("TOO_LONG");
     if (assigneeId) await assertAssignable(ctx, parent.workspaceId, assigneeId);
+    if (today && !DATE.test(today)) fail("INVALID_DATE");
     const now = Date.now();
+    const startDate = autoStartDate({}, status, undefined, today ?? utcToday(now));
     const id = await ctx.db.insert("nodes", {
       title,
       type,
@@ -171,6 +175,7 @@ export const create = authedMutation({
       workspaceId: parent.workspaceId,
       assigneeId,
       priority,
+      startDate,
       ...(status ? applyStatusChange({ status: undefined, startedAt: undefined, completedAt: undefined }, status, now) : {}),
       createdAt: now,
       updatedAt: now,
@@ -203,13 +208,15 @@ export const update = authedMutation({
     collapsed: v.optional(v.boolean()),
     assigneeId: clearable(v.string()),
     notes: clearable(v.string()),
+    // 用户本地的今天（YYYY-MM-DD）：变成进行中、开始日期还空着时填这天（lib/status.ts 的 autoStartDate）
+    today: v.optional(v.string()),
   },
-  handler: async (ctx, { nodeId, status, ...fields }) => {
+  handler: async (ctx, { nodeId, status, today, ...fields }) => {
     const node = await assertNode(ctx, ctx.viewer, nodeId);
     if (fields.title !== undefined && fields.title.length > MAX_TITLE) fail("TOO_LONG");
     if (fields.notes && fields.notes.length > MAX_TITLE) fail("TOO_LONG");
     if (fields.assigneeId) await assertAssignable(ctx, node.workspaceId, fields.assigneeId);
-    for (const d of [fields.startDate, fields.dueDate]) if (d && !DATE.test(d)) fail("INVALID_DATE");
+    for (const d of [fields.startDate, fields.dueDate, today]) if (d && !DATE.test(d)) fail("INVALID_DATE");
     for (const h of [fields.estimatedHours, fields.actualHours]) if (h != null && (h < 0 || !isFinite(h))) fail("INVALID_HOURS");
 
     const patch: Partial<Doc<"nodes">> = { updatedAt: Date.now() };
@@ -218,6 +225,8 @@ export const update = authedMutation({
     }
     if (status !== undefined && (status ?? undefined) !== node.status) {
       Object.assign(patch, applyStatusChange(node, status ?? undefined, patch.updatedAt!));
+      const startDate = autoStartDate(node, status ?? undefined, fields.startDate, today ?? utcToday(patch.updatedAt!));
+      if (startDate) patch.startDate = startDate;
     }
     await ctx.db.patch(nodeId, patch);
     if ("status" in patch) await refreshRollups(ctx, node.parentId);

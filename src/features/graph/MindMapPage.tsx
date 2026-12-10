@@ -1,4 +1,7 @@
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "@/lib/useMutation";
+import { withToday } from "@/lib/statusDates";
+import { createNodeOptimistic, moveUpdater, removeNodeOptimistic, removeUpdater, restoreNodeOptimistic } from "@/lib/nodeActions";
+import { useQuery } from "@/lib/useQuery";
 import { useMemo } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -38,6 +41,7 @@ export function MindMapPage({
   // 层级的名字（和任务表「层级」列同一份，每人一份）：树状图在每一层左边标出来
   const levelNames = useQuery(api.savedViews.levelNames, mode === "tree" ? {} : "skip");
   const create = useMutation(api.nodes.create);
+  const createNode = useMemo(() => createNodeOptimistic(create), [create]);
   const update = useMutation(api.nodes.update).withOptimisticUpdate((store, args) => {
     const cur = store.getQuery(api.nodes.outline, {});
     if (!cur) return;
@@ -49,8 +53,9 @@ export function MindMapPage({
       ),
     });
   });
-  const move = useMutation(api.nodes.move);
-  const remove = useMutation(api.nodes.remove);
+  // 像 Apple Notes：新建、移动、删除、撤销都先在图上生效，服务器在后台确认（src/lib/pending.ts）
+  const move = useMutation(api.nodes.move).withOptimisticUpdate(moveUpdater);
+  const remove = useMutation(api.nodes.remove).withOptimisticUpdate(removeUpdater);
   const restore = useMutation(api.nodes.restore);
   // 拖完立刻停在放下的位置，不等服务器（否则会先弹回去再过去）
   const saveLayouts = useMutation(api.graph.saveLayouts).withOptimisticUpdate((store, { view, positions }) => {
@@ -69,18 +74,19 @@ export function MindMapPage({
 
   const actions: MapActions = useMemo(
     () => ({
-      create: (parentId, afterId, title) => create({ parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined, title }),
+      create: async (parentId, afterId, title) =>
+        createNode({ parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined, title }),
       update: async (id, patch) => {
-        await update({ nodeId: id as NodeId, ...patch });
+        update.fire(withToday({ nodeId: id as NodeId, ...patch }));
       },
       move: async (id, parentId, afterId) => {
         await move({ nodeId: id as NodeId, parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined });
       },
       remove: async (id) => {
-        await remove({ nodeId: id as NodeId });
+        removeNodeOptimistic(remove, restore, id);
       },
       restore: async (id) => {
-        await restore({ nodeId: id as NodeId });
+        restoreNodeOptimistic(restore, id);
       },
       saveLayouts: async (positions) => {
         await saveLayouts({ view: VIEW, positions: positions.map((p) => ({ ...p, nodeId: p.nodeId as NodeId })) });
@@ -89,7 +95,7 @@ export function MindMapPage({
         await clearLayouts({ view: VIEW, nodeIds: nodeIds as NodeId[] });
       },
     }),
-    [create, update, move, remove, restore, saveLayouts, clearLayouts, VIEW],
+    [createNode, update, move, remove, restore, saveLayouts, clearLayouts, VIEW],
   );
 
   return (

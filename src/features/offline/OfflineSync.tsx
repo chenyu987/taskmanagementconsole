@@ -1,5 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useConvex, useQuery } from "convex/react";
+import { withToday } from "@/lib/statusDates";
+import { useConvex } from "convex/react";
+import { useQuery } from "@/lib/useQuery";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
@@ -36,7 +38,7 @@ export function OfflineSync() {
           const { patch, conflicts } = resolveEdit(edit, server);
           r.conflicts += conflicts.length;
           if (Object.keys(patch).length) {
-            await convex.mutation(api.nodes.update, { nodeId, ...(patch as Record<string, never>) });
+            await convex.mutation(api.nodes.update, withToday({ nodeId, ...(patch as Record<string, never>) }));
             r.synced += Object.keys(patch).length;
           }
         } catch {

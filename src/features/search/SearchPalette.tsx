@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useQuery } from "convex/react";
+import { isEnterKey } from "@/lib/keys";
+import { useQuery } from "@/lib/useQuery";
 import { FileText, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
@@ -90,7 +91,7 @@ function Palette({ onClose }: { onClose: () => void }) {
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setSel(Math.max(cur - 1, 0));
-              } else if (e.key === "Enter" && items[cur]) {
+              } else if (isEnterKey(e) && items[cur]) {
                 e.preventDefault();
                 choose(items[cur]._id);
               }

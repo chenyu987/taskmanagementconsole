@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { isEnterKey } from "@/lib/keys";
 import { ResizableDrawer } from "@/components/ResizableDrawer";
 import { Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -163,7 +164,7 @@ export function TaskDetailView({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+              if (isEnterKey(e) && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault();
                 void send();
               }

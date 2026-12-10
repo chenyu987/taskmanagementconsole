@@ -52,6 +52,11 @@ msgstr "{0} copy"
 msgid "{0} 处离线期间别人改过，保留了服务器上的值。"
 msgstr "{0} fields were changed by someone else while you were offline; their values were kept."
 
+#. placeholder {0}: p.preview.date
+#: src/features/automations/AutomationsView.tsx
+msgid "{0} 没有完成的任务，跑的话什么都不写。"
+msgstr "No tasks were completed on {0}, so a run would write nothing."
+
 #. placeholder {0}: c.title
 #. placeholder {0}: p.title
 #: src/features/tasks/TasksView.tsx
@@ -162,6 +167,10 @@ msgstr "AI to-do"
 msgid "Tab 加子节点 · Enter 加同级 · 双击改名 · 拖到另一个节点上 = 移过去 · Delete 删除"
 msgstr "Tab adds a child · Enter adds a sibling · Double-click to rename · Drop onto another node to move it · Delete removes"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "一个都不勾 = 你能看到的全部空间。"
+msgstr "Leave all unchecked to include every space you can see."
+
 #: src/features/tasks/TasksView.tsx
 msgid "上一层"
 msgstr "Parent"
@@ -183,6 +192,18 @@ msgstr "Previous month"
 msgid "上周"
 msgstr "Last week"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "上次失败"
+msgstr "Last run failed"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "上次成功"
+msgstr "Last run OK"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "上次没东西可写"
+msgstr "Nothing to write last time"
+
 #: src/features/outline/OutlineView.tsx
 msgid "上移 / 下移"
 msgstr "Move up / down"
@@ -200,6 +221,11 @@ msgstr "Next month"
 #: src/features/tasks/ViewEditor.tsx
 msgid "下周"
 msgstr "Next week"
+
+#. placeholder {0}: when(a.nextRunAt)
+#: src/features/automations/AutomationsView.tsx
+msgid "下次 {0}"
+msgstr "Next {0}"
 
 #: src/features/outline/OutlineView.tsx
 msgid "下面挂着别的空间，不能整个删除。"
@@ -479,6 +505,10 @@ msgstr "Last 7 days"
 msgid "最近完成 / 新建"
 msgstr "Recently done / created"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "写日历失败"
+msgstr "Couldn't write to the calendar"
+
 #: src/features/outline/OutlineView.tsx
 msgid "写笔记"
 msgstr "Write a note"
@@ -495,9 +525,26 @@ msgstr "Write a comment"
 msgid "写评论，⌘ + 回车发表"
 msgstr "Write a comment, ⌘ + Enter to post"
 
+#. placeholder {0}: taskCount ?? 0
+#: src/features/automations/AutomationsView.tsx
+msgid "写进了日历（{0} 个任务）"
+msgstr "Written to calendar ({0} tasks)"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "写进哪个日历"
+msgstr "Calendar to write to"
+
 #: src/features/tasks/TasksView.tsx
 msgid "冻结到这一列"
 msgstr "Freeze up to this column"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "几点跑"
+msgstr "Run at"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "出错了"
+msgstr "Something went wrong"
 
 #: src/features/tasks/FilterBar.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -508,6 +555,7 @@ msgstr "Group by"
 msgid "创建属性副本"
 msgstr "Duplicate property"
 
+#: src/features/automations/AutomationsView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/BulkBar.tsx
 #: src/features/tasks/TaskDetailView.tsx
@@ -584,6 +632,14 @@ msgstr "Delete this view"
 msgid "删除这个空间…"
 msgstr "Delete this space…"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "删除这个自动任务"
+msgstr "Delete this automation"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "删除这个自动任务和它的运行记录？已经写进日历的不会删。"
+msgstr "Delete this automation and its run history? Events already in your calendar stay."
+
 #: src/features/graph/DepsView.tsx
 msgid "删除这条线"
 msgstr "Delete this line"
@@ -593,9 +649,17 @@ msgstr "Delete this line"
 msgid "删除选项 {0}"
 msgstr "Delete option {0}"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "到点自动在后台跑，不用开着电脑。现在有一种：把一天完成的任务总结成一条全天事件，写进你的 Google 日历，并把这些任务标成「已写入日历」。"
+msgstr "These run in the background on schedule, no computer needed. One kind for now: summarize a day's completed tasks into an all-day event in your Google Calendar, and mark those tasks as logged."
+
 #: src/features/offline/UpdatePrompt.tsx
 msgid "刷新"
 msgstr "Refresh"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "前一天"
+msgstr "Previous day"
 
 #: src/features/graph/DepsView.tsx
 msgid "加任务…"
@@ -617,6 +681,10 @@ msgstr "Canadian dollar"
 msgid "加回删掉的视图"
 msgstr "Bring back a deleted view"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "加在事件标题最前面，方便在日历里认出来。"
+msgstr "Added to the start of the event title so you can spot it in your calendar."
+
 #: src/features/tasks/TasksView.tsx
 msgid "加子任务"
 msgstr "Add subtask"
@@ -633,9 +701,17 @@ msgstr "The selected tasks are in several spaces; only people in every one of th
 msgid "包含"
 msgstr "contains"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "包括哪些空间"
+msgstr "Spaces"
+
 #: src/features/tasks/TasksView.tsx
 msgid "升序"
 msgstr "Sort ascending"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "半夜跑选「前一天」，晚上跑选「当天」。"
+msgstr "Pick “Previous day” if it runs after midnight, “Same day” if it runs in the evening."
 
 #: src/features/tasks/TasksView.tsx
 msgid "单选"
@@ -676,6 +752,7 @@ msgstr "Remove area {0}"
 msgid "发表"
 msgstr "Post"
 
+#: src/features/automations/AutomationsView.tsx
 #: src/features/members/MembersView.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx
@@ -724,6 +801,10 @@ msgstr "Only changes how it looks for you, in every view."
 msgid "只改这台设备。跟随系统时，系统切换深浅色这里也跟着变。"
 msgstr "Only on this device. With “Use system setting”, it follows your system's light or dark mode."
 
+#: src/features/automations/AutomationsView.tsx
+msgid "只是看看会写什么，不会写进日历。「现在跑一次」会按这一天真的写进去。"
+msgstr "Just a look at what would be written; nothing goes to the calendar. “Run now” really writes this day."
+
 #: src/features/members/MembersView.tsx
 msgid "只有所有者能改空间名。"
 msgstr "Only an owner can rename a space."
@@ -760,6 +841,10 @@ msgstr "Also serves"
 #: src/features/auth/ChangePassword.tsx
 msgid "同时让别的设备退出登录"
 msgstr "Also sign out on other devices"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "名字"
+msgstr "Name"
 
 #: src/features/tasks/TasksView.tsx
 msgid "名字不能为空，也不能超过 60 个字。"
@@ -909,6 +994,10 @@ msgstr "Done"
 #: src/features/tasks/ViewEditor.tsx
 msgid "完成日期"
 msgstr "Completed"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "定时"
+msgstr "Scheduled"
 
 #: src/features/tasks/TasksView.tsx
 msgid "实际"
@@ -1284,6 +1373,10 @@ msgstr "Development build"
 msgid "开始"
 msgstr "Start"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "当天"
+msgstr "Same day"
+
 #: src/features/graph/StyleMenu.tsx
 msgid "形状"
 msgstr "Shape"
@@ -1305,6 +1398,10 @@ msgstr "Shortcuts"
 #: src/features/home/AppNav.tsx
 msgid "思维导图"
 msgstr "Mind map"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "总结哪一天"
+msgstr "Day to summarize"
 
 #: src/features/members/MembersView.tsx
 msgid "恢复"
@@ -1344,6 +1441,10 @@ msgstr "Due date"
 msgid "所有者"
 msgstr "Owner"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "手动"
+msgstr "Manual"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "手动顺序"
 msgstr "Manual order"
@@ -1356,6 +1457,10 @@ msgstr "Phones and other computers signed in to this account will need to sign i
 #: src/features/tasks/TasksView.tsx
 msgid "打开笔记"
 msgstr "Open note"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "打开自动运行"
+msgstr "Run automatically"
 
 #: src/features/tasks/BulkBar.tsx
 #: src/features/tasks/TasksView.tsx
@@ -1410,6 +1515,10 @@ msgstr "New lines mean"
 #: src/features/tasks/ViewEditor.tsx
 msgid "指定日期"
 msgstr "A date"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "按下面选的时区算。"
+msgstr "In the time zone you pick."
 
 #: src/features/tasks/TasksView.tsx
 msgid "按人看板"
@@ -1588,6 +1697,10 @@ msgstr "New task"
 msgid "新建属性"
 msgstr "New property"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "新建每日总结"
+msgstr "New daily summary"
+
 #: src/features/tasks/TasksView.tsx
 msgid "新建视图"
 msgstr "New view"
@@ -1658,6 +1771,19 @@ msgstr "No status"
 msgid "日历"
 msgstr "Calendar"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "日历 ID，自己的主日历就是你的 Gmail 地址。不填只生成、不写。"
+msgstr "Calendar ID; your main calendar is your Gmail address. Leave empty to generate without writing."
+
+#. placeholder {0}: calendar.serviceAccountEmail
+#: src/features/automations/AutomationsView.tsx
+msgid "日历：已接上服务账号 <0>{0}</0>。在 Google 日历里把要写的日历共享给这个邮箱，权限选「更改活动」。"
+msgstr "Calendar: connected through the service account <0>{0}</0>. In Google Calendar, share the calendar with this address and choose “Make changes to events”."
+
+#: src/features/automations/AutomationsView.tsx
+msgid "日历：还没接上。在 Convex 环境变量里设好 GOOGLE_SERVICE_ACCOUNT_JSON（Google Cloud 服务账号的密钥）之后才能写进日历；没接上时也可以先预览。"
+msgstr "Calendar: not connected. Set GOOGLE_SERVICE_ACCOUNT_JSON (a Google Cloud service account key) in the Convex environment variables to write to a calendar; you can still preview without it."
+
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
 msgid "日期"
@@ -1666,6 +1792,10 @@ msgstr "Date"
 #: src/features/tasks/ViewEditor.tsx
 msgid "早于"
 msgstr "before"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "时区"
+msgstr "Time zone"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "时间段"
@@ -1835,6 +1965,10 @@ msgstr "Mark as logged"
 msgid "标题"
 msgstr "Title"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "标题前缀"
+msgstr "Title prefix"
+
 #: src/features/outline/OutlineView.tsx
 msgid "标题太长了。"
 msgstr "The title is too long."
@@ -1871,6 +2005,7 @@ msgstr "Euro"
 
 #: src/App.tsx
 #: src/features/activity/ActivityView.tsx
+#: src/features/automations/AutomationsView.tsx
 #: src/features/graph/DepsView.tsx
 #: src/features/graph/MindMapView.tsx
 #: src/features/members/MembersView.tsx
@@ -1894,6 +2029,10 @@ msgstr "Searching…"
 msgid "正在检查更新…"
 msgstr "Checking for updates…"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "正在跑"
+msgstr "Running"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "正序"
 msgstr "Ascending"
@@ -1902,9 +2041,25 @@ msgstr "Ascending"
 msgid "每个空间至少要留一个所有者。"
 msgstr "Every space needs at least one owner."
 
+#: src/features/automations/AutomationsView.tsx
+msgid "每天 {time}（{tz}）· 总结前一天"
+msgstr "Daily at {time} ({tz}) · previous day"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "每天 {time}（{tz}）· 总结当天"
+msgstr "Daily at {time} ({tz}) · same day"
+
+#: src/features/automations/AutomationsSection.tsx
+msgid "每日总结写进日历"
+msgstr "Daily summary to calendar"
+
 #: src/features/tasks/TasksView.tsx
 msgid "求和"
 msgstr "Sum"
+
+#: src/features/offline/BackgroundErrors.tsx
+msgid "没保存上，已经改回去了：{why}"
+msgstr "Not saved, so it was changed back: {why}"
 
 #: src/features/settings/SettingsPage.tsx
 msgid "没保存成功，名字最多 40 个字"
@@ -1918,6 +2073,10 @@ msgstr "Unscheduled"
 #: src/features/tasks/Calendar.tsx
 msgid "没排期（{0}）"
 msgstr "Unscheduled ({0})"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "没接上日历"
+msgstr "No calendar"
 
 #: src/features/auth/ChangeEmail.tsx
 #: src/features/auth/ChangePassword.tsx
@@ -2032,6 +2191,10 @@ msgstr "Current password"
 #: src/features/auth/ChangePassword.tsx
 msgid "现在的密码不对"
 msgstr "The current password is wrong"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "现在跑一次"
+msgstr "Run now"
 
 #: src/features/graph/DepsView.tsx
 msgid "用上面的「加任务」把几个任务放到图上，再从一个任务右边的小圆点拖一条线到另一个任务：左边的先做，右边的要等它完成。"
@@ -2277,6 +2440,18 @@ msgstr "US dollar"
 msgid "胶囊"
 msgstr "Pill"
 
+#: src/features/settings/SettingsPage.tsx
+msgid "自动任务"
+msgstr "Automations"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "自动任务详情"
+msgstr "Automation details"
+
+#: src/features/settings/SettingsPage.tsx
+msgid "自动化"
+msgstr "Automation"
+
 #: src/features/graph/DepsView.tsx
 #: src/features/graph/MindMapView.tsx
 msgid "自动排版"
@@ -2310,6 +2485,7 @@ msgstr "Count"
 msgid "计算"
 msgstr "Calculate"
 
+#: src/features/automations/AutomationsView.tsx
 #: src/features/home/AppNav.tsx
 #: src/features/settings/SettingsPage.tsx
 msgid "设置"
@@ -2374,6 +2550,10 @@ msgstr "Use system setting"
 msgid "输入「/」插入标题、列表、待办…"
 msgstr "Type \"/\" for headings, lists, to-dos…"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "运行记录"
+msgstr "Run history"
+
 #: src/features/activity/ActivityView.tsx
 #: src/features/graph/DepsView.tsx
 #: src/features/graph/MindMapView.tsx
@@ -2399,6 +2579,10 @@ msgstr "{waiting} prerequisite tasks not done yet"
 msgid "还没写入"
 msgstr "Not logged"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "还没接上日历，没写"
+msgstr "No calendar connected, nothing written"
+
 #: src/features/tasks/TasksView.tsx
 msgid "还没有"
 msgstr "None yet"
@@ -2415,6 +2599,10 @@ msgstr "No changes yet."
 msgid "还没有条件，显示全部任务"
 msgstr "No conditions yet, showing all tasks"
 
+#: src/features/automations/AutomationsView.tsx
+msgid "还没有自动任务。"
+msgstr "No automations yet."
+
 #: src/features/tasks/TaskDetailView.tsx
 msgid "还没有评论。"
 msgstr "No comments yet."
@@ -2422,6 +2610,10 @@ msgstr "No comments yet."
 #: src/features/tasks/TasksView.tsx
 msgid "还没有选项，输入名字回车新建。"
 msgstr "No options yet. Type a name and press Enter."
+
+#: src/features/automations/AutomationsView.tsx
+msgid "还没跑过。"
+msgstr "Hasn't run yet."
 
 #. placeholder {0}: new Date(BUILD_TIME).toLocaleString(i18n.locale, { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
 #: src/features/settings/SettingsPage.tsx
@@ -2480,6 +2672,14 @@ msgstr "This email is already in use"
 #: src/features/tasks/BulkBar.tsx
 msgid "这些任务所在的空间里还没有领域。"
 msgstr "The spaces of these tasks have no areas yet."
+
+#: src/features/automations/AutomationsView.tsx
+msgid "这天没有完成的任务"
+msgstr "No tasks completed that day"
+
+#: src/features/offline/BackgroundErrors.tsx
+msgid "这样会形成循环依赖。"
+msgstr "That would create a circular dependency."
 
 #: src/features/activity/ActivityView.tsx
 msgid "这段时间没有变化。"
@@ -2609,6 +2809,14 @@ msgstr "Est."
 #: src/features/tasks/ViewEditor.tsx
 msgid "预估工时"
 msgstr "Estimated hours"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "预览"
+msgstr "Preview"
+
+#: src/features/automations/AutomationsView.tsx
+msgid "预览哪一天"
+msgstr "Day to preview"
 
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TasksView.tsx

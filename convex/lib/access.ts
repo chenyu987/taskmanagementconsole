@@ -61,7 +61,7 @@ export async function getViewerFromApiToken(
   return { ...(await viewerForUserId(ctx, token.userId)), viaApi: true };
 }
 
-async function viewerForUserId(ctx: QueryCtx, userId: string): Promise<Viewer> {
+export async function viewerForUserId(ctx: QueryCtx, userId: string): Promise<Viewer> {
   const memberships = await ctx.db
     .query("memberships")
     .withIndex("by_user", (q) => q.eq("userId", userId))

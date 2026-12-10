@@ -1,12 +1,15 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useMutation, useQuery } from "convex/react";
-import { Database, KeyRound, LogOut, Mail, SlidersHorizontal, UserRound, Users } from "lucide-react";
+import { isEnterKey } from "@/lib/keys";
+import { useMutation } from "@/lib/useMutation";
+import { useQuery } from "@/lib/useQuery";
+import { CalendarClock, Database, KeyRound, LogOut, Mail, SlidersHorizontal, UserRound, Users } from "lucide-react";
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { api } from "../../../convex/_generated/api";
 import { ChangeEmailDialog } from "@/features/auth/ChangeEmail";
 import { ChangePasswordDialog } from "@/features/auth/ChangePassword";
 import { ExportButton } from "@/features/export/ExportButton";
 import { AppNav } from "@/features/home/AppNav";
+import { AutomationsSection } from "@/features/automations/AutomationsSection";
 import { MembersPage } from "@/features/members/MembersPage";
 import { BUILD_TIME, requestUpdateCheck } from "@/lib/appUpdate";
 import { authClient } from "@/lib/auth-client";
@@ -22,9 +25,10 @@ import { cn } from "@/lib/utils";
  * - 偏好：外观（跟随系统 / 浅色 / 深色，存在这台设备上，src/lib/theme.ts）、语言（记在账号上，convex/prefs.ts）
  * - 空间与成员：原来的 #/members 页面（#/members 也到这里）
  * - 数据与更新：导出 JSON、这一版的发布时间、检查更新
+ * - 自动任务：定时在后台跑的任务（现在是每日总结写进日历，src/features/automations/）
  */
-export type SettingsSection = "account" | "preferences" | "spaces" | "data";
-const SECTIONS: readonly SettingsSection[] = ["account", "preferences", "spaces", "data"];
+export type SettingsSection = "account" | "preferences" | "spaces" | "data" | "automations";
+const SECTIONS: readonly SettingsSection[] = ["account", "preferences", "spaces", "data", "automations"];
 
 export function isSettingsSection(s: string): s is SettingsSection {
   return (SECTIONS as readonly string[]).includes(s);
@@ -46,6 +50,10 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
         { id: "spaces", label: t`空间与成员`, icon: <Users size={15} /> },
         { id: "data", label: t`数据与更新`, icon: <Database size={15} /> },
       ],
+    },
+    {
+      label: t`自动化`,
+      items: [{ id: "automations", label: t`自动任务`, icon: <CalendarClock size={15} /> }],
     },
   ];
   const current = groups.flatMap((g) => g.items).find((i) => i.id === section)!;
@@ -91,6 +99,8 @@ export function SettingsPage({ section }: { section: SettingsSection }) {
               <PreferencesSection />
             ) : section === "spaces" ? (
               <MembersPage embedded />
+            ) : section === "automations" ? (
+              <AutomationsSection />
             ) : (
               <DataSection />
             )}
@@ -189,7 +199,7 @@ function AccountSection() {
           }}
           onBlur={() => void saveName()}
           onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
+            if (isEnterKey(e)) e.currentTarget.blur();
             if (e.key === "Escape") {
               setNameDraft(null);
               e.currentTarget.blur();

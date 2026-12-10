@@ -1,4 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { canonical } from "@/lib/tempIds";
+import { isEnterKey } from "@/lib/keys";
 import {
   Handle,
   MarkerType,
@@ -195,7 +197,9 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
   }, [mode, positions, levelNames, rootId, crumbs, items, sizes]);
 
   // ── 状态 ──
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selectedRaw, setSelected] = useState<string | null>(null);
+  // 刚新建的节点先用临时 id，服务器建好后换成真 id：选中状态跟着换（src/lib/tempIds.ts）
+  const selected = selectedRaw ? canonical(selectedRaw) : null;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [dropId, setDropId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
@@ -417,7 +421,7 @@ function Inner({ mode = "mindmap", style, onStyle, rootIds, nodes, layouts, link
     if (e.key === "Tab") {
       e.preventDefault();
       addChild(it);
-    } else if (e.key === "Enter") {
+    } else if (isEnterKey(e)) {
       e.preventDefault();
       if (it.depth === 0) ctx.startEdit(it.id);
       else addSibling(it);
@@ -777,7 +781,7 @@ function TitleInput({ initial, onDone, display }: { initial: string; onDone: (v:
       onBlur={() => finish(v)}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Enter" && !e.nativeEvent.isComposing) finish(v);
+        if (isEnterKey(e)) finish(v);
         if (e.key === "Escape") finish(null);
       }}
       className={cn("nodrag min-w-0 flex-1 bg-transparent outline-none", display ? "font-display text-[15px] font-semibold" : "text-sm")}

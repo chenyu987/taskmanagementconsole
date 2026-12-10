@@ -71,6 +71,7 @@ const TASK_FIELDS = {
   estimated_hours: { type: ["number", "null"] },
   actual_hours: { type: ["number", "null"] },
   notes: { type: ["string", "null"], description: "一行备注（不是长笔记）" },
+  today: { type: "string", description: "用户本地的今天 YYYY-MM-DD。状态变成 in_progress、开始日还空着时，开始日填这天；不传按 UTC" },
 };
 
 export const TOOLS = [
@@ -220,6 +221,7 @@ function taskFields(a: Args) {
     estimatedHours: clearableNum(a, "estimated_hours"),
     actualHours: clearableNum(a, "actual_hours"),
     notes: clearableStr(a, "notes"),
+    today: date(a, "today") ?? undefined,
   };
 }
 
@@ -378,7 +380,7 @@ async function callTool(c: Ctx, name: string, a: Args): Promise<Json> {
         parentId,
         title,
         type: "task",
-        ...defined({ status: f.status ?? undefined, priority: f.priority ?? undefined, assigneeId: assigneeId ?? undefined }),
+        ...defined({ status: f.status ?? undefined, priority: f.priority ?? undefined, assigneeId: assigneeId ?? undefined, today: f.today }),
       });
       const rest = defined({ startDate: f.startDate, dueDate: f.dueDate, estimatedHours: f.estimatedHours, actualHours: f.actualHours, notes: f.notes });
       if (Object.keys(rest).length) await ctx.runMutation(api.nodes.update, { apiToken, nodeId: id, ...rest });

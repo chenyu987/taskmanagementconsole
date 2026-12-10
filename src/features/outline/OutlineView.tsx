@@ -1,4 +1,6 @@
 import { t as tGlobal } from "@lingui/core/macro";
+import { isEnterKey, isImeComposing } from "@/lib/keys";
+import { canonical, stableKey } from "@/lib/tempIds";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, ChevronRight, Ellipsis, FileText } from "lucide-react";
 import {
@@ -341,12 +343,13 @@ export function OutlineView({
           <ul role="tree">
             {rows.map((row) => (
               <OutlineRow
-                key={row.node._id}
+                // 新建的行从临时 id 换成真 id 时 key 不变：输入框不重新挂载，光标不跳
+                key={stableKey(row.node._id)}
                 row={row}
                 tree={tree}
                 workspaces={workspaces}
                 ops={ops}
-                focusCaret={focus?.id === row.node._id ? focus.caret : undefined}
+                focusCaret={focus && canonical(focus.id) === row.node._id ? focus.caret : undefined}
                 onFocused={() => setFocus(null)}
                 onTitle={(title) => void run(() => actions.update(row.node._id, { title }))}
                 canNote={!!renderNote}
@@ -475,20 +478,20 @@ function OutlineRow({
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>, commit: (v: string) => void) => {
     // 中文输入法选字时的回车 / 方向键交给输入法
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (isImeComposing(e)) return;
     const el = e.currentTarget;
     const caret = el.selectionStart;
     const mod = e.metaKey || e.ctrlKey;
 
-    if (e.key === "Enter" && mod) {
+    if (isEnterKey(e) && mod) {
       e.preventDefault();
       ops.toggleDone(row);
-    } else if (e.key === "Enter" && e.shiftKey && canNote) {
+    } else if (isEnterKey(e) && e.shiftKey && canNote) {
       // 像 Workflowy：⇧Enter 打开这一项的笔记
       e.preventDefault();
       commit(el.value);
       ops.openNote(row);
-    } else if (e.key === "Enter" && !e.shiftKey) {
+    } else if (isEnterKey(e) && !e.shiftKey) {
       e.preventDefault();
       const before = el.value.slice(0, caret);
       const after = el.value.slice(el.selectionEnd);

@@ -1,4 +1,6 @@
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "@/lib/useMutation";
+import { withToday } from "@/lib/statusDates";
+import { useQuery } from "@/lib/useQuery";
 import { lazy, Suspense, useMemo } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -6,6 +8,7 @@ import { NoteDrawer } from "@/features/notes/NoteDrawer";
 import { SpacePicker } from "@/features/tasks/SpacePicker";
 import { spaceRoots, useCurrentSpaces } from "@/lib/currentSpace";
 import { OutlineView, type OutlineActions } from "./OutlineView";
+import { createNodeOptimistic, moveUpdater, removeNodeOptimistic, removeUpdater, restoreNodeOptimistic } from "@/lib/nodeActions";
 
 // 编辑器打开笔记时才加载（和任务详情一样）
 const NoteEditor = lazy(() => import("@/features/notes/NoteEditor").then((m) => ({ default: m.NoteEditor })));
@@ -25,6 +28,7 @@ export function OutlinePage({
   const data = useQuery(api.nodes.outline, {});
   const me = useQuery(api.viewer.me, {});
   const create = useMutation(api.nodes.create);
+  const createNode = useMemo(() => createNodeOptimistic(create), [create]);
   const update = useMutation(api.nodes.update).withOptimisticUpdate((store, args) => {
     // 折叠、改状态、改类型立刻生效，不等服务器
     const cur = store.getQuery(api.nodes.outline, {});
@@ -45,8 +49,8 @@ export function OutlinePage({
       ),
     });
   });
-  const move = useMutation(api.nodes.move);
-  const remove = useMutation(api.nodes.remove);
+  const move = useMutation(api.nodes.move).withOptimisticUpdate(moveUpdater);
+  const remove = useMutation(api.nodes.remove).withOptimisticUpdate(removeUpdater);
   const restore = useMutation(api.nodes.restore);
 
   // 勾选了空间（和今日、任务表、图共用）就只看这几个空间的树
@@ -62,22 +66,21 @@ export function OutlinePage({
 
   const actions: OutlineActions = useMemo(
     () => ({
-      create: (parentId, afterId, title) =>
-        create({ parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined, title }),
+      // 像 Apple Notes：新建、改字、缩进、移动、删除、撤销都先在界面上生效，服务器在后台确认（src/lib/pending.ts）
+      create: async (parentId, afterId, title) =>
+        createNode({ parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined, title }),
       update: async (id, patch) => {
-        await update({ nodeId: id as NodeId, ...patch });
+        update.fire(withToday({ nodeId: id as NodeId, ...patch }));
       },
       move: async (id, parentId, afterId) => {
-        await move({ nodeId: id as NodeId, parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined });
+        move.fire({ nodeId: id as NodeId, parentId: parentId as NodeId, afterId: afterId as NodeId | null | undefined });
       },
-      remove: async (id, children) => {
-        return await remove({ nodeId: id as NodeId, children });
-      },
+      remove: async (id, children) => removeNodeOptimistic(remove, restore, id, children),
       restore: async (id) => {
-        await restore({ nodeId: id as NodeId });
+        restoreNodeOptimistic(restore, id);
       },
     }),
-    [create, update, move, remove, restore],
+    [createNode, update, move, remove, restore],
   );
 
   return (
