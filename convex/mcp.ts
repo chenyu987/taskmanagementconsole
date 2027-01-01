@@ -59,11 +59,14 @@ const date = (a: Args, k: string) => {
   return v;
 };
 
-const STATUS_SCHEMA = { type: "string", enum: [...STATUSES], description: "backlog / pending / in_progress / blocked / done / cancelled" };
+const STATUS_SCHEMA = {
+  type: "string",
+  description: "backlog / pending / in_progress / blocked / done / cancelled，或这个空间里新加的状态的名字（如「待验证」，list_spaces 的 statuses 里有）",
+};
 const PRIORITY_SCHEMA = { type: ["string", "null"], enum: [...PRIORITIES, null], description: "p0（最急）/ p1 / p2；null 清空" };
 const TASK_FIELDS = {
   title: { type: "string" },
-  status: { ...STATUS_SCHEMA, type: ["string", "null"], enum: [...STATUSES, null] },
+  status: { ...STATUS_SCHEMA, type: ["string", "null"] },
   priority: PRIORITY_SCHEMA,
   assignee: { type: ["string", "null"], description: "负责人：me、ai、成员的显示名或用户 id；null 清空" },
   start_date: { type: ["string", "null"], description: "开始日 YYYY-MM-DD；null 清空" },
@@ -214,7 +217,8 @@ function resolveAssignee(value: string | null | undefined, people: Person[], myI
 function taskFields(a: Args) {
   return {
     title: str(a, "title"),
-    status: oneOf(a, "status", STATUSES),
+    // 内置状态或新加的状态的名字：在知道是哪个空间之后再解析（statusFields）
+    status: clearableStr(a, "status"),
     priority: oneOf(a, "priority", PRIORITIES),
     startDate: date(a, "start_date"),
     dueDate: date(a, "due_date"),
@@ -223,6 +227,27 @@ function taskFields(a: Args) {
     notes: clearableStr(a, "notes"),
     today: date(a, "today") ?? undefined,
   };
+}
+
+type SpaceStatus = { id: string; base: (typeof STATUSES)[number]; name?: string; hidden?: boolean };
+/** status 参数 → nodes.update / create 的字段：内置状态原样；新加的状态按名字（不分大小写）找，找到就给 statusOption */
+function statusFields(value: string | null | undefined, options: SpaceStatus[]): { status?: (typeof STATUSES)[number] | null; statusOption?: string } {
+  if (value === undefined) return {};
+  if (value === null) return { status: null };
+  if ((STATUSES as readonly string[]).includes(value)) return { status: value as (typeof STATUSES)[number] };
+  const o = options.find((x) => x.id.startsWith("s_") && (x.name ?? "").toLowerCase() === value.toLowerCase());
+  if (!o) {
+    const custom = options.filter((x) => x.id.startsWith("s_")).map((x) => x.name);
+    throw new ToolError(`参数 status 只能是 ${STATUSES.join(" / ")}${custom.length ? `，或这个空间新加的：${custom.join("、")}` : ""}`);
+  }
+  return { status: o.base, statusOption: o.id };
+}
+
+/** 某个节点所在空间的状态列表（解析 status 参数用） */
+async function statusesOfNode(c: Ctx, nodeId: Id<"nodes">): Promise<SpaceStatus[]> {
+  const n = await c.ctx.runQuery(api.nodes.get, { apiToken: c.apiToken, nodeId });
+  const lists = await c.ctx.runQuery(api.statuses.list, { apiToken: c.apiToken });
+  return lists.find((x: { workspaceId: string }) => x.workspaceId === n.workspaceId)?.options ?? [];
 }
 
 /** 去掉 undefined，免得 Convex 的参数校验报多余字段 */
@@ -236,11 +261,16 @@ async function callTool(c: Ctx, name: string, a: Args): Promise<Json> {
     case "list_spaces": {
       const { workspaces } = await me(c);
       const people = (await ctx.runQuery(api.tasks.people, { apiToken })) as Person[];
+      const statusLists = await ctx.runQuery(api.statuses.list, { apiToken });
       return workspaces.map((w) => ({
         id: w._id,
         name: w.name,
         role: w.role,
         root_id: w.rootNodeId ?? null,
+        // 这个空间能用的状态：内置的 value 是状态值，新加的 value 是名字，counts_as = 系统按哪个内置状态算
+        statuses: (statusLists.find((x) => x.workspaceId === w._id)?.options ?? [])
+          .filter((o) => !o.hidden)
+          .map((o) => ({ value: o.id.startsWith("s_") ? (o.name ?? o.id) : o.id, name: o.name ?? null, counts_as: o.base as string })),
         members: people.filter((p) => p.workspaceIds.includes(w._id)).map((p) => ({ id: p.userId, name: p.name, me: p.isMe, pending: p.pending })),
       }));
     }
@@ -258,6 +288,8 @@ async function callTool(c: Ctx, name: string, a: Args): Promise<Json> {
       const names = new Map(workspaces.map((w) => [w._id as string, w.name]));
       const personName = (id?: string) => (!id ? null : id === "ai" ? "AI" : (people.find((p) => p.userId === id)?.name ?? id));
       const rows = await ctx.runQuery(api.tasks.list, { apiToken });
+      const statusLists = await ctx.runQuery(api.statuses.list, { apiToken });
+      const customName = (wsId: string, id?: string) => (id ? (statusLists.find((x) => x.workspaceId === wsId)?.options.find((o) => o.id === id)?.name ?? null) : null);
       const out = rows
         .filter((r) => !ws || r.workspaceId === ws._id)
         .filter((r) => (statuses ? statuses.includes(r.status ?? "") : a.include_done === true || (r.status !== "done" && r.status !== "cancelled")))
@@ -271,6 +303,8 @@ async function callTool(c: Ctx, name: string, a: Args): Promise<Json> {
           type: r.type,
           space: names.get(r.workspaceId) ?? null,
           status: r.status ?? null,
+          // 新加的状态（「待验证」）的名字；status 是它挂的内置状态
+          ...(customName(r.workspaceId, r.statusOption) ? { status_label: customName(r.workspaceId, r.statusOption) } : {}),
           assignee: personName(r.assigneeId),
           priority: r.priority ?? null,
           start_date: r.startDate ?? null,
@@ -375,12 +409,13 @@ async function callTool(c: Ctx, name: string, a: Args): Promise<Json> {
       const people = (await ctx.runQuery(api.tasks.people, { apiToken })) as Person[];
       const f = taskFields(a);
       const assigneeId = resolveAssignee(clearableStr(a, "assignee"), people, userId);
+      const st = f.status ? statusFields(f.status, await statusesOfNode(c, parentId)) : {};
       const id = await ctx.runMutation(api.nodes.create, {
         apiToken,
         parentId,
         title,
         type: "task",
-        ...defined({ status: f.status ?? undefined, priority: f.priority ?? undefined, assigneeId: assigneeId ?? undefined, today: f.today }),
+        ...defined({ status: st.status ?? undefined, statusOption: st.statusOption, priority: f.priority ?? undefined, assigneeId: assigneeId ?? undefined, today: f.today }),
       });
       const rest = defined({ startDate: f.startDate, dueDate: f.dueDate, estimatedHours: f.estimatedHours, actualHours: f.actualHours, notes: f.notes });
       if (Object.keys(rest).length) await ctx.runMutation(api.nodes.update, { apiToken, nodeId: id, ...rest });
@@ -393,7 +428,9 @@ async function callTool(c: Ctx, name: string, a: Args): Promise<Json> {
       const people = (await ctx.runQuery(api.tasks.people, { apiToken })) as Person[];
       if (a.logged !== undefined && typeof a.logged !== "boolean") throw new ToolError("参数 logged 应该是 true 或 false");
       const logged = a.logged as boolean | undefined;
-      const patch = defined({ ...taskFields(a), type: str(a, "type"), logged, assigneeId: resolveAssignee(clearableStr(a, "assignee"), people, userId) });
+      const { status, ...fields } = taskFields(a);
+      const st = status === undefined ? {} : statusFields(status, status === null ? [] : await statusesOfNode(c, nodeId));
+      const patch = defined({ ...fields, ...st, type: str(a, "type"), logged, assigneeId: resolveAssignee(clearableStr(a, "assignee"), people, userId) });
       if (Object.keys(patch).length === 0) throw new ToolError("没有要改的字段");
       await ctx.runMutation(api.nodes.update, { apiToken, nodeId, ...patch });
       return { ok: true };

@@ -12,6 +12,10 @@ msgstr ""
 msgid " 等 {0} 项"
 msgstr " 等 {0} 项"
 
+#: src/features/tasks/RepeatPicker.tsx
+msgid "、"
+msgstr "、"
+
 #: src/features/offline/OfflineApp.tsx
 msgid "· {pending} 个任务的修改等联网后同步"
 msgstr "· {pending} 个任务的修改等联网后同步"
@@ -57,6 +61,11 @@ msgstr "{0} 处离线期间别人改过，保留了服务器上的值。"
 msgid "{0} 没有完成的任务，跑的话什么都不写。"
 msgstr "{0} 没有完成的任务，跑的话什么都不写。"
 
+#. placeholder {0}: ctx.wsName[task.workspaceId]
+#: src/features/tasks/TasksView.tsx
+msgid "{0} 的领域"
+msgstr "{0} 的领域"
+
 #. placeholder {0}: c.title
 #. placeholder {0}: p.title
 #: src/features/tasks/TasksView.tsx
@@ -86,6 +95,16 @@ msgstr "{unscheduled} 项没排期"
 #: src/features/tasks/Timeline.tsx
 msgid "{unscheduled} 项没排期：点一下那一行的时间线就排在那天"
 msgstr "{unscheduled} 项没排期：点一下那一行的时间线就排在那天"
+
+#. placeholder {0}: option.title
+#: src/features/tasks/TasksView.tsx
+msgid "{used} 个任务上的「{0}」会去掉。挂在它下面的内容会上移一层，不会删掉。"
+msgstr "{used} 个任务上的「{0}」会去掉。挂在它下面的内容会上移一层，不会删掉。"
+
+#. placeholder {0}: statusLabel(option.base)
+#: src/features/tasks/TasksView.tsx
+msgid "{used} 个任务会变回「{0}」。"
+msgstr "{used} 个任务会变回「{0}」。"
 
 #: src/features/activity/ActivityView.tsx
 msgid "{who} 修改了 {what}"
@@ -167,9 +186,21 @@ msgstr "AI 待办"
 msgid "Tab 加子节点 · Enter 加同级 · 双击改名 · 拖到另一个节点上 = 移过去 · Delete 删除"
 msgstr "Tab 加子节点 · Enter 加同级 · 双击改名 · 拖到另一个节点上 = 移过去 · Delete 删除"
 
+#: src/features/tasks/RepeatPicker.tsx
+msgid "一"
+msgstr "一"
+
+#: src/features/members/MembersView.tsx
+msgid "一个 emoji 或一两个字；空着就用名字的第一个字。"
+msgstr "一个 emoji 或一两个字；空着就用名字的第一个字。"
+
 #: src/features/automations/AutomationsView.tsx
 msgid "一个都不勾 = 你能看到的全部空间。"
 msgstr "一个都不勾 = 你能看到的全部空间。"
+
+#: src/features/tasks/RepeatPicker.tsx
+msgid "三"
+msgstr "三"
 
 #: src/features/tasks/TasksView.tsx
 msgid "上一层"
@@ -281,6 +312,10 @@ msgstr "不能连到它自己。"
 msgid "不计算"
 msgstr "不计算"
 
+#: src/features/tasks/RepeatPicker.tsx
+msgid "不重复"
+msgstr "不重复"
+
 #: src/features/auth/ChangePassword.tsx
 msgid "两次输入的新密码不一样"
 msgstr "两次输入的新密码不一样"
@@ -292,6 +327,14 @@ msgstr "为空"
 #: src/features/tasks/TasksView.tsx
 msgid "主"
 msgstr "主"
+
+#: src/features/tasks/RepeatPicker.tsx
+msgid "二"
+msgstr "二"
+
+#: src/features/tasks/RepeatPicker.tsx
+msgid "五"
+msgstr "五"
 
 #: src/features/tasks/TasksView.tsx
 msgid "人员"
@@ -451,6 +494,10 @@ msgstr "全部满足"
 msgid "全部空间"
 msgstr "全部空间"
 
+#: src/features/tasks/RepeatPicker.tsx
+msgid "六"
+msgstr "六"
+
 #: src/features/notes/NoteDrawer.tsx
 #: src/features/offline/OfflineSync.tsx
 #: src/features/tasks/TaskDetailView.tsx
@@ -471,6 +518,11 @@ msgstr "内容太长了。"
 #: src/features/tasks/TasksView.tsx
 msgid "内置属性"
 msgstr "内置属性"
+
+#. placeholder {0}: statusLabel(option.base)
+#: src/features/tasks/TasksView.tsx
+msgid "内置状态，系统按「{0}」算。"
+msgstr "内置状态，系统按「{0}」算。"
 
 #: src/features/tasks/TasksView.tsx
 msgid "再点一次：复制、删除"
@@ -543,6 +595,10 @@ msgstr "写进我的 Google 日历"
 msgid "冻结到这一列"
 msgstr "冻结到这一列"
 
+#: src/features/members/MembersView.tsx
+msgid "几个空间的任务放在一起时，标题前面会有这个标记。"
+msgstr "几个空间的任务放在一起时，标题前面会有这个标记。"
+
 #: src/features/automations/AutomationsView.tsx
 msgid "几点跑"
 msgstr "几点跑"
@@ -556,6 +612,11 @@ msgstr "出错了"
 msgid "分组"
 msgstr "分组"
 
+#. placeholder {0}: ws.name
+#: src/features/tasks/TasksView.tsx
+msgid "切换空间（当前：{0}）"
+msgstr "切换空间（当前：{0}）"
+
 #: src/features/tasks/TasksView.tsx
 msgid "创建属性副本"
 msgstr "创建属性副本"
@@ -564,12 +625,18 @@ msgstr "创建属性副本"
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/BulkBar.tsx
 #: src/features/tasks/TaskDetailView.tsx
+#: src/features/tasks/TasksView.tsx
 msgid "删除"
 msgstr "删除"
 
 #: src/features/tasks/BulkBar.tsx
 msgid "删除（可以撤销）"
 msgstr "删除（可以撤销）"
+
+#. placeholder {0}: look.label
+#: src/features/tasks/TasksView.tsx
+msgid "删除「{0}」？"
+msgstr "删除「{0}」？"
 
 #. placeholder {0}: ws.name
 #: src/features/members/MembersView.tsx
@@ -665,6 +732,10 @@ msgstr "刷新"
 #: src/features/automations/AutomationsView.tsx
 msgid "前一天"
 msgstr "前一天"
+
+#: src/features/tasks/TasksView.tsx
+msgid "加一个状态"
+msgstr "加一个状态"
 
 #: src/features/graph/DepsView.tsx
 msgid "加任务…"
@@ -863,6 +934,14 @@ msgstr "否"
 msgid "周"
 msgstr "周"
 
+#: src/features/tasks/RepeatPicker.tsx
+msgid "周末"
+msgstr "周末"
+
+#: src/features/tasks/RepeatPicker.tsx
+msgid "四"
+msgstr "四"
+
 #: src/features/tasks/Timeline.tsx
 msgid "回到今天"
 msgstr "回到今天"
@@ -874,6 +953,10 @@ msgstr "回车建好；现在只有你能看到，去「空间与成员」邀请
 #: src/features/home/AppNav.tsx
 msgid "图"
 msgstr "图"
+
+#: src/features/members/MembersView.tsx
+msgid "图标"
+msgstr "图标"
 
 #: src/features/graph/StyleMenu.tsx
 msgid "图的样式"
@@ -890,6 +973,11 @@ msgstr "圆角"
 #: src/features/tasks/ViewEditor.tsx
 msgid "在…之内"
 msgstr "在…之内"
+
+#. placeholder {0}: statusGroupLabel(g)
+#: src/features/tasks/TasksView.tsx
+msgid "在「{0}」里加一个状态"
+msgstr "在「{0}」里加一个状态"
 
 #: src/features/tasks/TasksView.tsx
 msgid "在右侧插入"
@@ -1111,6 +1199,10 @@ msgstr "属性建在哪个空间（只有这个空间的成员看得到）"
 msgid "嵌套：折叠在上一层下面"
 msgstr "嵌套：折叠在上一层下面"
 
+#: src/features/tasks/RepeatPicker.tsx
+msgid "工作日"
+msgstr "工作日"
+
 #: src/features/settings/SettingsPage.tsx
 msgid "已保存。任务表的负责人、看板分组里都用这个名字，所有空间一起改。"
 msgstr "已保存。任务表的负责人、看板分组里都用这个名字，所有空间一起改。"
@@ -1183,6 +1275,11 @@ msgstr "已删除「{title}」"
 msgid "已删除属性「{label}」"
 msgstr "已删除属性「{label}」"
 
+#. placeholder {0}: look.label
+#: src/features/tasks/TasksView.tsx
+msgid "已删除状态「{0}」"
+msgstr "已删除状态「{0}」"
+
 #: src/features/tasks/ViewEditor.tsx
 msgid "已删除的属性"
 msgstr "已删除的属性"
@@ -1207,6 +1304,11 @@ msgstr "已删除空间「{name}」。"
 #: src/features/graph/DepsView.tsx
 msgid "已删除连线"
 msgstr "已删除连线"
+
+#. placeholder {0}: o.title
+#: src/features/tasks/TasksView.tsx
+msgid "已删除领域「{0}」"
+msgstr "已删除领域「{0}」"
 
 #: src/features/members/MembersView.tsx
 msgid "已加入"
@@ -1267,6 +1369,16 @@ msgstr "已恢复空间「{0}」。"
 msgid "已恢复默认排序和分组"
 msgstr "已恢复默认排序和分组"
 
+#. placeholder {0}: next ?? statusLabel(option.base)
+#: src/features/tasks/TasksView.tsx
+msgid "已把状态改名为「{0}」"
+msgstr "已把状态改名为「{0}」"
+
+#. placeholder {0}: patch.title
+#: src/features/tasks/TasksView.tsx
+msgid "已把领域改名为「{0}」"
+msgstr "已把领域改名为「{0}」"
+
 #. placeholder {0}: columnLabel(col)
 #: src/features/tasks/TasksView.tsx
 msgid "已按「{0}」排序"
@@ -1276,6 +1388,10 @@ msgstr "已按「{0}」排序"
 msgid "已插入属性"
 msgstr "已插入属性"
 
+#: src/features/tasks/TasksView.tsx
+msgid "已收起 {archivedCount} 个完成超过 7 天的任务 · 在「已完成」里查看"
+msgstr "已收起 {archivedCount} 个完成超过 7 天的任务 · 在「已完成」里查看"
+
 #. placeholder {0}: v || COLUMN_META[col].label()
 #: src/features/tasks/TasksView.tsx
 msgid "已改名为「{0}」"
@@ -1284,6 +1400,20 @@ msgstr "已改名为「{0}」"
 #: src/features/tasks/TasksView.tsx
 msgid "已改名为「{v}」"
 msgstr "已改名为「{v}」"
+
+#. placeholder {0}: look.label
+#: src/features/tasks/TasksView.tsx
+msgid "已改状态「{0}」的颜色"
+msgstr "已改状态「{0}」的颜色"
+
+#. placeholder {0}: o.title
+#: src/features/tasks/TasksView.tsx
+msgid "已改领域「{0}」的颜色"
+msgstr "已改领域「{0}」的颜色"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已新建状态「{name}」"
+msgstr "已新建状态「{name}」"
 
 #. placeholder {0}: v.name
 #: src/features/tasks/TasksView.tsx
@@ -1298,6 +1428,11 @@ msgstr "已新建空间「{name}」。现在只有你能看到，可以在下面
 msgid "已是最新版本"
 msgstr "已是最新版本"
 
+#. placeholder {0}: look.label
+#: src/features/tasks/TasksView.tsx
+msgid "已显示状态「{0}」"
+msgstr "已显示状态「{0}」"
+
 #: src/features/tasks/TasksView.tsx
 msgid "已显示隐藏的列"
 msgstr "已显示隐藏的列"
@@ -1305,6 +1440,10 @@ msgstr "已显示隐藏的列"
 #: src/features/tasks/TasksView.tsx
 msgid "已更改「{name}」的类型"
 msgstr "已更改「{name}」的类型"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已移到「{nextName}」"
+msgstr "已移到「{nextName}」"
 
 #: src/features/graph/MindMapView.tsx
 msgid "已移到「{title}」下面"
@@ -1328,6 +1467,14 @@ msgid "已调整列顺序"
 msgstr "已调整列顺序"
 
 #: src/features/tasks/TasksView.tsx
+msgid "已调整状态的顺序"
+msgstr "已调整状态的顺序"
+
+#: src/features/tasks/TasksView.tsx
+msgid "已调整领域的顺序"
+msgstr "已调整领域的顺序"
+
+#: src/features/tasks/TasksView.tsx
 msgid "已过截止日"
 msgstr "已过截止日"
 
@@ -1347,6 +1494,11 @@ msgstr "已邀请，等对方注册"
 #: src/features/tasks/TasksView.tsx
 msgid "已隐藏「{0}」"
 msgstr "已隐藏「{0}」"
+
+#. placeholder {0}: look.label
+#: src/features/tasks/TasksView.tsx
+msgid "已隐藏状态「{0}」"
+msgstr "已隐藏状态「{0}」"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "布局"
@@ -1510,12 +1662,21 @@ msgid "拖动换层"
 msgstr "拖动换层"
 
 #: src/features/tasks/TasksView.tsx
+msgid "拖动换顺序"
+msgstr "拖动换顺序"
+
+#: src/features/tasks/TasksView.tsx
 msgid "拖动调整列宽，双击恢复默认"
 msgstr "拖动调整列宽，双击恢复默认"
 
 #: src/features/graph/DepsView.tsx
 msgid "拖线表示"
 msgstr "拖线表示"
+
+#. placeholder {0}: option.title
+#: src/features/tasks/TasksView.tsx
+msgid "挂在「{0}」下面的内容会上移一层，不会删掉。"
+msgstr "挂在「{0}」下面的内容会上移一层，不会删掉。"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "指定日期"
@@ -1641,6 +1802,10 @@ msgstr "改登录密码，至少 8 位。要输入现在的密码。"
 msgid "改空间名"
 msgstr "改空间名"
 
+#: src/features/members/MembersView.tsx
+msgid "改空间的标记"
+msgstr "改空间的标记"
+
 #: src/features/outline/OutlineView.tsx
 msgid "放大到这一项"
 msgstr "放大到这一项"
@@ -1724,6 +1889,14 @@ msgid "新建领域「{q}」"
 msgstr "新建领域「{q}」"
 
 #: src/features/tasks/TasksView.tsx
+msgid "新状态的名字"
+msgstr "新状态的名字"
+
+#: src/features/tasks/TasksView.tsx
+msgid "新状态的名字，如：待验证"
+msgstr "新状态的名字，如：待验证"
+
+#: src/features/tasks/TasksView.tsx
 msgid "新视图"
 msgstr "新视图"
 
@@ -1770,6 +1943,10 @@ msgstr "无标题"
 #: src/features/outline/OutlineView.tsx
 msgid "无状态"
 msgstr "无状态"
+
+#: src/features/tasks/RepeatPicker.tsx
+msgid "日"
+msgstr "日"
 
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -2000,6 +2177,14 @@ msgstr "检查更新"
 msgid "检查过了：有新版本会自动换上；没有动静就是已经是最新的。"
 msgstr "检查过了：有新版本会自动换上；没有动静就是已经是最新的。"
 
+#: src/features/tasks/tagColor.ts
+msgid "棕色"
+msgstr "棕色"
+
+#: src/features/tasks/tagColor.ts
+msgid "橙色"
+msgstr "橙色"
+
 #: src/features/tasks/TasksView.tsx
 msgid "欧元"
 msgstr "欧元"
@@ -2046,6 +2231,14 @@ msgstr "每个人的自动任务只能写进自己账号的日历。关着只生
 msgid "每个空间至少要留一个所有者。"
 msgstr "每个空间至少要留一个所有者。"
 
+#: src/features/tasks/RepeatPicker.tsx
+msgid "每周{list}"
+msgstr "每周{list}"
+
+#: src/features/tasks/RepeatPicker.tsx
+msgid "每天"
+msgstr "每天"
+
 #: src/features/automations/AutomationsView.tsx
 msgid "每天 {time}（{tz}）· 总结前一天"
 msgstr "每天 {time}（{tz}）· 总结前一天"
@@ -2057,6 +2250,10 @@ msgstr "每天 {time}（{tz}）· 总结当天"
 #: src/features/automations/AutomationsSection.tsx
 msgid "每日总结写进日历"
 msgstr "每日总结写进日历"
+
+#: src/features/tasks/TasksView.tsx
+msgid "每组至少留一个状态"
+msgstr "每组至少留一个状态"
 
 #: src/features/tasks/TasksView.tsx
 msgid "求和"
@@ -2152,6 +2349,10 @@ msgstr "清空"
 msgid "清空状态"
 msgstr "清空状态"
 
+#: src/features/tasks/tagColor.ts
+msgid "灰色"
+msgstr "灰色"
+
 #: src/features/tasks/FilterBar.tsx
 msgid "点一下切换：全部满足 / 任一满足"
 msgstr "点一下切换：全部满足 / 任一满足"
@@ -2179,6 +2380,10 @@ msgstr "版本"
 #: src/features/tasks/ViewEditor.tsx
 msgid "状态"
 msgstr "状态"
+
+#: src/features/tasks/TasksView.tsx
+msgid "状态的名字"
+msgstr "状态的名字"
 
 #: src/features/auth/ChangeEmail.tsx
 msgid "现在是 {current}。改完之后用新邮箱登录，各个空间里也都换成新邮箱。请仔细核对，暂时不会发确认信。"
@@ -2355,6 +2560,10 @@ msgstr "空间已经太多了，先整理一下再建。"
 msgid "空间的最上层不能移动或删除。"
 msgstr "空间的最上层不能移动或删除。"
 
+#: src/features/members/MembersView.tsx
+msgid "空间的图标"
+msgstr "空间的图标"
+
 #: src/features/notes/NoteDrawer.tsx
 #: src/features/outline/OutlineView.tsx
 #: src/features/tasks/TaskDetailView.tsx
@@ -2406,6 +2615,23 @@ msgstr "筛选（新建视图）"
 msgid "类型"
 msgstr "类型"
 
+#: src/features/tasks/tagColor.ts
+msgid "粉色"
+msgstr "粉色"
+
+#. placeholder {0}: statusLabel(option.base)
+#: src/features/tasks/TasksView.tsx
+msgid "系统把它当作「{0}」（今日、进度、完成日期都按这个算）。"
+msgstr "系统把它当作「{0}」（今日、进度、完成日期都按这个算）。"
+
+#: src/features/tasks/tagColor.ts
+msgid "红色"
+msgstr "红色"
+
+#: src/features/tasks/tagColor.ts
+msgid "紫色"
+msgstr "紫色"
+
 #. placeholder {0}: changed.length
 #. placeholder {1}: area.title
 #: src/features/tasks/TasksView.tsx
@@ -2416,9 +2642,18 @@ msgstr "给 {0} 个任务加上了「{1}」"
 msgid "给每一层起个名字（只有你看得到）"
 msgstr "给每一层起个名字（只有你看得到）"
 
+#: src/features/tasks/tagColor.ts
+msgid "绿色"
+msgstr "绿色"
+
 #: src/features/tasks/TasksView.tsx
 msgid "编辑属性"
 msgstr "编辑属性"
+
+#. placeholder {0}: statusLook(ctx, ws, o.id).label
+#: src/features/tasks/TasksView.tsx
+msgid "编辑状态 {0}"
+msgstr "编辑状态 {0}"
 
 #: src/features/tasks/TasksView.tsx
 #: src/features/tasks/ViewEditor.tsx
@@ -2428,6 +2663,11 @@ msgstr "编辑视图"
 #: src/features/tasks/TasksView.tsx
 msgid "编辑选项"
 msgstr "编辑选项"
+
+#. placeholder {0}: o.title
+#: src/features/tasks/TasksView.tsx
+msgid "编辑领域 {0}"
+msgstr "编辑领域 {0}"
 
 #: src/features/tasks/Timeline.tsx
 msgid "缩放"
@@ -2465,6 +2705,10 @@ msgstr "自动排版"
 #: src/features/members/MembersView.tsx
 msgid "至少要留一个空间。"
 msgstr "至少要留一个空间。"
+
+#: src/features/tasks/tagColor.ts
+msgid "蓝色"
+msgstr "蓝色"
 
 #: src/features/tasks/ViewEditor.tsx
 msgid "表格"
@@ -2678,6 +2922,10 @@ msgstr "这个邮箱已经有人在用了"
 msgid "这些任务所在的空间里还没有领域。"
 msgstr "这些任务所在的空间里还没有领域。"
 
+#: src/features/tasks/RepeatPicker.tsx
+msgid "这几天自动回到「待开始」"
+msgstr "这几天自动回到「待开始」"
+
 #: src/features/automations/AutomationsView.tsx
 msgid "这天没有完成的任务"
 msgstr "这天没有完成的任务"
@@ -2743,6 +2991,15 @@ msgid "适应窗口"
 msgstr "适应窗口"
 
 #: src/features/tasks/TasksView.tsx
+msgid "选择或新建一个领域"
+msgstr "选择或新建一个领域"
+
+#. placeholder {0}: targetWs.name
+#: src/features/tasks/TasksView.tsx
+msgid "选择空间（当前：{0}）"
+msgstr "选择空间（当前：{0}）"
+
+#: src/features/tasks/TasksView.tsx
 msgid "选择类型"
 msgstr "选择类型"
 
@@ -2775,6 +3032,24 @@ msgstr "邮箱格式不对"
 msgid "邮箱格式不对。"
 msgstr "邮箱格式不对。"
 
+#: src/features/activity/ActivityView.tsx
+#: src/features/tasks/RepeatPicker.tsx
+#: src/features/tasks/TasksView.tsx
+msgid "重复"
+msgstr "重复"
+
+#: src/features/tasks/RepeatPicker.tsx
+msgid "重复：{label}"
+msgstr "重复：{label}"
+
+#: src/features/tasks/RepeatPicker.tsx
+msgid "重复的日子"
+msgstr "重复的日子"
+
+#: src/features/tasks/TasksView.tsx
+msgid "重新显示"
+msgstr "重新显示"
+
 #: src/features/tasks/TasksView.tsx
 msgid "链接"
 msgstr "链接"
@@ -2792,8 +3067,17 @@ msgid "隐藏"
 msgstr "隐藏"
 
 #: src/features/tasks/TasksView.tsx
+msgid "隐藏（已经用着的不受影响）"
+msgstr "隐藏（已经用着的不受影响）"
+
+#: src/features/tasks/TasksView.tsx
 msgid "隐藏的属性"
 msgstr "隐藏的属性"
+
+#. placeholder {0}: hidden.length
+#: src/features/tasks/TasksView.tsx
+msgid "隐藏的状态 {0}"
+msgstr "隐藏的状态 {0}"
 
 #: src/features/home/AppNav.tsx
 msgid "页面"
@@ -2829,6 +3113,20 @@ msgstr "预览哪一天"
 msgid "领域"
 msgstr "领域"
 
+#: src/features/tasks/TasksView.tsx
+msgid "领域的名字"
+msgstr "领域的名字"
+
+#: src/features/members/MembersView.tsx
+#: src/features/tasks/TasksView.tsx
+msgid "颜色"
+msgstr "颜色"
+
+#: src/features/tasks/tagColor.ts
+msgid "黄色"
+msgstr "黄色"
+
+#: src/features/tasks/tagColor.ts
 #: src/features/tasks/TasksView.tsx
 msgid "默认"
 msgstr "默认"

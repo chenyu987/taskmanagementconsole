@@ -4,7 +4,8 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { viewerForUserId } from "./lib/access";
 import { logUpdate } from "./lib/activity";
-import { completedOn, ownerEmail, summarize } from "./lib/automation";
+import { composeAiSummary, geminiConfig, geminiSummary } from "./lib/aiSummary";
+import { NO_ASSIGNEE, SOURCE, completedOn, ownerEmail, summarize } from "./lib/automation";
 import { serviceAccount, upsertAllDayEvent } from "./lib/googleCalendar";
 import { nextRunAt, summaryDate } from "./lib/schedule";
 
@@ -55,11 +56,28 @@ export const collect = internalQuery({
       .sort((x, y) => y.startedAt - x.startedAt)[0]?.eventId;
     // 写进主人现在的登录邮箱的日历（就算设置里存的是改邮箱之前的地址，也不会写到别人那里）
     const calendarId = a.config.calendarId ? ((await ownerEmail(ctx, a.ownerId)) ?? undefined) : undefined;
-    return { date: run.date, calendarId, taskIds: tasks.map((t) => t._id), eventId, ...summarize(a, tasks) };
+    return {
+      date: run.date,
+      calendarId,
+      taskIds: tasks.map((t) => t._id),
+      eventId,
+      prefix: a.config.titlePrefix,
+      tasks: tasks.map((t) => ({ title: t.title, person: t.person })),
+      ...summarize(a, tasks),
+    };
   },
 });
 
-type Job = { date: string; calendarId?: string; taskIds: Id<"nodes">[]; eventId?: string; title: string; description: string };
+type Job = {
+  date: string;
+  calendarId?: string;
+  taskIds: Id<"nodes">[];
+  eventId?: string;
+  prefix: string;
+  tasks: { title: string; person: string | null }[];
+  title: string;
+  description: string;
+};
 
 export const finish = internalMutation({
   args: {
@@ -97,14 +115,26 @@ export const execute = internalAction({
       await ctx.runMutation(internal.automationRuns.finish, { runId, ...r });
     };
     try {
-      const job: Job | null = await ctx.runQuery(internal.automationRuns.collect, { runId });
-      if (!job) return;
-      if (job.taskIds.length === 0) return await done({ code: "NO_TASKS" });
+      const collected: Job | null = await ctx.runQuery(internal.automationRuns.collect, { runId });
+      if (!collected) return;
+      if (collected.taskIds.length === 0) return await done({ code: "NO_TASKS" });
+      // 配了 GEMINI_API_KEY 就让 Gemini 写一句话总结；失败了用截短的标题，照样写日历（detail 里记下原因）
+      let job = collected;
+      let aiNote: string | undefined;
+      const gemini = geminiConfig();
+      if (gemini) {
+        try {
+          const ai = await geminiSummary(gemini, job.tasks, NO_ASSIGNEE);
+          job = { ...job, ...composeAiSummary(ai, job.tasks, { prefix: job.prefix, noAssignee: NO_ASSIGNEE, source: SOURCE }) };
+        } catch (e) {
+          aiNote = `AI_FALLBACK: ${String(e).slice(0, 400)}`;
+        }
+      }
       const sa = serviceAccount();
       if (!sa || !job.calendarId) return await done({ code: "NO_CALENDAR", title: job.title, taskIds: [] });
       try {
         const eventId = await upsertAllDayEvent(sa, job.calendarId, job.eventId, job);
-        await done({ code: "OK", taskIds: job.taskIds, eventId, title: job.title });
+        await done({ code: "OK", detail: aiNote, taskIds: job.taskIds, eventId, title: job.title });
       } catch (e) {
         await done({ code: "CALENDAR_ERROR", detail: String(e).slice(0, 500), title: job.title });
       }

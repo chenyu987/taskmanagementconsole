@@ -1,4 +1,5 @@
 import type { Status } from "@/features/outline/tree";
+import { statusRankOf } from "./statusOptions";
 import { inSpaces } from "../../lib/currentSpace";
 import { compareProp, isPropKey, propGroupKey, propGroupOrder, propIdOf, type PropDefs, type PropKey } from "./properties";
 
@@ -23,11 +24,17 @@ export type Task = {
   workspaceId: string;
   /** 没设状态的任务（type = task）没有 */
   status?: Status;
+  /** 新加的状态（如「待验证」，statusOptions.ts）：status 是它挂的内置状态 */
+  statusOption?: string;
   assigneeId?: string;
   priority?: Priority;
   startDate?: string;
   dueDate?: string;
   completedAt?: number;
+  /** 完成超过 7 天、已被每天的 cron 收起（convex/archive.ts）：只有 keepArchived 的预设视图和看已完成的命名视图列出 */
+  archived?: boolean;
+  /** 重复任务：一周里哪几天重置成待开始（"1,3,5"，0 = 周日；convex/lib/repeat.ts、RepeatPicker.tsx） */
+  repeat?: string;
   estimatedHours?: number;
   actualHours?: number;
   /** 已写入日历（Notion 的 Logged） */
@@ -106,6 +113,8 @@ export type Preset = {
   group: GroupBy;
   /** 看板的子分组（每一列里再按它分段） */
   subGroup?: GroupBy;
+  /** 也列出已收起的（完成超过 7 天的）任务；其他预设视图不列（LYC 2026-12-11） */
+  keepArchived?: true;
 };
 
 const open = (t: Task) => t.status !== "done" && t.status !== "cancelled";
@@ -120,7 +129,7 @@ export const PRESETS: Preset[] = [
   // 时间线（甘特图，LYC 2026-12-03）：没完成的任务按开始日排，没排期的在最后
   { id: "timeline", kind: "timeline", filter: open, sort: ["startDate", "dueDate"], group: "none" },
   // 日历（阶段 6）：全部任务按截止日放进月历，同一天里按状态、优先级排
-  { id: "calendar", kind: "calendar", filter: () => true, sort: ["status", "priority"], group: "none" },
+  { id: "calendar", kind: "calendar", filter: () => true, sort: ["status", "priority"], group: "none", keepArchived: true },
   { id: "ai", kind: "table", filter: (t) => t.assigneeId === AI_ASSIGNEE && open(t), sort: ["priority", "dueDate"], group: "none" },
   {
     id: "done",
@@ -128,9 +137,11 @@ export const PRESETS: Preset[] = [
     filter: (t) => t.status === "done",
     sort: ["recent"],
     group: "none",
+    // 收起的任务都在这里（LYC 2026-12-11）
+    keepArchived: true,
   },
   // 待写日历（Notion 的「📅 待写日历」）：做完了、还没写进日历（Logged）的
-  { id: "unlogged", kind: "table", filter: (t) => t.status === "done" && !t.logged, sort: ["recent"], group: "none" },
+  { id: "unlogged", kind: "table", filter: (t) => t.status === "done" && !t.logged, sort: ["recent"], group: "none", keepArchived: true },
   {
     id: "deps",
     kind: "table",
@@ -257,7 +268,7 @@ export function groupKey(t: Task, by: GroupBy, defs?: PropDefs, today: string = 
     case "assignee":
       return t.assigneeId ?? "";
     case "status":
-      return t.status ?? "";
+      return t.statusOption ?? t.status ?? "";
     case "workspace":
       return t.workspaceId;
     case "priority":
@@ -293,9 +304,12 @@ export function groupTasks(tasks: readonly Task[], by: GroupBy, order?: readonly
   const def = isPropKey(by) ? defs?.get(propIdOf(by)) : undefined;
   const fixed =
     by === "status" ? STATUS_ORDER : by === "priority" ? PRIORITIES : by === "dueDate" ? DUE_BUCKETS : def ? (propGroupOrder(def) ?? order) : order;
+  // 按状态分组：新加的状态排在它挂的内置状态后面
+  const statusRank = (k: string) => statusRankOf(k, map.get(k)?.[0]?.status, STATUS_ORDER);
   const keys = [...map.keys()].sort((a, b) => {
     if (a === "") return 1;
     if (b === "") return -1;
+    if (by === "status") return statusRank(a) - statusRank(b);
     if (!fixed) return 0;
     const ia = fixed.indexOf(a as never);
     const ib = fixed.indexOf(b as never);
@@ -306,7 +320,9 @@ export function groupTasks(tasks: readonly Task[], by: GroupBy, order?: readonly
 
 /** spaces：勾选的空间（空 / null = 全部） */
 export function applyPreset(tasks: readonly Task[], preset: Preset, spaces: readonly string[] | null, env: PresetEnv = { today: todayString() }): Task[] {
-  const rows = tasks.filter((t) => inSpaces(spaces, t.workspaceId) && preset.filter(t, env));
+  const rows = tasks.filter(
+    (t) => inSpaces(spaces, t.workspaceId) && (preset.keepArchived || !t.archived) && preset.filter(t, env),
+  );
   return sortTasks(rows, preset.sort);
 }
 

@@ -1,3 +1,4 @@
+import { isCustomStatus, type SpaceStatuses } from "./statusOptions";
 import { t as tGlobal } from "@lingui/core/macro";
 import { ResizableDrawer } from "@/components/ResizableDrawer";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -35,6 +36,7 @@ export function ViewEditor({
   people,
   workspaces,
   properties = [],
+  statusOptions,
   onChange,
   onDelete,
   onClose,
@@ -45,6 +47,8 @@ export function ViewEditor({
   workspaces: { _id: string; name: string }[];
   /** 自定义属性：也能用来筛选、排序、分组 */
   properties?: PropertyDef[];
+  /** 各空间新加的状态（也能筛选） */
+  statusOptions?: SpaceStatuses[];
   onChange: (v: SavedView) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -56,7 +60,7 @@ export function ViewEditor({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const choices = useFilterChoices(tasks, people, workspaces, properties);
+  const choices = useFilterChoices(tasks, people, workspaces, properties, statusOptions);
   const defs: PropDefs = useMemo(() => new Map(properties.map((p) => [p._id, p])), [properties]);
 
   const set = (patch: Partial<SavedView>) => onChange({ ...view, ...patch });
@@ -135,7 +139,13 @@ export function ViewEditor({
 export type Choices = Partial<Record<FilterField, { value: string; label: string }[]>>;
 
 /** 单选字段的候选值（项目 / 领域从当前任务里收集）；编辑器和工具栏的条件标签共用 */
-export function useFilterChoices(tasks: Task[], people: Person[], workspaces: { _id: string; name: string }[], properties: PropertyDef[]): Choices {
+export function useFilterChoices(
+  tasks: Task[],
+  people: Person[],
+  workspaces: { _id: string; name: string }[],
+  properties: PropertyDef[],
+  statusOptions?: SpaceStatuses[],
+): Choices {
   return useMemo(() => {
     const uniq = (refs: ({ _id: string; title: string } | null)[]) =>
       [...new Map(refs.filter((r): r is { _id: string; title: string } => !!r).map((r) => [r._id, r.title])).entries()].map(([value, label]) => ({ value, label }));
@@ -160,7 +170,13 @@ export function useFilterChoices(tasks: Task[], people: Person[], workspaces: { 
     );
     return {
       ...propChoices,
-      status: STATUS_ORDER.map((s) => ({ value: s, label: statusLabel(s) })),
+      // 内置状态 + 各空间新加的状态（「待验证」），新加的排在它挂的内置状态后面
+      status: STATUS_ORDER.flatMap((s) => [
+        { value: s, label: statusLabel(s) },
+        ...(statusOptions ?? []).flatMap((sp) =>
+          sp.options.filter((o) => isCustomStatus(o.id) && o.base === s).map((o) => ({ value: o.id, label: o.name ?? o.id })),
+        ),
+      ]),
       assignee: [...people.map((p) => ({ value: p.userId, label: p.name })), { value: AI_ASSIGNEE, label: "AI" }],
       workspace: workspaces.map((w) => ({ value: w._id, label: w.name })),
       area: uniq(tasks.flatMap((x) => x.areas)),
@@ -171,7 +187,7 @@ export function useFilterChoices(tasks: Task[], people: Person[], workspaces: { 
         { value: "false", label: tGlobal`还没写入` },
       ],
     } as Partial<Record<FilterField, { value: string; label: string }[]>>;
-  }, [people, workspaces, tasks, properties]);
+  }, [people, workspaces, tasks, properties, statusOptions]);
 }
 
 /** 分组（看板另有子分组）。分组和子分组的选项一样：内置的 + 能分组的自定义属性 */

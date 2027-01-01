@@ -31,13 +31,50 @@ export function TasksPage() {
     const cur = store.getQuery(api.tasks.list, {});
     if (!cur) return;
     const { nodeId, ...patch } = args;
-    const fields = Object.fromEntries(Object.entries(patch).flatMap(([k, v]) => (k === "today" ? [] : [[k, v ?? undefined]])));
+    const fields = Object.fromEntries(Object.entries(patch).flatMap(([k, v]) => (k === "today" || k === "repeatTz" ? [] : [[k, v ?? undefined]])));
+    // 只改了内置状态：原来的新状态（「待验证」）一起去掉（和服务器一样）
+    if (args.status !== undefined && args.statusOption === undefined) fields.statusOption = undefined;
     // 变成进行中填开始日期、变成完成记完成日期，也立刻显示（src/lib/statusDates.ts）
     store.setQuery(api.tasks.list, {}, cur.map((r) => (r._id === nodeId ? { ...r, ...fields, ...statusDateEffects(r, args) } : r)));
   });
   const create = useMutation(api.nodes.create);
-  // 像 Apple Notes：换上一层、删除、撤销、加 / 删连线都先在表格里生效，服务器在后台确认（src/lib/pending.ts）
+  // 可以编辑的状态（convex/statuses.ts）：改了立刻在选择器和表格里生效
+  const statusOptions = useQuery(api.statuses.list, {});
+  const saveStatuses = useMutation(api.statuses.save).withOptimisticUpdate((store, { workspaceId, options }) => {
+    const cur = store.getQuery(api.statuses.list, {});
+    if (cur) store.setQuery(api.statuses.list, {}, cur.map((x) => (x.workspaceId === workspaceId ? { ...x, options } : x)));
+  });
+  // 像 Apple Notes：换上一层、换空间、删除、撤销、加 / 删连线都先在表格里生效，服务器在后台确认（src/lib/pending.ts）
   const move = useMutation(api.nodes.move).withOptimisticUpdate(moveUpdater);
+  const changeWorkspace = useMutation(api.nodes.changeWorkspace).withOptimisticUpdate((store, { nodeId, workspaceId }) => {
+    const cur = store.getQuery(api.tasks.list, {});
+    const viewer = store.getQuery(api.viewer.me, {});
+    const ppl = store.getQuery(api.tasks.people, {});
+    if (!cur) return;
+    const ws = viewer?.workspaces.find((w) => w._id === workspaceId);
+    const parent = ws?.rootNodeId
+      ? { _id: ws.rootNodeId, title: ws.name, type: "area", status: undefined }
+      : null;
+    store.setQuery(
+      api.tasks.list,
+      {},
+      cur.map((r) => {
+        if (r._id !== nodeId) return r;
+        const p = r.assigneeId && r.assigneeId !== "ai" ? ppl?.find((x) => x.userId === r.assigneeId) : undefined;
+        const assigneeId = p && !p.workspaceIds.includes(workspaceId) ? undefined : r.assigneeId;
+        return {
+          ...r,
+          workspaceId,
+          parentId: ws?.rootNodeId ?? r.parentId,
+          parent: parent ?? r.parent,
+          project: null,
+          depth: 1,
+          assigneeId,
+          props: {},
+        };
+      }),
+    );
+  });
   const convex = useConvex();
   const addDependency = useMutation(api.links.addDependency);
   const addDependencyNow = useMemo(
@@ -60,6 +97,45 @@ export function TasksPage() {
       return o ? [{ _id: o._id, title: o.title }] : [];
     });
     store.setQuery(api.tasks.list, {}, cur.map((r) => (r._id === nodeId ? { ...r, areas, area: areas[0] ?? null } : r)));
+  });
+  // 领域选项的「⋯」菜单（改名 / 颜色 / 删除）和拖动排序：都先在界面上生效
+  const updateArea = useMutation(api.areas.update).withOptimisticUpdate((store, { areaId, title, color }) => {
+    const opts = store.getQuery(api.areas.options, {});
+    if (opts)
+      store.setQuery(
+        api.areas.options,
+        {},
+        opts.map((o) => (o._id === areaId ? { ...o, ...(title !== undefined ? { title: title.trim() } : {}), ...(color !== undefined ? { color: color ?? undefined } : {}) } : o)),
+      );
+    const cur = store.getQuery(api.tasks.list, {});
+    if (cur && title !== undefined) {
+      const rename = <A extends { _id: string; title: string }>(a: A) => (a._id === areaId ? { ...a, title: title.trim() } : a);
+      store.setQuery(api.tasks.list, {}, cur.map((r) => (r.areas.some((a) => a._id === areaId) ? { ...r, areas: r.areas.map(rename), area: r.area && rename(r.area) } : r)));
+    }
+  });
+  const reorderAreas = useMutation(api.areas.reorder).withOptimisticUpdate((store, { workspaceId, ids }) => {
+    const opts = store.getQuery(api.areas.options, {});
+    if (!opts) return;
+    const rank = new Map(ids.map((id, i) => [id as string, i]));
+    const mine = opts.filter((o) => o.workspaceId === workspaceId).sort((a, b) => (rank.get(a._id) ?? 1e9) - (rank.get(b._id) ?? 1e9));
+    let i = 0;
+    store.setQuery(api.areas.options, {}, opts.map((o) => (o.workspaceId === workspaceId ? mine[i++] : o)));
+  });
+  const removeArea = useMutation(api.nodes.remove).withOptimisticUpdate((store, args) => {
+    removeUpdater(store, args);
+    const opts = store.getQuery(api.areas.options, {});
+    if (opts) store.setQuery(api.areas.options, {}, opts.filter((o) => o._id !== args.nodeId));
+    const cur = store.getQuery(api.tasks.list, {});
+    if (cur)
+      store.setQuery(
+        api.tasks.list,
+        {},
+        cur.map((r) => {
+          if (!r.areas.some((a) => a._id === args.nodeId)) return r;
+          const areas = r.areas.filter((a) => a._id !== args.nodeId);
+          return { ...r, areas, area: areas[0] ?? null };
+        }),
+      );
   });
   const removeDependency = useMutation(api.links.remove).withOptimisticUpdate((store, { linkId }) => {
     const cur = store.getQuery(api.tasks.list, {});
@@ -157,7 +233,14 @@ export function TasksPage() {
   const actions: TasksActions = useMemo(
     () => ({
       update: async (id, patch) => {
-        await update(withToday({ nodeId: id as Id<"nodes">, ...patch }));
+        await update(
+          withToday({
+            nodeId: id as Id<"nodes">,
+            ...patch,
+            // 重复任务按这台设备的时区算「那天」（convex/lib/repeat.ts）
+            ...(patch.repeat ? { repeatTz: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}),
+          }),
+        );
       },
       create: async (workspaceId, title, patch, parentId, props) => {
         const ws = workspaces.find((w) => w._id === workspaceId);
@@ -167,7 +250,11 @@ export function TasksPage() {
           title,
           type: "task",
           // 不替 LYC 定状态（LYC 2026-12-03）：只有视图要求时（比如在「Done」视图、按状态分组的某一组里新建）才带上
-          ...(patch.status ? { status: patch.status } : {}),
+          // 新加的状态：同时带上它挂的内置状态（临时行先显示对；服务器也按它算）
+          ...(patch.status || patch.statusOption
+            ? { status: patch.status ?? statusOptions?.find((x) => x.workspaceId === workspaceId)?.options.find((o) => o.id === patch.statusOption)?.base }
+            : {}),
+          ...(patch.statusOption ? { statusOption: patch.statusOption } : {}),
           ...(patch.assigneeId ? { assigneeId: patch.assigneeId } : {}),
           ...(patch.priority ? { priority: patch.priority } : {}),
           ...(patch.status === "in_progress" ? { today: todayString() } : {}),
@@ -186,11 +273,14 @@ export function TasksPage() {
               type: "task",
               workspaceId: ws._id as Id<"workspaces">,
               status: args.status,
+              statusOption: args.statusOption,
               assigneeId: args.assigneeId,
               priority: args.priority,
               startDate: args.today,
               dueDate: undefined,
               completedAt: args.status === "done" ? now : undefined,
+              archived: false,
+              repeat: undefined,
               estimatedHours: undefined,
               actualHours: undefined,
               logged: undefined,
@@ -237,6 +327,9 @@ export function TasksPage() {
       move: async (id, parentId) => {
         move.fire({ nodeId: id as Id<"nodes">, parentId: parentId as Id<"nodes"> });
       },
+      changeWorkspace: async (id, workspaceId) => {
+        await changeWorkspace({ nodeId: id as Id<"nodes">, workspaceId: workspaceId as Id<"workspaces"> });
+      },
       parentOptions: (workspaceId) =>
         convex.query(api.tasks.parentOptions, { workspaceId: workspaceId as Id<"workspaces"> }),
       setAreas: async (id, areaIds) => {
@@ -246,6 +339,28 @@ export function TasksPage() {
         const ws = workspaces.find((w) => w._id === workspaceId);
         if (!ws?.rootNodeId) return null;
         return await create({ parentId: ws.rootNodeId, title, type: "area" });
+      },
+      updateArea: async (id, patch) => {
+        await updateArea({ areaId: id as Id<"nodes">, ...patch });
+      },
+      reorderAreas: async (workspaceId, ids) => {
+        await reorderAreas({ workspaceId: workspaceId as Id<"workspaces">, ids: ids as Id<"nodes">[] });
+      },
+      // 删除领域 = 只删这个节点，下面的内容上移一层；撤销 = 恢复，再把上移了的按原顺序挪回去
+      removeArea: async (id) => {
+        const res = await removeArea({ nodeId: id as Id<"nodes">, children: "lift" });
+        return res.liftedIds;
+      },
+      restoreArea: async (id, lifted) => {
+        await restoreNode({ nodeId: id as Id<"nodes"> });
+        let after: Id<"nodes"> | null = null;
+        for (const kid of lifted) {
+          await move({ nodeId: kid as Id<"nodes">, parentId: id as Id<"nodes">, afterId: after });
+          after = kid as Id<"nodes">;
+        }
+      },
+      saveStatuses: async (workspaceId, options) => {
+        await saveStatuses({ workspaceId: workspaceId as Id<"workspaces">, options });
       },
       setProp: async (nodeId, propertyId, value) => {
         await setProp({ nodeId: nodeId as Id<"nodes">, propertyId: propertyId as Id<"properties">, value });
@@ -270,7 +385,7 @@ export function TasksPage() {
         restoreNodeOptimistic(restoreNode, id);
       },
     }),
-    [update, create, addDependencyNow, removeDependency, addServesNow, move, convex, workspaces, setAreas, setProp, createProperty, updateProperty, duplicateProperty, removeProperty, restoreProperty, removeNode, restoreNode, t],
+    [update, create, saveStatuses, statusOptions, addDependencyNow, removeDependency, addServesNow, move, changeWorkspace, convex, workspaces, setAreas, updateArea, reorderAreas, removeArea, setProp, createProperty, updateProperty, duplicateProperty, removeProperty, restoreProperty, removeNode, restoreNode, t],
   );
 
   return (
@@ -297,6 +412,7 @@ export function TasksPage() {
       onSaveColumnWidths={(widths) => void saveWidths({ widths })}
       layouts={layouts}
       areaOptions={areaOptions}
+      statusOptions={statusOptions}
       properties={properties}
       columnNames={columnNames}
       onSaveColumnNames={(names) => void saveNames({ names })}

@@ -90,6 +90,24 @@ describe("MCP 服务器", () => {
     expect((await call(lycToken, "get_node", { id: "not-an-id" })).error).toMatch(/NOT_FOUND/);
   });
 
+  test("新加的状态：list_spaces 列出来，update_node / create_task 按名字设，list_tasks 返回 status_label", async () => {
+    const { lyc, call, lycToken, ids } = await withTokens();
+    const builtin = (["backlog", "pending", "in_progress", "blocked", "done", "cancelled"] as const).map((id) => ({ id, base: id }));
+    await lyc.mutation(api.statuses.save, { workspaceId: ids.teamWs, options: [...builtin, { id: "s_verify", base: "in_progress", name: "待验证" }] });
+    const spaces = await call(lycToken, "list_spaces");
+    const team = spaces.data.find((w: { name: string }) => w.name === "EverHarvest");
+    expect(team.statuses).toEqual(expect.arrayContaining([{ value: "待验证", name: "待验证", counts_as: "in_progress" }]));
+
+    expect((await call(lycToken, "update_node", { id: ids.teamChild, status: "待验证" })).error).toBeNull();
+    const listed = await call(lycToken, "list_tasks", { space: "EverHarvest" });
+    expect(listed.data.tasks.find((x: { id: string }) => x.id === ids.teamChild)).toMatchObject({ status: "in_progress", status_label: "待验证" });
+
+    const created = await call(lycToken, "create_task", { title: "要验证的", space: "EverHarvest", status: "待验证" });
+    expect(await lyc.query(api.nodes.get, { nodeId: created.data.id })).toMatchObject({ status: "in_progress" });
+    // 私人空间没有这个状态
+    expect((await call(lycToken, "update_node", { id: ids.personalChild, status: "待验证" })).error).toMatch(/status/);
+  });
+
   test("cxuq 的 token 读不到私人内容，也写不进私人节点", async () => {
     const { call, cxuqToken, ids } = await withTokens();
     const privateIds = [ids.personalWs, ids.personalRoot, ids.personalChild];

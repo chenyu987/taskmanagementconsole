@@ -12,6 +12,8 @@ export const me = authedQuery({
         _id: ws._id,
         name: ws.name,
         rootNodeId: ws.rootNodeId,
+        icon: ws.icon,
+        color: ws.color,
         role: ctx.viewer.roles.get(workspaceId)!,
       });
     }

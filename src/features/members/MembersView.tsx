@@ -1,10 +1,16 @@
 import { t as tGlobal } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { cn } from "@/lib/utils";
+import { isEnterKey } from "@/lib/keys";
+import { SpaceMark, spaceGlyph } from "@/components/SpaceMark";
+import { MENU_ITEM, Popover } from "@/features/tasks/Popover";
+import { autoOptionColor, isOptionColor, OPTION_COLOR_TAG, OPTION_COLORS, optionColorLabel, type OptionColor } from "@/features/tasks/tagColor";
 
-export type WorkspaceItem = { _id: string; name: string; role: "owner" | "member" };
+export type WorkspaceItem = { _id: string; name: string; role: "owner" | "member"; icon?: string; color?: string };
+/** 改空间的标记：图标（null = 用名字的第一个字）、颜色（null = 自动） */
+export type SpaceMarkPatch = { icon?: string | null; color?: OptionColor | null };
 export type MemberItem = {
   _id: string;
   email: string;
@@ -59,6 +65,7 @@ export function MembersView({
   onSetRole,
   onCreateSpace,
   onRenameSpace,
+  onSetMark,
   onDeleteSpace,
   deletedSpaces,
   onRestoreSpace,
@@ -75,6 +82,8 @@ export function MembersView({
   /** 新建空间（成功后由外面选中新空间），返回错误文字或 null */
   onCreateSpace: (name: string) => Promise<string | null>;
   onRenameSpace: (name: string) => Promise<string | null>;
+  /** 改选中空间的标记（所有者才有）；不传就只显示 */
+  onSetMark?: (patch: SpaceMarkPatch) => Promise<string | null>;
   /** 删除选中的空间（软删除，所有者才有）；不传就没有这个按钮 */
   onDeleteSpace?: () => Promise<string | null>;
   /** 自己删掉的空间，可以恢复 */
@@ -173,10 +182,11 @@ export function MembersView({
               setNotice(null);
             }}
             className={cn(
-              "transition-colors duration-150",
+              "flex items-center gap-1.5 transition-colors duration-150",
               w._id === selectedId ? "font-medium text-ink" : "text-ink-3 hover:text-ink-2",
             )}
           >
+            <SpaceMark ws={w} />
             {w.name}
           </button>
         ))}
@@ -218,6 +228,7 @@ export function MembersView({
         <div className="mt-6 flex items-center gap-2">
           {renaming === null ? (
             <>
+              <MarkEditor ws={ws} onSave={isOwner && onSetMark ? (patch) => void run(() => onSetMark(patch)) : undefined} />
               <h2 className="text-lg font-semibold text-ink">{ws.name}</h2>
               {isOwner && (
                 <button
@@ -424,5 +435,88 @@ export function MembersView({
         </section>
       )}
     </Outer>
+  );
+}
+
+/**
+ * 空间的标记（LYC 2026-12-10）：几个空间的任务混在一起时放在标题前面。所有者点它改：
+ * 图标（一个 emoji 或 1–2 个字，空着 = 名字的第一个字）和颜色（和领域标签同一套）。
+ */
+function MarkEditor({ ws, onSave }: { ws: WorkspaceItem; onSave?: (patch: SpaceMarkPatch) => void }) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const [icon, setIcon] = useState(ws.icon ?? "");
+  const big = "h-7 min-w-7 text-base";
+  if (!onSave) return <SpaceMark ws={ws} className={big} />;
+  const saveIcon = () => {
+    const v = icon.trim();
+    if (v !== (ws.icon ?? "")) onSave({ icon: v || null });
+  };
+  const current: OptionColor = isOptionColor(ws.color) ? ws.color : autoOptionColor(ws._id);
+  return (
+    <span className="relative flex">
+      <button
+        type="button"
+        aria-label={t`改空间的标记`}
+        title={t`改空间的标记`}
+        aria-expanded={open}
+        onClick={() => {
+          setIcon(ws.icon ?? "");
+          setOpen((v) => !v);
+        }}
+        className="rounded-sm transition-opacity duration-150 hover:opacity-80"
+      >
+        <SpaceMark ws={ws} className={big} />
+      </button>
+      {open && (
+        <Popover
+          onClose={() => {
+            saveIcon();
+            setOpen(false);
+          }}
+        >
+          <p className="px-2 pb-1 pt-1 text-xs text-ink-3">
+            <Trans>几个空间的任务放在一起时，标题前面会有这个标记。</Trans>
+          </p>
+          <label className="flex items-center gap-2 px-2 py-1 text-sm text-ink-2">
+            <Trans>图标</Trans>
+            <input
+              autoFocus
+              value={icon}
+              maxLength={16}
+              placeholder={spaceGlyph({ ...ws, icon: undefined })}
+              aria-label={t`空间的图标`}
+              onChange={(e) => setIcon(e.target.value)}
+              onBlur={saveIcon}
+              onKeyDown={(e) => isEnterKey(e) && e.currentTarget.blur()}
+              className="h-7 w-20 rounded-sm border border-line bg-canvas px-2 text-sm text-ink outline-none placeholder:text-ink-3 focus:border-accent"
+            />
+          </label>
+          <p className="px-2 pb-1 text-xs text-ink-3">
+            <Trans>一个 emoji 或一两个字；空着就用名字的第一个字。</Trans>
+          </p>
+          <div className="my-1 h-px bg-line" />
+          <p className="px-2 pb-0.5 pt-1 text-xs text-ink-3">
+            <Trans>颜色</Trans>
+          </p>
+          {OPTION_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="menuitemradio"
+              aria-checked={current === c}
+              className={MENU_ITEM}
+              onClick={() => onSave({ color: c })}
+            >
+              <span className="flex items-center gap-2">
+                <span className={cn("size-4 shrink-0 rounded-sm ring-1 ring-inset ring-line", OPTION_COLOR_TAG[c])} />
+                {optionColorLabel(c)}
+              </span>
+              {current === c && <Check size={12} className="shrink-0" />}
+            </button>
+          ))}
+        </Popover>
+      )}
+    </span>
   );
 }

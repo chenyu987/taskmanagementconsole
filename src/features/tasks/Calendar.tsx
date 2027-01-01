@@ -2,6 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState, type DragEvent } from "react";
 import { cn } from "@/lib/utils";
+import { TaskSpaceMark } from "@/components/SpaceMark";
 import type { Status, Task } from "./model";
 import { byDay, monthGrid, monthOf, moveToDay, shiftMonth } from "./calendarDates";
 import type { DatePatch } from "./timelineDates";
@@ -90,6 +91,7 @@ export function Calendar({
         )}
       >
         <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", DOT[task.status ?? "none"])} />
+        <TaskSpaceMark workspaceId={task.workspaceId} />
         <span className="truncate">{task.title || t`（无标题）`}</span>
       </button>
     );

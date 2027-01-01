@@ -66,6 +66,24 @@ export default defineSchema({
     createdAt: v.number(),
     // 删除空间（软删除，workspaces.remove）：空间里的节点打上同一个 deletedAt；所有人的 Viewer 里都不再有它
     deletedAt: v.optional(v.number()),
+    // 领域选项的顺序（像 Notion 拖动选项排序，convex/areas.ts 的 reorder）：这个空间里 area 节点的 id；没列到的排在后面
+    areaOrder: v.optional(v.array(v.id("nodes"))),
+    // 空间的标记（LYC 2026-12-10）：几个空间的任务混在一张表里时，标题前面的小图标。icon = 一个 emoji 或 1–2 个字（没设 = 名字的第一个字），
+    // color = 和领域选项同一套颜色名（没设 = 按 id 算）。workspaces.setMark
+    icon: v.optional(v.string()),
+    color: v.optional(v.string()),
+    // 这个空间的状态列表（可编辑的状态，convex/statuses.ts）：内置六个（可改名、颜色、隐藏）+ 新加的（挂在一个内置状态上）。没设 = 默认
+    statusOptions: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          base: nodeStatus,
+          name: v.optional(v.string()),
+          color: v.optional(v.string()),
+          hidden: v.optional(v.boolean()),
+        }),
+      ),
+    ),
   }),
 
   /**
@@ -131,6 +149,8 @@ export default defineSchema({
     sortKey: v.string(),
     workspaceId: v.id("workspaces"),
     status: v.optional(nodeStatus),
+    // 新加的状态（如「待验证」，convex/statuses.ts）：status 是它挂的内置状态，这里是它的 id；没有 = 就是 status 本身
+    statusOption: v.optional(v.string()),
     // 负责人：成员的用户 id，或 "ai"（交给 AI 做，对应 Notion 的 Assignee = AI）
     assigneeId: v.optional(v.string()),
     startDate: v.optional(v.string()), // "YYYY-MM-DD"
@@ -143,6 +163,16 @@ export default defineSchema({
     // 以下两个时间戳只由服务端写，见 convex/lib/status.ts
     startedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
+    // 收起的时间（LYC 2026-12-11）：完成超过 7 天的任务每天由 convex/archive.ts 收起，「全部任务」等视图不再列出，
+    // 「已完成」里照常有。离开 done 时由 lib/status.ts 清掉
+    archivedAt: v.optional(v.number()),
+    // 重复任务（LYC 2026-12-11）：一周里哪几天重置成「待开始」，"1,3,5"（0 = 周日），见 convex/lib/repeat.ts。
+    // repeatTz = 按哪个时区算「那天」（设的人浏览器的时区），repeatNextAt = 下一次重置的时刻（convex/repeat.ts 的 cron 用），
+    // repeatBy = 谁设的（重置记进变更记录时记成替他做的 AI）
+    repeat: v.optional(v.string()),
+    repeatTz: v.optional(v.string()),
+    repeatNextAt: v.optional(v.number()),
+    repeatBy: v.optional(v.string()),
     // 进度汇总缓存（子孙中有 status 的节点计数，不含 cancelled）
     rollup: v.optional(v.object({ done: v.number(), total: v.number() })),
     collapsed: v.optional(v.boolean()),
@@ -158,6 +188,8 @@ export default defineSchema({
     areaIds: v.optional(v.array(v.id("nodes"))),
     // 自定义属性的值：{ 属性 id: 值 }。只能是本空间的属性（convex/properties.ts）
     props: v.optional(v.record(v.string(), v.any())),
+    // 标签颜色（领域选项的颜色，像 Notion：default / gray / brown / orange / yellow / green / blue / purple / pink / red）；没设 = 按 id 算
+    color: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -167,6 +199,7 @@ export default defineSchema({
     .index("by_workspace_status", ["workspaceId", "status"])
     .index("by_workspace_completedAt", ["workspaceId", "completedAt"])
     .index("by_workspace_type", ["workspaceId", "type"])
+    .index("by_repeatNextAt", ["repeatNextAt"])
     .index("by_notionPageId", ["notionPageId"])
     .searchIndex("search_title", {
       searchField: "title",

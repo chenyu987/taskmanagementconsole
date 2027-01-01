@@ -7,6 +7,7 @@ import { AI_ASSIGNEE, dayDiff, type Person } from "@/features/tasks/model";
 import { SpacePicker } from "@/features/tasks/SpacePicker";
 import { inSpaces, useCurrentSpaces } from "@/lib/currentSpace";
 import { cn } from "@/lib/utils";
+import { SpaceMark } from "@/components/SpaceMark";
 
 /**
  * 今日视图（默认首页）。只管显示，数据和写操作由 TodayPage / 示例页传入。
@@ -14,7 +15,7 @@ import { cn } from "@/lib/utils";
  */
 export type TodayData = FunctionReturnType<typeof api.today.get>;
 export type TodayTask = TodayData["today"][number];
-type Workspace = { _id: string; name: string };
+type Workspace = { _id: string; name: string; icon?: string; color?: string };
 
 export function TodayView({
   data,
@@ -35,7 +36,11 @@ export function TodayView({
 }) {
   const { t, i18n } = useLingui();
   const [spaces, setSpaces] = useCurrentSpaces(workspaces);
-  const spaceIndex = new Map(workspaces.map((w, i) => [w._id, i]));
+  // 空间的标记（和任务表同一个，LYC 2026-12-10）
+  const markOf = (id: string) => {
+    const w = workspaces.find((x) => x._id === id);
+    return w ? <SpaceMark ws={w} /> : null;
+  };
   const spaceName = (id: string) => workspaces.find((w) => w._id === id)?.name ?? "";
 
   const pick = <T extends { workspaceId: string }>(items: readonly T[] = []) =>
@@ -59,7 +64,7 @@ export function TodayView({
       late={late}
       today={today}
       space={spaceName(task.workspaceId)}
-      spaceTone={spaceIndex.get(task.workspaceId) ?? 0}
+      mark={markOf(task.workspaceId)}
       assignee={assigneeLabel(task.assigneeId, meId, people)}
       onToggle={() => onToggleDone(task)}
     />
@@ -128,7 +133,7 @@ export function TodayView({
                   key={p._id}
                   project={p}
                   space={spaceName(p.workspaceId)}
-                  spaceTone={spaceIndex.get(p.workspaceId) ?? 0}
+                  mark={markOf(p.workspaceId)}
                 />
               ))}
             </Section>
@@ -168,10 +173,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** 空间圆点：第一个空间用主色，其余用灰，只用来区分，不表达含义 */
-function SpacePath({ space, tone, crumbs }: { space: string; tone: number; crumbs: readonly string[] }) {
+function SpacePath({ space, mark, crumbs }: { space: string; mark: ReactNode; crumbs: readonly string[] }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-3">
-      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", tone === 0 ? "bg-accent" : "bg-ink-3")} />
+      {mark}
       <span className="truncate">{[space, ...crumbs].join(" › ")}</span>
     </span>
   );
@@ -190,7 +195,7 @@ function TaskRow({
   late,
   today,
   space,
-  spaceTone,
+  mark,
   assignee,
   onToggle,
 }: {
@@ -198,7 +203,7 @@ function TaskRow({
   late: boolean;
   today: string;
   space: string;
-  spaceTone: number;
+  mark: ReactNode;
   assignee: string | null;
   onToggle: () => void;
 }) {
@@ -212,7 +217,7 @@ function TaskRow({
       </span>
       <div className="min-w-0 flex-1">
         <p className={cn("text-base leading-6", done ? "text-ink-2" : "text-ink")}>{task.title}</p>
-        <SpacePath space={space} tone={spaceTone} crumbs={task.crumbs} />
+        <SpacePath space={space} mark={mark} crumbs={task.crumbs} />
       </div>
       <div className="flex shrink-0 items-center gap-3 pt-0.5">
         {assignee && (
@@ -229,11 +234,11 @@ function TaskRow({
 function ProjectRow({
   project,
   space,
-  spaceTone,
+  mark,
 }: {
   project: TodayData["projects"][number];
   space: string;
-  spaceTone: number;
+  mark: ReactNode;
 }) {
   const pct = project.total > 0 ? Math.round((project.done / project.total) * 100) : 0;
   return (
@@ -249,7 +254,7 @@ function ProjectRow({
           </span>
         </div>
         <div className="mt-1">
-          <SpacePath space={space} tone={spaceTone} crumbs={project.crumbs} />
+          <SpacePath space={space} mark={mark} crumbs={project.crumbs} />
         </div>
         <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
           <div className="h-full rounded-full bg-ink transition-[width] duration-200" style={{ width: `${pct}%` }} />

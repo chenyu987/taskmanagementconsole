@@ -50,7 +50,8 @@ describe("Notion 导入（notionImport.importTasks）", () => {
     expect(byTitle("B").sortKey < byTitle("A").sortKey).toBe(true);
     expect(byTitle("B").assigneeId).toBe(`invite:${NEW}`);
     expect(byTitle("B").project?.title).toBe("雪季");
-    expect(byTitle("B").area?._id).toBe(ids.teamRoot);
+    // Area = EverHarvest 的任务直接放在空间根下面；空间的根不算领域
+    expect(byTitle("B").area).toBeNull();
     expect(byTitle("A").dependsOn.map((d) => d.title)).toEqual(["B 任务"]);
     expect(byTitle("投简历")).toMatchObject({ assigneeId: "ai", status: "done" });
     expect(byTitle("投简历").area?.title).toBe("求职");

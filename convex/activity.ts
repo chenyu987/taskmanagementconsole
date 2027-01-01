@@ -59,7 +59,14 @@ async function present(ctx: QueryCtx, viewer: Viewer, row: Row) {
     if (!p || !canAccessWorkspace(viewer, p.workspaceId)) return null;
     detail = { property: p.name };
   } else if (row.action === "update") {
-    detail = { fields: changes as Record<string, { from: unknown; to: unknown }> };
+    const fields = { ...(changes as Record<string, { from: unknown; to: unknown }>) };
+    // 新加的状态记的是 id：读的时候换成这个空间里现在的名字（删掉了的显示成空）
+    if (fields.statusOption) {
+      const ws = await ctx.db.get(row.workspaceId);
+      const name = (id: unknown) => (typeof id === "string" ? (ws?.statusOptions?.find((o) => o.id === id)?.name ?? null) : null);
+      fields.statusOption = { from: name(fields.statusOption.from), to: name(fields.statusOption.to) };
+    }
+    detail = { fields };
   }
 
   return {

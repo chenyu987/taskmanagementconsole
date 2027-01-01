@@ -59,10 +59,11 @@ convex/
   memberships.ts       认领邀请
   prefs.ts             每个用户自己的界面偏好（语言）
   profile.ts           设置页「我的账号」：自己的邮箱、显示名（改自己全部成员资格的 displayName）
-  workspaces.ts        空间本身：create（建的人是唯一所有者，根节点挂在「只有你一个人的顶层空间」最后面）/ rename（只有所有者；根节点标题和旧空间名一样时一起改）/ remove、restore、deleted（删除空间：所有者软删除整个空间，可以恢复）
+  workspaces.ts        空间本身：create（建的人是唯一所有者，根节点挂在「只有你一个人的顶层空间」最后面）/ rename（只有所有者；根节点标题和旧空间名一样时一起改）/ remove、restore、deleted（删除空间：所有者软删除整个空间，可以恢复）/ setMark（空间标记的图标和颜色，只有所有者）
   members.ts           成员管理：列表 / 邀请 / 移除 / 改角色（owner 才能改；守挂载规则和「至少一个所有者」）
   nodes.ts             节点读写：get / listChildren / outline（大纲整棵树）/ create / update / move / remove / restore
-  areas.ts             领域多选：options（读者各空间的 area 节点）/ set（读者看不到的已有领域保留）
+  areas.ts             领域多选：options（读者各空间的 area 节点，按空间排好的顺序）/ set（读者看不到的已有领域保留）/ update（改名、颜色）/ reorder（拖动排序）
+  statuses.ts          可以编辑的状态：list（读者各空间的状态列表）/ save（整份保存；内置的不能删，每组至少一个）
   properties.ts        自定义属性（任务表的列）：list / create / update / duplicate / remove / restore / setValue（属性属于一个空间，值存在 nodes.props）
   tasks.ts             多维表格：list（跨空间合并的任务行，含所属项目 / 上一层 / 下一层 / 层级 / 依赖 / 未完成依赖数）/ people（可指派的人）/ projects / parentOptions（改上一层的候选）
   today.ts             今日视图（首页）：逾期 / 今天要做 / 今天完成 / 进行中的项目 / 愿景，跨空间合并
@@ -71,7 +72,9 @@ convex/
   exportData.ts        导出 JSON：当前用户能看到的全部数据（格式见 docs/export-format.md）
   automations.ts       自动任务（设置页「自动任务」）：list / calendarStatus / runs / preview / create / update / remove / runNow，只有主人看得到
   automationRuns.ts    internal：调度员 tick（crons.ts 每分钟）、collect、execute（写 Google 日历）、finish
-  crons.ts             定时：每分钟跑一次自动任务的调度员
+  crons.ts             定时：每分钟跑一次自动任务的调度员；每天收起完成超过 7 天的任务；每 15 分钟重置到点的重复任务
+  archive.ts           internal：收起完成超过 7 天的任务（打上 archivedAt）
+  repeat.ts            internal：重复任务到了重复日把做完的改回待开始（crons.ts 每 15 分钟）
   activity.ts          读变更记录：recent（昨天到今天 / 最近 7 天，#/activity）/ forNode（任务详情里的历史）
   comments.ts          评论：list / add / remove（跟随节点权限；只有作者能删）
   notes.ts             长笔记（prosemirror-sync 协同编辑，文档 id = 节点 id）：checkRead / checkWrite 走 lib/access，快照写 noteText + 变更记录
@@ -99,13 +102,15 @@ docs/decisions/        ADR
 - **变更记录**：新建、改字段、换父节点、删除、恢复、加 / 删依赖、评论，都由 `lib/activity.ts` 写进 `activityLog`；以后新增改节点的入口也必须调用它。记录里只存别的节点的 id，读的时候按读者权限解析标题；依赖的另一端读者看不到时整条不显示（cxuq 看不到「EverHarvest 任务依赖某个私人任务」）。界面：首页「变更记录」（`#/activity`），任务表格每行悬停出现「打开详情」，详情里有评论和这个任务的历史。
 - `startedAt` / `completedAt` 只能由 `lib/status.ts` 的 `applyStatusChange` 写：变成 in_progress 写 startedAt（保留首次值），变成 done 写 completedAt，离开 done 清空 completedAt。
 - **标成进行中时自动填「开始」（LYC 2026-12-10）**：状态变成 in_progress、`startDate` 还空着（这次也没同时改开始日期）时，`startDate` 填成今天；已经填了的不覆盖。「今天」按用户本地日期：前端发 `nodes.update` / `nodes.create` 时用 `src/lib/statusDates.ts` 的 `withToday` 带上 `today`，MCP 的 `update_node` / `create_task` 也可以传 `today`，没传按 UTC。规则在 `lib/status.ts` 的 `autoStartDate`，任务表的乐观更新（`statusDateEffects`）同一套规则，开始日期和完成日期都立刻显示（`tests/statusDates.test.ts`）。完成日期本来就是标成完成那天（`completedAt`）。
+- **收起完成超过 7 天的任务（LYC 2026-12-11）**：`convex/crons.ts` 每天 UTC 10:00 跑 `archive.sweep`，按空间用 `by_workspace_completedAt` 取完成超过 7 天的 done 任务，打上 `nodes.archivedAt`（任务本身不动、不进变更记录；一次最多 1000 个）。离开 done 时 `lib/status.ts` 的 `applyStatusChange` 清掉它（乐观更新 `statusDateEffects` 同样）。`tasks.list` 返回 `archived`。前端：预设视图默认不列收起的，只有「已完成」「待写日历」「日历」（`model.ts` 的 `keepArchived`）列出；命名视图筛选里有「状态是完成」或完成日期条件时列出（`views.ts` 的 `showsArchived`），否则不列。「全部任务」表格下面提示「已收起 N 个…」，点了到「已完成」。测试 `tests/archive.test.ts`。
+- **重复任务（LYC 2026-12-11）**：任务表的「重复」列（默认显示，在状态后面）点开选星期几（一到日，另有「每天」「工作日」「不重复」），标题后面有一个 ↻ 小标记，一看就知道是重复出现的。**同一条任务重复使用**（LYC 选的，不每次复制新任务）：到了重复日（按设的人浏览器的时区，零点起），已经完成或取消的改回「待开始」，开始日期填成那天、已经过了的截止日期清掉；还没做完的不动（不堆好几条）。代价：上一次的完成日期被清掉，变更记录里留着那次「完成」。存在 `nodes.repeat`（"1,3,5"，0 = 周日）/ `repeatTz` / `repeatNextAt`（下一次重置的时刻，`by_repeatNextAt` 索引）/ `repeatBy`（谁设的；重置记进变更记录时记成替他做的 AI）。`nodes.update` 收 `repeat`（null = 不重复）和 `repeatTz`，`convex/repeat.ts` 的 `sweep` 由 `crons.ts` 每 15 分钟跑一次。纯函数 `convex/lib/repeat.ts`、`src/features/tasks/repeat.ts`，界面 `RepeatPicker.tsx`，测试 `tests/repeat.test.ts`。MCP 还不能设重复。
 
 ## 多维表格视图（LYC 的需求，2026-11-25）
 
 LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统要有同样的「多维表格」。下面是对照他的 Notion（只读看过）定下的范围：
 
 - **一份数据，多种视图**：表格、看板、时间线都是同一批节点（`nodes`）的不同视图，不另建表。视图配置（显示哪些列、列宽、筛选、排序、分组）按用户保存在 `viewPrefs`，可以存多个命名视图。
-- **列**（全部对应节点字段）：标题、状态、负责人、领域（对应 Notion 的 Area：最近的 type=area 祖先，EverHarvest 的根就是一个领域；空间改成表格上方的筛选）、优先级 P0/P1/P2、开始、截止、完成日期、预估工时、实际工时、所属项目（最近的 type=project 祖先）、依赖 / 被依赖（`depends_on` 连线）、未完成依赖数（0 = 可以开工）、备注。
+- **列**（全部对应节点字段）：标题、状态、负责人、领域（对应 Notion 的 Area：同一个空间里最近的 type=area 祖先，空间的根不算；空间改成表格上方的筛选）、优先级 P0/P1/P2、开始、截止、完成日期、预估工时、实际工时、所属项目（最近的 type=project 祖先）、依赖 / 被依赖（`depends_on` 连线）、未完成依赖数（0 = 可以开工）、备注。
 - **状态**：Backlog / Pending / In Progress / Blocked / Done（另有 cancelled）。没设状态的任务（type = task）也列在任务表里，状态那格空着（LYC 2026-12-03：状态由自己定，系统不替他填）；新建任务（「+ 新建」「+ 加子任务」）也不带状态，只有视图的条件或按状态分组的那一组要求时才带上；没有状态的项目 / 领域等不进任务表。日期列在前后 5 天内显示「X 天前 / 今天 / X 天后」，否则显示日期。
 - **筛选**：AND / OR 组合，可嵌套一层；**排序**：多列，含按状态的自定义顺序（In Progress → Blocked → Pending → Done → Backlog）；**分组**：任一单选列（负责人、状态、空间、优先级、项目），看板支持「分组 + 子分组」（如按人分列、按状态分行）。
 - **要复刻的 Notion 视图**：默认表格（按负责人分组）、按人看板、时间线（开始→截止）、AI 待办、已完成、依赖、待写日历。
@@ -119,6 +124,9 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
   - **Goals 和页面正文（2026-12-02）**：`importGoals` 把 Goals 库建成 `type = "goal"` 的节点（目标，大纲里用标题字体），放在空间根（或「人生」下的同名领域）的最前面；Planned 不设状态（和项目一样不进任务表），In Progress / Achieved → in_progress / done。`importNotes` 把页面正文写成长笔记：正文由 Notion MCP 读出 Markdown，在本机用 `@blocknote/server-util`（不是项目依赖）转成 BlockNote JSON 再传入；已经有笔记的节点不覆盖，所以可以重复运行。项目的 Description、目标的 Metric 也作为笔记正文导入。Logged 当时没导入（2026-12-03 加了 `logged` 字段，以后需要可以补导）。
   - **增量同步（LYC 2026-12-04）**：以后再从 Notion 同步用 `syncTasks`，不要重跑 `importTasks`（它会按 Notion 重排全部顺序、把挪过的任务挪回去）。做法：用 Notion MCP 读 Tasks，`npx convex data --prod nodes` 读正式库，按 `notionPageId` 逐个字段比较，只把 Notion 里变了的字段（标题、状态、开始、截止、完成日期、已写入日历）和新任务传进去；在 TaskTree 里删掉的不恢复。负责人只能是该空间现在的成员（2026-12-04 时 cxuq 不在 EverHarvest 成员里，新任务先不指派；2026-12-07 起他已是成员）。**读 Notion 要用 `query-data-sources` 的 rows 模式（或逐页 fetch），不要用 SQL 模式**：SQL 模式返回的是几天前的旧缓存（2026-12-07 因此把几条已完成的任务同步成了进行中，后来改回）。TaskTree 里有人改过的字段（看 `activityLog`）以 TaskTree 为准，不覆盖。
 - **领域多选（LYC 2026-12-02）**：领域列可以直接编辑，一个任务可以有多个领域，像 Notion 的多选：点开搜索、勾选 / 取消、标签上的 × 去掉，输入没有的名字回车就新建（建在任务所在空间的根下面，type = area）。存在 `nodes.areaIds`（`convex/areas.ts` 的 options / set）；没设过的任务按树推算（最近的 area 祖先，导入的数据都是这样），设过之后以设的为准、和树上的位置无关。读者只看得到自己空间里的领域；cxuq 改 EverHarvest 任务的领域时，LYC 加的私人领域原样保留。加 / 去掉领域记进变更记录（`area_add` / `area_remove`，只存领域 id，读的时候按权限解析）。筛选里领域的「是 / 不是」= 包含 / 不包含。
+  - **领域选项的编辑（LYC 2026-12-10，像 Notion 选项）**：领域选择器里每个选项左边有拖动柄（同一个空间里换顺序，存在 `workspaces.areaOrder`，这个空间的人看到同一个顺序，`areas.reorder`），右边「⋯」打开小菜单：改名、删除、颜色（默认 / 灰 / 棕 / 橙 / 黄 / 绿 / 蓝 / 紫 / 粉 / 红，存在 `nodes.color`，没选过按 id 算；`areas.update`，传 `null` 恢复自动颜色）。颜色在任务表、看板、分组标题里都一样（`tagColor.ts` 的 `optionTag`）。**删除领域 = `nodes.remove({ children: "lift" })`**：只删这个领域节点，任务上的这个领域自然去掉，挂在它下面的内容上移一层、不会删掉；删之前确认（写明几个任务会受影响）。**每个空间有自己的领域（LYC 2026-12-10）**：任务只能加自己空间里的领域（`areas.set` 对别的空间的领域报 `CROSS_WORKSPACE`），选择器里只列这个空间的领域（几个空间合在一起时上面写「X 的领域」）；以前留下的别的空间的领域照常显示、可以去掉。状态是另一回事：状态列表大家共用。**空间的根（如 EverHarvest）不算领域**（LYC 2026-12-10「领域里不需要有空间名，标题前已经有空间标记了；没有哪个领域是必须有的」）：选项里没有它，任务不会推算出它（推算也只看同一个空间的祖先），不能加（`INVALID_AREA`）；以前设过的读的时候跳过，下次改领域时去掉。所以列出来的每个领域都能改名、删除。改名记进变更记录，颜色和顺序不记。都能撤销（撤销删除 = 恢复领域，再把上移了的内容按原顺序挪回去）。小菜单用 `Popover` 的 `nested`（点小菜单不会关掉外面的菜单，Esc 先关小菜单）。测试 `tests/areas.test.ts`。
+  - **可以编辑的状态（LYC 2026-12-10，「加入待验证」「状态共享」）**：状态选择器像 Notion 的状态属性，分「未开始 / 进行中 / 完成」三组；每组右边「+」加一个新状态（如「待验证」），每项左边拖动柄在组里换顺序，「⋯」改名、改颜色、删除（内置的六个不能删，只能隐藏；每组至少留一个）。列表存在每个空间的 `workspaces.statusOptions`（`convex/statuses.ts` 的 list / save，空间里任何成员都能改），但**大家共用一份**：在任何一个任务上改，前端把同一份列表存进你所在的每个空间（别的空间里别人加的、这里没有的新状态留着，除非这次就是删它；撤销也是每个空间一起回去）。**新加的状态挂在它那一组的内置状态上**（未开始 → 待开始、进行中 → 进行中、完成 → 完成）：任务上 `status` 还是内置的那个（今日、进度汇总、完成日期、MCP、导出照旧按它算），另存 `nodes.statusOption = "s_…"` 表示显示成哪个；只改 `status` 时服务器顺带去掉 `statusOption`，新状态删掉了的任务显示回内置状态。筛选里新状态「是」= 正好是它，内置状态「是」包括挂在它上面的新状态；分组、看板子分组按状态顺序排（新的排在它挂的内置状态后面，`statusOptions.ts` 的 `statusRankOf`）。变更记录里显示新状态的名字。MCP：`list_spaces` 列出每个空间的状态，`update_node` / `create_task` 的 `status` 可以直接写新状态的名字，`list_tasks` 多一个 `status_label`。都能撤销。测试 `tests/statuses.test.ts`。
+  - **空间标记（LYC 2026-12-10，「各个 space 的东西混到一块儿」）**：几个空间的任务放在一起时（任务表、看板、时间线、日历、今日），标题前面有一个小方块标记：空间的图标（一个 emoji 或一两个字，空着就是名字的第一个字）+ 颜色（和领域同一套颜色）。只有一个空间时不显示。在「空间与成员」里点空间名字旁边的大标记改（只有所有者，`workspaces.setMark`，存在 `workspaces.icon` / `color`）。组件 `src/components/SpaceMark.tsx`。
 - **指派给还没注册的成员**：`assigneeId = "invite:<邮箱>"`，只能指给该空间里已邀请的人；对方注册认领邀请时（`claimInvitesForUser`）自动换成真正的用户 id。
 - **树结构列（LYC 2026-12-01）**：表格加了「上一层」（直接父节点，点开可在同一空间里换父节点 = `nodes.move`，连同子孙一起移动）、「下一层」（直接子节点；2026-12-03 起「同时服务于」也算：指向这个任务的接在上一层后面、颜色淡一点，它指向的在下一层里画成虚线框，另一端读者看不到的不显示）、「层级」（在读者看得到的树里是第几层，空间根 = 0）。层级由树自动算，不手填，不会和真实位置不一致；用 `redactNode` 之后的 depth，所以 cxuq 看到的 EverHarvest 层数从 EverHarvest 根算起，不泄露上面有几层私人节点。**层级的名字（LYC 2026-12-02）**：层级列显示「数字 + 这一层的名字」（如「3 任务」）；点开给每一层起名字，按住左边的拖动柄上下拖（或 ⌥↑ / ⌥↓）把名字换到别的层，中间的名字依次让开。名字每人一份、**按空间分开**（`savedViews.levelNames` 返回「空间 id → 层级号 → 名字」，层级号 0–50，名字最多 30 字；改的是这个任务所在空间的）：同一个任务在不同人眼里层数不同（cxuq 从 EverHarvest 根算起），不同空间的层也是不同的东西（一个空间第 1 层的名字不能让另一个空间的第 1 层也跟着叫这个名字）。
 - **今日视图（2026-12-01；2026-12-03 起在 `#/today`，首页换成任务表，任务表里另有同样规则的「今天要做」视图，`model.ts` 的 `isTodayTask`）**：真的今日视图（`convex/today.ts` + `src/features/today/`），和任务表同一套跨空间合并 + 按空间筛选。规则：「我的」= 指派给我或没有指派人；**逾期** = 截止日早于今天且未完成；**今天要做** = 今天到期，或开始日已到且未过截止日，或正在进行，外加今天完成的（打勾留在列表末尾）；**进行中的项目** = type=project、未完成、状态是进行中或已有部分子任务完成；**愿景** = 第一条 type=vision 的非根节点。「今天」按浏览器本地日期，由前端传 `today` 和本地零点时间戳。为此加了 `by_workspace_type` 索引。
@@ -200,7 +208,7 @@ LYC 现在用 Notion 的 Tasks + Projects 数据库管理项目，这个系统�
 设置页「自动任务」（`#/settings/automations`，示例页 `/?preview=automations`）：定时在后台跑的任务，不依赖谁开着电脑，也不靠 Claude 的定时任务（替代原来 Notion 那个「每日总结写进日历」）。
 
 - **种类写在代码里，参数在页面上改**：现在只有一种 `dailySummary`：把某一天完成的任务（按自动任务的时区算那一天，`completedAt` 落在那天的 done 任务）总结成一条全天事件（空闲）写进 Google 日历，再把这些任务标成「已写入日历」（`logged`，变更记录里记成 AI）。页面上能改：名字、开关、几点跑、时区、总结前一天 / 当天、包括哪些空间（不勾 = 全部）、要不要写进自己的 Google 日历、标题前缀；能预览某一天会写什么（不写）、现在跑一次（可以指定日期补写）、看最近 30 次运行记录、删除。以后加新种类 = 在代码里加一种。
-- **总结的格式**照原来 Notion 那个：标题 = 前缀 + 这天完成的事用「、」连起来（最多 200 字）；描述按负责人分组（【LYC】▸ …），最后「来源：TaskTree」（`convex/lib/dailySummary.ts`）。同一天再跑更新同一条事件（记在运行记录的 `eventId` 上），不重复建。
+- **总结的格式**（LYC 2026-12-11「标题太长，最好两行都能看完」，照原来 Notion 那个 AI 写的样子）：配了 Convex 环境变量 `GEMINI_API_KEY`（Google AI Studio 的 key；`GEMINI_MODEL` 可换模型，默认 gemini-3.5-flash）时，由 Gemini 写（`convex/lib/aiSummary.ts`，JSON 结构化输出）：标题 = 前缀 + 一句话总结（最多 40 字）；描述按负责人分组，每条「主题：结果」，再附「明细：」原来的任务名，最后「来源：TaskTree」。没配 key 或 Gemini 出错时退回不用 AI 的版本（`convex/lib/dailySummary.ts`）：标题 = 前缀 + 每件事的第一小句（最多 12 字）用「、」连起来，最多 30 字，放不下的写成「等 N 项」；描述按负责人分组（【LYC】▸ …）。出错的原因记在运行记录的 detail（`AI_FALLBACK: …`），日历照样写。页面上的「预览」是不用 AI 的版本。同一天再跑更新同一条事件（记在运行记录的 `eventId` 上），不重复建。
 - **调度**：`convex/crons.ts` 每分钟跑一次 `automationRuns.tick`，找打开着、`nextRunAt` 到了的，记一条运行（`automationRuns`）、排好下一次、交给 `execute`（internal action）。时区计算用 `Intl`（`convex/lib/schedule.ts`，夏令时也对）。
 - **写日历**：Google 服务账号，不走 OAuth（`convex/lib/googleCalendar.ts`）。LYC 在 Google Cloud 建服务账号，密钥（整份 JSON）放进 Convex 环境变量 `GOOGLE_SERVICE_ACCOUNT_JSON`，再在 Google 日历里把日历共享给服务账号的邮箱、权限「更改活动」。页面只显示服务账号邮箱，不显示密钥。没配置时运行记成 `NO_CALENDAR`，不勾已写入。
 - **跟着每个独立账号（LYC 2026-12-10）**：每个自动任务属于建它的账号（`ownerId`），列表、预览、运行记录、开关都只对本人；调度员虽然只有一个，但每次运行都用那个任务主人的身份取数、写日历。**日历只能写进自己账号的**：页面上是一个开关「写进我的 Google 日历」，存的是自己的登录邮箱；`update` 填别人的邮箱一律 `CALENDAR_NOT_YOURS`，运行时也按主人现在的登录邮箱写（服务账号全站共用，不限制的话谁都能往已共享给服务账号的别人日历里写）。

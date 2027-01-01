@@ -13,6 +13,7 @@ export const COLUMN_IDS = [
   "title",
   "assignee",
   "status",
+  "repeat",
   "area",
   "estimate",
   "actual",
@@ -152,6 +153,8 @@ function cellValue(t: Task, col: ColumnId, defs?: PropDefs): string | number | u
       return t.notes || undefined;
     case "logged":
       return t.logged ? "1" : undefined;
+    case "repeat":
+      return t.repeat || undefined;
   }
 }
 

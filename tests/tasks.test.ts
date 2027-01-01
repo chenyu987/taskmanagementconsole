@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { api } from "../convex/_generated/api";
-import { LYC, setup } from "./fixtures";
+import { CXUQ, LYC, setup } from "./fixtures";
 
 describe("tasks / links", () => {
   test("任务列表：字段、所属项目、依赖和未完成依赖数", async () => {
@@ -104,16 +104,18 @@ describe("areas（领域多选）", () => {
     const { lyc, ids } = await setup();
     await lyc.mutation(api.nodes.update, { nodeId: ids.teamChild, status: "pending" });
     const row = async () => (await lyc.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
-    expect((await row()).areas.map((a) => a._id)).toEqual([ids.teamRoot]);
+    // 直接挂在空间根下面：空间的根不算领域，推算不出来
+    expect((await row()).areas).toEqual([]);
     const ops = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "运营", type: "area" });
-    await lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [ops, ids.teamRoot, ops] });
-    expect((await row()).areas.map((a) => a.title)).toEqual(["运营", "EverHarvest"]);
+    const sales = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "销售", type: "area" });
+    await lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [ops, sales, ops] });
+    expect((await row()).areas.map((a) => a.title)).toEqual(["运营", "销售"]);
     expect((await row()).area?._id).toBe(ops);
     await lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [] });
     expect((await row()).areas).toEqual([]);
     const history = await lyc.query(api.activity.forNode, { nodeId: ids.teamChild });
-    expect(history.filter((h) => h.action === "area_add").map((h) => h.other?.title)).toEqual(["运营"]);
-    expect(history.filter((h) => h.action === "area_remove").map((h) => h.other?.title).sort()).toEqual(["EverHarvest", "运营"]);
+    expect(history.filter((h) => h.action === "area_add").map((h) => h.other?.title).sort()).toEqual(["运营", "销售"].sort());
+    expect(history.filter((h) => h.action === "area_remove").map((h) => h.other?.title).sort()).toEqual(["运营", "销售"].sort());
   });
 
   test("依赖不能形成任何长度的环；回收站里的节点不算", async () => {
@@ -149,5 +151,56 @@ describe("areas（领域多选）", () => {
     await lyc.mutation(api.nodes.remove, { nodeId: b });
     expect(await lyc.query(api.graph.links, {})).toEqual([]);
     await lyc.mutation(api.links.remove, { linkId: s1 }).catch(() => undefined);
+  });
+
+  test("换空间（changeWorkspace）：整棵子树迁移、清理不可指派负责人与旧属性、按同名映射领域、权限与根保护", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const teamOps = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "运营", type: "area" });
+    const teamSales = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "销售", type: "area" });
+    const personalOps = await lyc.mutation(api.nodes.create, { parentId: ids.personalRoot, title: "运营", type: "area" });
+    const propId = await lyc.mutation(api.properties.create, { workspaceId: ids.teamWs, name: "渠道", type: "text" });
+
+    const task = await lyc.mutation(api.nodes.create, {
+      parentId: ids.teamRoot,
+      title: "跨空间任务",
+      type: "task",
+      status: "pending",
+      assigneeId: CXUQ.subject,
+    });
+    const sub = await lyc.mutation(api.nodes.create, {
+      parentId: task,
+      title: "子任务",
+      type: "task",
+      status: "done",
+      assigneeId: "ai",
+    });
+    await lyc.mutation(api.areas.set, { nodeId: task, areaIds: [teamOps, teamSales] });
+    await lyc.mutation(api.properties.setValue, { nodeId: task, propertyId: propId, value: "小红书" });
+
+    // 无权访问目标空间时拒绝
+    await expect(cxuq.mutation(api.nodes.changeWorkspace, { nodeId: task, workspaceId: ids.personalWs })).rejects.toThrow(/NOT_FOUND/);
+    // 空间根节点不能换空间
+    await expect(lyc.mutation(api.nodes.changeWorkspace, { nodeId: ids.teamRoot, workspaceId: ids.personalWs })).rejects.toThrow(/ROOT_LOCKED/);
+
+    // LYC 把任务（含子任务）从 EverHarvest 移到私人空间
+    await lyc.mutation(api.nodes.changeWorkspace, { nodeId: task, workspaceId: ids.personalWs });
+    const rows = await lyc.query(api.tasks.list, {});
+    const movedTask = rows.find((r) => r._id === task)!;
+    const movedSub = rows.find((r) => r._id === sub)!;
+
+    expect(movedTask.workspaceId).toBe(ids.personalWs);
+    expect(movedTask.parent?._id).toBe(ids.personalRoot);
+    expect(movedTask.depth).toBe(1);
+    // cxuq 不在私人空间 → 负责人清空；ai 保留
+    expect(movedTask.assigneeId).toBeUndefined();
+    expect(movedSub.workspaceId).toBe(ids.personalWs);
+    expect(movedSub.depth).toBe(2);
+    expect(movedSub.assigneeId).toBe("ai");
+    // 同名领域「运营」映射到私人空间，「销售」丢弃；旧空间自定义属性清空
+    expect(movedTask.areas.map((a) => a._id)).toEqual([personalOps]);
+    expect(movedTask.props).toEqual({});
+    // cxuq 不再看得到这个任务
+    const cxuqRows = await cxuq.query(api.tasks.list, {});
+    expect(cxuqRows.some((r) => r._id === task || r._id === sub)).toBe(false);
   });
 });

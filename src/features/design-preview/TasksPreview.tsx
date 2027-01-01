@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { TaskDetailView, type Comment } from "@/features/tasks/TaskDetailView";
+import type { SpaceStatuses } from "@/features/tasks/statusOptions";
 import { TasksView, type AreaOption, type TaskPatch, type TasksActions } from "@/features/tasks/TasksView";
 import { sampleActivity } from "./activitySample";
 import type { Layouts } from "@/features/tasks/layout";
@@ -115,8 +116,9 @@ function ancestors(nodes: Map<string, TreeNode>, id: string): string[] {
   return out;
 }
 
-function derive(base: Seed[], deps: { id: string; from: string; to: string }[], extraAreas: AreaOption[], plain: Plain[], serves: readonly [string, string][] = []): Task[] {
-  const areaTitle = new Map([...plain.filter((n) => n.type === "area"), ...extraAreas].map((a) => [a._id, a.title]));
+/** areas：全部可选的领域（已经套上了改名、删除）；删掉的领域不在里面，任务上也就不显示 */
+function derive(base: Seed[], deps: { id: string; from: string; to: string }[], areas: AreaOption[], serves: readonly [string, string][] = [], plain: Plain[] = []): Task[] {
+  const areaTitle = new Map(areas.map((a) => [a._id, a.title]));
   const byId = new Map(base.map((t) => [t._id, t]));
   const nodes = new Map(treeNodes(base, plain).map((n) => [n._id, n]));
   const ref = (id: string, linkId: string) => {
@@ -131,7 +133,7 @@ function derive(base: Seed[], deps: { id: string; from: string; to: string }[], 
     const parent = nodes.get(parentOf(t));
     const anc = ancestors(nodes, t._id);
     const projectId = [...anc].reverse().find((a) => nodes.get(a)?.type === "project");
-    const areaId = [...anc].reverse().find((a) => nodes.get(a)?.type === "area");
+    const areaId = [...anc].reverse().find((a) => nodes.get(a)?.type === "area" && nodes.get(a)?.workspaceId === t.workspaceId && !/(^|-)root$/.test(a));
     // 领域：设过就用设的，没设过按树推算（和 convex/areas.ts 一样）
     const areas = (t.areaIds ?? (areaId ? [areaId] : [])).flatMap((id) => (areaTitle.has(id) ? [{ _id: id, title: areaTitle.get(id)! }] : []));
     const { areaIds: _ignored, ...rest } = t;
@@ -179,11 +181,26 @@ export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }
   ]);
   const [deps, setDeps] = useState(data.deps.map(([from, to], i) => ({ id: `l${i}`, from, to })));
   const [extraAreas, setExtraAreas] = useState<AreaOption[]>([]);
-  const areaOptions = useMemo(
-    () => [...plain.filter((n) => n.type === "area").map((n) => ({ _id: n._id, title: n.title, workspaceId: n.workspaceId })), ...extraAreas],
-    [extraAreas, plain],
-  );
-  const tasks = useMemo(() => derive(rows, deps, extraAreas, plain, serves), [rows, deps, extraAreas, plain, serves]);
+  // 领域选项的改名 / 颜色 / 删除 / 排序（内存里，和 convex/areas.ts 一样的效果）
+  const [areaEdits, setAreaEdits] = useState<Record<string, { title?: string; color?: string | null }>>({});
+  // 可以编辑的状态（内存里）
+  const [statusOptions, setStatusOptions] = useState<SpaceStatuses[]>([]);
+  const [areaOrder, setAreaOrder] = useState<Record<string, string[]>>({});
+  const [deletedAreas, setDeletedAreas] = useState<ReadonlySet<string>>(new Set());
+  const areaOptions = useMemo(() => {
+    const all: AreaOption[] = [...plain.filter((n) => n.type === "area" && !/(^|-)root$/.test(n._id)).map((n) => ({ _id: n._id, title: n.title, workspaceId: n.workspaceId })), ...extraAreas]
+      .filter((a) => !deletedAreas.has(a._id))
+      .map((a) => {
+        const e = areaEdits[a._id];
+        return e ? { ...a, ...(e.title !== undefined ? { title: e.title } : {}), ...(e.color !== undefined ? { color: e.color ?? undefined } : {}) } : a;
+      });
+    const rank = (a: AreaOption) => {
+      const i = areaOrder[a.workspaceId]?.indexOf(a._id) ?? -1;
+      return i < 0 ? 1e6 + all.indexOf(a) : i;
+    };
+    return [...all].sort((a, b) => (a.workspaceId === b.workspaceId ? rank(a) - rank(b) : 0));
+  }, [extraAreas, plain, areaEdits, areaOrder, deletedAreas]);
+  const tasks = useMemo(() => derive(rows, deps, areaOptions, serves, plain), [rows, deps, areaOptions, plain, serves]);
   // 自定义属性（内存里）：EverHarvest 一个「渠道」单选
   const [properties, setProperties] = useState<PropertyDef[]>([
     {
@@ -211,6 +228,8 @@ export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }
           if (r._id !== id) return r;
           const next: Seed = { ...r };
           for (const [k, v] of Object.entries(patch)) (next as Record<string, unknown>)[k] = v ?? undefined;
+          // 只改内置状态：新加的状态一起去掉（和服务器一样）
+          if (patch.status !== undefined && patch.statusOption === undefined) (next as Record<string, unknown>).statusOption = undefined;
           if (patch.status === "done" && r.status !== "done") next.completedAt = Date.UTC(2026, 10, 25, 4);
           if (patch.status && patch.status !== "done") next.completedAt = undefined;
           return next;
@@ -253,6 +272,22 @@ export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }
     },
     setAreas: async (id, areaIds) => {
       setRows((rs) => rs.map((r) => (r._id === id ? { ...r, areaIds } : r)));
+    },
+    saveStatuses: async (workspaceId, options) => {
+      setStatusOptions((all) => [...all.filter((x) => x.workspaceId !== workspaceId), { workspaceId, options }]);
+    },
+    updateArea: async (id, patch) => {
+      setAreaEdits((m) => ({ ...m, [id]: { ...m[id], ...patch } }));
+    },
+    reorderAreas: async (workspaceId, ids) => {
+      setAreaOrder((m) => ({ ...m, [workspaceId]: ids }));
+    },
+    removeArea: async (id) => {
+      setDeletedAreas((s) => new Set([...s, id]));
+      return [];
+    },
+    restoreArea: async (id) => {
+      setDeletedAreas((s) => new Set([...s].filter((x) => x !== id)));
     },
     createArea: async (workspaceId, title) => {
       counter += 1;
@@ -370,6 +405,7 @@ export default function TasksPreview({ data = DEFAULT_DATA }: { data?: Dataset }
       onSaveViews={setViews}
       layouts={layouts}
       areaOptions={areaOptions}
+      statusOptions={statusOptions}
       onSaveLayouts={setLayouts}
       properties={properties}
       columnNames={columnNames}

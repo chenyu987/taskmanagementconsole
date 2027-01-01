@@ -6,13 +6,15 @@ export type StatusPatch = {
   status: Status | undefined;
   startedAt: number | undefined;
   completedAt: number | undefined;
+  /** 离开 done 时清掉「已收起」（convex/archive.ts），重新打开的任务回到「全部任务」 */
+  archivedAt?: undefined;
 };
 
 /**
  * 状态变化时自动维护 startedAt / completedAt。所有改状态的入口都必须用它，客户端不能直接写这两个字段。
  * - 变成 in_progress：写 startedAt；已有则保留第一次的值
  * - 变成 done：写 completedAt
- * - 不再是 done：清空 completedAt
+ * - 不再是 done：清空 completedAt 和 archivedAt
  */
 export function applyStatusChange(
   prev: Pick<Doc<"nodes">, "status" | "startedAt" | "completedAt">,
@@ -27,7 +29,7 @@ export function applyStatusChange(
   } else {
     completedAt = undefined;
   }
-  return { status: next, startedAt, completedAt };
+  return { status: next, startedAt, completedAt, ...(next !== "done" ? { archivedAt: undefined } : {}) };
 }
 
 /** 服务器上的「今天」（UTC），只在客户端没传本地日期时兜底用 */

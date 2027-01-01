@@ -21,6 +21,19 @@ export function MembersPage({ onBack, embedded }: { onBack?: () => void; embedde
   const createSpace = useMutation(api.workspaces.create);
   const renameSpace = useMutation(api.workspaces.rename);
   const deleteSpace = useMutation(api.workspaces.remove);
+  // 空间的标记：先在界面上换掉
+  const setMark = useMutation(api.workspaces.setMark).withOptimisticUpdate((store, { workspaceId, icon, color }) => {
+    const cur = store.getQuery(api.viewer.me, {});
+    if (!cur) return;
+    store.setQuery(api.viewer.me, {}, {
+      ...cur,
+      workspaces: cur.workspaces.map((w) =>
+        w._id === workspaceId
+          ? { ...w, ...(icon !== undefined ? { icon: icon?.trim() || undefined } : {}), ...(color !== undefined ? { color: color ?? undefined } : {}) }
+          : w,
+      ),
+    });
+  });
   const restoreSpace = useMutation(api.workspaces.restore);
   const deletedSpaces = useQuery(api.workspaces.deleted, {});
 
@@ -62,6 +75,7 @@ export function MembersPage({ onBack, embedded }: { onBack?: () => void; embedde
       onRenameSpace={(name) =>
         attempt(() => renameSpace({ workspaceId: selectedId as Id<"workspaces">, name }), "space")
       }
+      onSetMark={(patch) => attempt(() => setMark({ workspaceId: selectedId as Id<"workspaces">, ...patch }), "space")}
       onDeleteSpace={() =>
         attempt(async () => {
           await deleteSpace({ workspaceId: selectedId as Id<"workspaces"> });

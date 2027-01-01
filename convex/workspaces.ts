@@ -4,6 +4,7 @@ import type { QueryCtx } from "./_generated/server";
 import { assertWorkspace, type Viewer } from "./lib/access";
 import { logActivity, logUpdate } from "./lib/activity";
 import { authedMutation, authedQuery } from "./lib/functions";
+import { AREA_COLORS } from "./areas";
 import { refreshRollups } from "./lib/rollup";
 import { subtree } from "./nodes";
 import { sortKeyAt } from "./lib/order";
@@ -113,6 +114,35 @@ export const rename = authedMutation({
       await ctx.db.patch(root._id, patch);
       await logUpdate(ctx, ctx.viewer, root, patch, now);
     }
+  },
+});
+
+/**
+ * 空间的标记（图标 + 颜色，LYC 2026-12-10）：只有所有者能改（和改名一样），这个空间的人看到的都一样。
+ * icon：一个 emoji 或最多 2 个字，空字符串 / null = 用名字的第一个字；color：null = 按 id 算。
+ */
+export const setMark = authedMutation({
+  args: {
+    workspaceId: v.id("workspaces"),
+    icon: v.optional(v.union(v.string(), v.null())),
+    color: v.optional(v.union(v.string(), v.null())),
+  },
+  handler: async (ctx, { workspaceId, icon, color }) => {
+    assertWorkspace(ctx.viewer, workspaceId, "owner");
+    const patch: Partial<Doc<"workspaces">> = {};
+    if (icon !== undefined) {
+      const v = icon?.trim() ?? "";
+      // 按字素算（一个 emoji 可能由好几个码点组成）
+      const count =
+        typeof Intl.Segmenter === "function" ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(v)].length : Math.ceil([...v].length / 4);
+      if (count > 2 || v.length > 32) throw new ConvexError({ code: "TOO_LONG" });
+      patch.icon = v || undefined;
+    }
+    if (color !== undefined) {
+      if (color !== null && !(AREA_COLORS as readonly string[]).includes(color)) throw new ConvexError({ code: "INVALID_VALUE" });
+      patch.color = color ?? undefined;
+    }
+    if (Object.keys(patch).length) await ctx.db.patch(workspaceId, patch);
   },
 });
 

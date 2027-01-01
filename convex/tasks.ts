@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { assertWorkspace, canAccessWorkspace, redactNode } from "./lib/access";
 import { authedQuery } from "./lib/functions";
-import { areasOf } from "./areas";
+import { areasOf, spaceRoots } from "./areas";
 import { INVITE_PREFIX } from "./nodes";
 
 /**
@@ -28,6 +28,8 @@ export const list = authedQuery({
     const visible = (n: Doc<"nodes"> | null): n is Doc<"nodes"> =>
       !!n && n.deletedAt === undefined && canAccessWorkspace(ctx.viewer, n.workspaceId);
     const redactCache = new Map<Id<"nodes">, Id<"workspaces"> | null>();
+    // 空间的根不算领域（convex/areas.ts）
+    const roots = await spaceRoots(ctx, ctx.viewer);
 
     const rows = [];
     for (const workspaceId of ctx.viewer.workspaceIds) {
@@ -62,11 +64,12 @@ export const list = authedQuery({
             const a = await get(r.ancestorIds[i]);
             if (!visible(a)) continue;
             if (!project && a.type === "project") project = { _id: a._id, title: a.title };
-            if (!area && a.type === "area") area = { _id: a._id, title: a.title };
+            // 领域只从同一个空间的祖先推算（每个空间有自己的领域）
+            if (!area && a.type === "area" && a.workspaceId === n.workspaceId && !roots.has(a._id)) area = { _id: a._id, title: a.title };
           }
 
           // 领域（多选）：明确设过的 areaIds（只给读者看得到的），没设过就是推算出的祖先领域
-          const areas = await areasOf(ctx, ctx.viewer, n, area, get);
+          const areas = await areasOf(ctx, ctx.viewer, n, area, roots, get);
 
           // 上一层 / 下一层：直接父节点和直接子节点，只给读者看得到的（父节点已经过 redactNode 裁剪）
           let parent: TreeRef | null = null;
@@ -130,11 +133,16 @@ export const list = authedQuery({
             type: n.type,
             workspaceId: n.workspaceId,
             status: n.status,
+            statusOption: n.statusOption,
             assigneeId: n.assigneeId,
             priority: n.priority,
             startDate: n.startDate,
             dueDate: n.dueDate,
             completedAt: n.completedAt,
+            // 完成超过 7 天、已被每天的 cron 收起（convex/archive.ts）：「全部任务」等视图不列出
+            archived: n.archivedAt !== undefined,
+            // 重复任务：一周里哪几天重置成待开始（"1,3,5"，0 = 周日；convex/lib/repeat.ts）
+            repeat: n.repeat,
             estimatedHours: n.estimatedHours,
             actualHours: n.actualHours,
             logged: n.logged,

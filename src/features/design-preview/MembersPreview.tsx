@@ -39,6 +39,16 @@ export default function MembersPreview() {
         setSelected(id);
         return null;
       }}
+      onSetMark={async (patch) => {
+        setWorkspaces((all) =>
+          all.map((w) =>
+            w._id === selected
+              ? { ...w, ...(patch.icon !== undefined ? { icon: patch.icon ?? undefined } : {}), ...(patch.color !== undefined ? { color: patch.color ?? undefined } : {}) }
+              : w,
+          ),
+        );
+        return null;
+      }}
       onRenameSpace={async (name) => {
         setWorkspaces((all) => all.map((w) => (w._id === selected ? { ...w, name } : w)));
         return null;

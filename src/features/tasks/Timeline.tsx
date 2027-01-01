@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/utils";
+import { TaskSpaceMark } from "@/components/SpaceMark";
 import { isNarrow, isTouch } from "@/lib/touch";
 import type { Status, Task } from "./model";
 import {
@@ -775,6 +776,7 @@ function TaskLine({
             )}
             title={task.title}
           >
+            <TaskSpaceMark workspaceId={task.workspaceId} className="mr-1.5 translate-y-0.5 align-top" />
             {task.title || t`（无标题）`}
           </button>
         </div>
@@ -831,8 +833,9 @@ function TaskLine({
               </>
             )}
             {inside && (
-              <span className="pointer-events-none truncate px-2">
-                {task.title}
+              <span className="pointer-events-none flex min-w-0 items-center gap-1.5 truncate px-2">
+                <TaskSpaceMark workspaceId={task.workspaceId} />
+                <span className="truncate">{task.title}</span>
               </span>
             )}
           </div>
@@ -850,6 +853,7 @@ function TaskLine({
                 done ? "text-ink-3" : "text-ink",
               )}
             >
+              <TaskSpaceMark workspaceId={task.workspaceId} className="self-center" />
               <span className="truncate">{label}</span>
               {waiting > 0 && (
                 <span className="shrink-0 text-xs text-ink-3">

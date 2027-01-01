@@ -1,4 +1,5 @@
 import { compareTasks, dateString, sortTasks, type GroupBy, type SortKey, type Task, type ViewKind } from "./model";
+import { isCustomStatus } from "./statusOptions";
 import { inSpaces } from "../../lib/currentSpace";
 import { GROUPABLE, isPropKey, propIdOf, propText, readProp, type PropDefs, type PropertyDef, type PropKey } from "./properties";
 
@@ -247,6 +248,10 @@ function matchRule(t: Task, r: FilterRule, today: string, defs?: PropDefs): bool
     return def ? matchProp(t, def, r, today) : true;
   }
   const v = fieldValue(t, r.field);
+  // 新加的状态（「待验证」）按它自己比；内置状态按 status 比（挂在它上面的新状态也算，比如「不是 完成」不会漏掉「已发布」）
+  if (r.field === "status" && isCustomStatus(r.value) && (r.op === "is" || r.op === "isNot")) {
+    return (t.statusOption === r.value) === (r.op === "is");
+  }
   if (r.field === "area" && r.value && (r.op === "is" || r.op === "isNot")) {
     const has = t.areas.some((a) => a._id === r.value);
     return r.op === "is" ? has : !has;
@@ -308,9 +313,24 @@ export function matchFilter(t: Task, g: FilterGroup, today: string, defs?: PropD
   return g.op === "and" ? g.rules.every(test) : g.rules.some(test);
 }
 
+/**
+ * 这个视图是在看已完成的：筛选里有「状态是完成」或「完成日期」的条件（不算「完成日期为空」）。
+ * 这样的命名视图也列出已收起的任务（完成超过 7 天的，convex/archive.ts），其他命名视图和「全部任务」一样不列。
+ */
+export function showsArchived(g: FilterGroup): boolean {
+  return g.rules.some((r) =>
+    isGroup(r)
+      ? showsArchived(r)
+      : (r.field === "status" && r.op === "is" && r.value === "done") || (r.field === "completed" && r.op !== "isEmpty"),
+  );
+}
+
 /** 筛选 + 排序（分组由表格 / 看板按 view.group 做）；space 是上方按空间筛选 */
 export function applySavedView(tasks: readonly Task[], view: SavedView, spaces: readonly string[] | null, today: string, defs?: PropDefs): Task[] {
-  const rows = tasks.filter((t) => inSpaces(spaces, t.workspaceId) && matchFilter(t, view.filter, today, defs));
+  const keep = showsArchived(view.filter);
+  const rows = tasks.filter(
+    (t) => inSpaces(spaces, t.workspaceId) && (keep || !t.archived) && matchFilter(t, view.filter, today, defs),
+  );
   if (view.sort.length === 0) return sortTasks(rows, ["status", "manual"]);
   return sortByRules(rows, view.sort, defs);
 }

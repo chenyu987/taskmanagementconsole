@@ -31,6 +31,7 @@ export const TRACKED_FIELDS = [
   "title",
   "type",
   "status",
+  "statusOption",
   "assigneeId",
   "priority",
   "startDate",
@@ -39,6 +40,7 @@ export const TRACKED_FIELDS = [
   "actualHours",
   "logged",
   "notes",
+  "repeat",
 ] as const;
 
 export const MERGE_WINDOW_MS = 10 * 60 * 1000;

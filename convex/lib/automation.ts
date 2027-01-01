@@ -50,6 +50,10 @@ export async function ownerEmail(ctx: QueryCtx, userId: string): Promise<string 
   return m?.email ?? null;
 }
 
+export const NO_ASSIGNEE = "没有负责人";
+export const SOURCE = "来源：TaskTree";
+
+/** 不用 AI 的总结（预览、没配 Gemini 或 Gemini 出错时用） */
 export function summarize(a: Pick<Doc<"automations">, "config">, tasks: readonly DayTask[]) {
-  return buildSummary(tasks, { prefix: a.config.titlePrefix, noAssignee: "没有负责人", source: "来源：TaskTree" });
+  return buildSummary(tasks, { prefix: a.config.titlePrefix, noAssignee: NO_ASSIGNEE, source: SOURCE });
 }

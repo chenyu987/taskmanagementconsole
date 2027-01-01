@@ -110,3 +110,30 @@ describe("workspaces.remove / restore / deleted（删除空间）", () => {
     expect((await lyc.query(api.workspaces.deleted, {})).map((w) => w._id).sort()).toEqual([ids.teamWs, workspaceId].sort());
   });
 });
+
+describe("空间的标记（setMark）", () => {
+  test("所有者改图标和颜色，成员看到同样的；空字符串 / null 恢复默认", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    await lyc.mutation(api.workspaces.setMark, { workspaceId: ids.teamWs, icon: " 🏂 ", color: "blue" });
+    const team = (await cxuq.query(api.viewer.me, {})).workspaces.find((w) => w._id === ids.teamWs)!;
+    expect(team).toMatchObject({ icon: "🏂", color: "blue" });
+    await lyc.mutation(api.workspaces.setMark, { workspaceId: ids.teamWs, icon: "", color: null });
+    const after = (await lyc.query(api.viewer.me, {})).workspaces.find((w) => w._id === ids.teamWs)!;
+    expect(after.icon).toBeUndefined();
+    expect(after.color).toBeUndefined();
+  });
+
+  test("图标最多两个字（emoji 算一个）；颜色只能是那几种", async () => {
+    const { lyc, ids } = await setup();
+    await lyc.mutation(api.workspaces.setMark, { workspaceId: ids.teamWs, icon: "雪票" });
+    await lyc.mutation(api.workspaces.setMark, { workspaceId: ids.teamWs, icon: "👨‍👩‍👧" });
+    await expectError(lyc.mutation(api.workspaces.setMark, { workspaceId: ids.teamWs, icon: "雪票业" }), "TOO_LONG");
+    await expectError(lyc.mutation(api.workspaces.setMark, { workspaceId: ids.teamWs, color: "rainbow" }), "INVALID_VALUE");
+  });
+
+  test("成员不能改，碰不到的空间一律 NOT_FOUND", async () => {
+    const { cxuq, ids } = await setup();
+    await expectError(cxuq.mutation(api.workspaces.setMark, { workspaceId: ids.teamWs, color: "red" }), "FORBIDDEN");
+    await expectError(cxuq.mutation(api.workspaces.setMark, { workspaceId: ids.personalWs, color: "red" }), "NOT_FOUND");
+  });
+});

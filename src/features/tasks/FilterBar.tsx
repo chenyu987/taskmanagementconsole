@@ -178,7 +178,6 @@ export function FilterBar({
   onFilter,
   onAddRule,
   sortEditor,
-  extra,
 }: {
   open: BarOpen;
   setOpen: (o: BarOpen) => void;
@@ -190,12 +189,10 @@ export function FilterBar({
   onFilter: (g: FilterGroup) => void;
   onAddRule: (r: FilterRule) => void;
   sortEditor: ReactNode;
-  /** 最右边额外的按钮（预设视图的「存成新视图」） */
-  extra?: ReactNode;
 }) {
   const { t } = useLingui();
   const rules = filter?.rules ?? [];
-  if (rules.length === 0 && !showSort && !extra && open?.kind !== "rule") return null;
+  if (rules.length === 0 && !showSort && open?.kind !== "rule") return null;
   const setRule = (i: number, r: FilterRule | FilterGroup | null) => {
     if (!filter) return;
     onFilter({ ...filter, rules: r ? filter.rules.map((x, j) => (j === i ? r : x)) : filter.rules.filter((_, j) => j !== i) });
@@ -307,7 +304,6 @@ export function FilterBar({
           )}
         </div>
       )}
-      {extra && <span className="ml-auto shrink-0 pl-2">{extra}</span>}
     </div>
   );
 }

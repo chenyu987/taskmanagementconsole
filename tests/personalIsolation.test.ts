@@ -165,6 +165,15 @@ describe("cxuq 碰不到私人空间", () => {
       expect(r.content[0].text).not.toContain(SECRET);
     }
   });
+
+  test("statuses.list / 空间标记：cxuq 拿不到私人空间的状态名和标记", async () => {
+    const { lyc, cxuq, ids } = await setup();
+    const builtin = (["backlog", "pending", "in_progress", "blocked", "done", "cancelled"] as const).map((id) => ({ id, base: id }));
+    await lyc.mutation(api.statuses.save, { workspaceId: ids.personalWs, options: [...builtin, { id: "s_secret", base: "pending", name: `私事 ${SECRET}` }] });
+    await lyc.mutation(api.workspaces.setMark, { workspaceId: ids.personalWs, icon: "私" });
+    expectNoPrivateData(await cxuq.query(api.statuses.list, {}), [ids.personalWs, ids.personalRoot]);
+    expectNoPrivateData(await cxuq.query(api.viewer.me, {}), [ids.personalWs, ids.personalRoot]);
+  });
 });
 
 describe("自动任务（设置页「自动任务」）", () => {
@@ -314,22 +323,24 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     expect(people.some((p) => p.pending)).toBe(false);
     expectNoPrivateData(people, privateIds);
     const rows = await cxuq.query(api.tasks.list, {});
-    // EverHarvest 根本身是领域；它上面的私人「人生」根不会出现
-    expect(rows[0].area?._id).toBe(ids.teamRoot);
+    // 空间的根不算领域；它上面的私人「人生」根也不会被推算成领域
+    expect(rows[0].area).toBeNull();
     expectNoPrivateData(rows, privateIds);
   });
 
   test("areas：cxuq 看不到私人领域；LYC 给 EverHarvest 任务加的私人领域 cxuq 看不到、改领域时也不会冲掉", async () => {
-    const { lyc, cxuq, ids, privateIds } = await tableSetup();
+    const { t, lyc, cxuq, ids, privateIds } = await tableSetup();
     const privateArea = await lyc.mutation(api.nodes.create, { parentId: ids.personalRoot, title: `健康 ${SECRET}`, type: "area" });
     const teamArea = await lyc.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "客服", type: "area" });
     const hidden = [...privateIds, privateArea];
 
     const opts = await cxuq.query(api.areas.options, {});
-    expect(opts.map((o) => o._id).sort()).toEqual([ids.teamRoot, teamArea].sort());
+    expect(opts.map((o) => o._id)).toEqual([teamArea]);
     expectNoPrivateData(opts, hidden);
 
-    await lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [privateArea, teamArea] });
+    // 现在每个空间只能用自己的领域（CROSS_WORKSPACE）；以前留下的跨空间领域直接写进数据库模拟
+    await expectError(lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [privateArea, teamArea] }), "CROSS_WORKSPACE");
+    await t.run((ctx) => ctx.db.patch(ids.teamChild as never, { areaIds: [privateArea, teamArea] } as never));
     const lycRow = (await lyc.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
     expect(lycRow.areas.map((a) => a._id)).toEqual([privateArea, teamArea]);
     const row = (await cxuq.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
@@ -339,10 +350,11 @@ describe("多维表格（tasks.list / people / projects / links）", () => {
     const history = await cxuq.query(api.activity.forNode, { nodeId: ids.teamChild });
     expectNoPrivateData(history, hidden);
 
-    // cxuq 去掉「客服」、加上 EverHarvest：私人领域留着
-    await cxuq.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [ids.teamRoot] });
+    // cxuq 去掉「客服」、加上「运营」：私人领域留着
+    const ops = await cxuq.mutation(api.nodes.create, { parentId: ids.teamRoot, title: "运营", type: "area" });
+    await cxuq.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [ops] });
     const after = (await lyc.query(api.tasks.list, {})).find((r) => r._id === ids.teamChild)!;
-    expect(after.areas.map((a) => a._id)).toEqual([privateArea, ids.teamRoot]);
+    expect(after.areas.map((a) => a._id)).toEqual([privateArea, ops]);
     // cxuq 不能用私人领域，也不能把非领域节点当领域
     await expectError(cxuq.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [privateArea] }), "NOT_FOUND");
     await expectError(lyc.mutation(api.areas.set, { nodeId: ids.teamChild, areaIds: [ids.personalChild] }), "INVALID_AREA");

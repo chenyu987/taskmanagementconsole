@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { nodePriority, nodeStatus } from "./schema";
+import { resolveStatusOption } from "./statuses";
 import { assertNode, canAccessWorkspace, errors, redactNode, type Viewer } from "./lib/access";
 import { authedMutation, authedQuery } from "./lib/functions";
 import { generateNKeysBetween } from "fractional-indexing";
@@ -9,6 +10,8 @@ import { logActivity, logUpdate } from "./lib/activity";
 import { liveChildren, sortKeyAt } from "./lib/order";
 import { refreshRollups } from "./lib/rollup";
 import { applyStatusChange, autoStartDate, utcToday } from "./lib/status";
+import { nextRepeatAt, normalizeRepeat } from "./lib/repeat";
+import { isTimeZone } from "./lib/schedule";
 import { positionUnder, subtreeUpperBound } from "./lib/tree";
 
 function fail(code: string): never {
@@ -152,13 +155,16 @@ export const create = authedMutation({
     type: v.optional(v.string()),
     // 表格里新建任务时一并设置
     status: v.optional(nodeStatus),
+    // 新加的状态（convex/statuses.ts）：给了就用它挂的内置状态当 status
+    statusOption: v.optional(v.string()),
     assigneeId: v.optional(v.string()),
     priority: v.optional(nodePriority),
     // 用户本地的今天（YYYY-MM-DD）：新建就是进行中时，开始日期填这天
     today: v.optional(v.string()),
   },
-  handler: async (ctx, { parentId, afterId, title = "", type = "bullet", status, assigneeId, priority, today }) => {
+  handler: async (ctx, { parentId, afterId, title = "", type = "bullet", status: rawStatus, statusOption, assigneeId, priority, today }) => {
     const parent = await assertNode(ctx, ctx.viewer, parentId);
+    const status = statusOption ? await resolveStatusOption(ctx, parent.workspaceId, statusOption) : rawStatus;
     if (title.length > MAX_TITLE) fail("TOO_LONG");
     if (assigneeId) await assertAssignable(ctx, parent.workspaceId, assigneeId);
     if (today && !DATE.test(today)) fail("INVALID_DATE");
@@ -176,6 +182,7 @@ export const create = authedMutation({
       assigneeId,
       priority,
       startDate,
+      ...(statusOption ? { statusOption } : {}),
       ...(status ? applyStatusChange({ status: undefined, startedAt: undefined, completedAt: undefined }, status, now) : {}),
       createdAt: now,
       updatedAt: now,
@@ -199,6 +206,9 @@ export const update = authedMutation({
     title: v.optional(v.string()),
     type: v.optional(v.string()),
     status: clearable(nodeStatus),
+    // 新加的状态（convex/statuses.ts）：给了 id 就把 status 设成它挂的内置状态；null = 去掉（只看 status）。
+    // 只改 status、不给 statusOption 时，原来的自定义状态一起去掉
+    statusOption: clearable(v.string()),
     priority: clearable(nodePriority),
     startDate: clearable(v.string()),
     dueDate: clearable(v.string()),
@@ -208,11 +218,17 @@ export const update = authedMutation({
     collapsed: v.optional(v.boolean()),
     assigneeId: clearable(v.string()),
     notes: clearable(v.string()),
+    // 重复任务（convex/lib/repeat.ts）："1,3,5" = 每周一、三、五重置成待开始；null 或一天都没有 = 不重复。
+    // repeatTz：按哪个时区算那天（前端传浏览器的时区），不传 / 不认识用 UTC
+    repeat: clearable(v.string()),
+    repeatTz: v.optional(v.string()),
     // 用户本地的今天（YYYY-MM-DD）：变成进行中、开始日期还空着时填这天（lib/status.ts 的 autoStartDate）
     today: v.optional(v.string()),
   },
-  handler: async (ctx, { nodeId, status, today, ...fields }) => {
+  handler: async (ctx, { nodeId, status: rawStatus, statusOption, today, repeat, repeatTz, ...fields }) => {
     const node = await assertNode(ctx, ctx.viewer, nodeId);
+    let status = rawStatus;
+    if (statusOption) status = await resolveStatusOption(ctx, node.workspaceId, statusOption);
     if (fields.title !== undefined && fields.title.length > MAX_TITLE) fail("TOO_LONG");
     if (fields.notes && fields.notes.length > MAX_TITLE) fail("TOO_LONG");
     if (fields.assigneeId) await assertAssignable(ctx, node.workspaceId, fields.assigneeId);
@@ -223,6 +239,16 @@ export const update = authedMutation({
     for (const [k, val] of Object.entries(fields)) {
       if (val !== undefined) (patch as Record<string, unknown>)[k] = val ?? undefined;
     }
+    if (repeat !== undefined) {
+      const days = repeat === null ? null : normalizeRepeat(repeat);
+      if (days === null) Object.assign(patch, { repeat: undefined, repeatTz: undefined, repeatNextAt: undefined, repeatBy: undefined });
+      else {
+        const tz = repeatTz && isTimeZone(repeatTz) ? repeatTz : (node.repeatTz ?? "UTC");
+        Object.assign(patch, { repeat: days, repeatTz: tz, repeatNextAt: nextRepeatAt(days, tz, patch.updatedAt!), repeatBy: ctx.viewer.userId });
+      }
+    }
+    if (statusOption !== undefined) patch.statusOption = statusOption ?? undefined;
+    else if (status !== undefined && node.statusOption !== undefined) patch.statusOption = undefined;
     if (status !== undefined && (status ?? undefined) !== node.status) {
       Object.assign(patch, applyStatusChange(node, status ?? undefined, patch.updatedAt!));
       const startDate = autoStartDate(node, status ?? undefined, fields.startDate, today ?? utcToday(patch.updatedAt!));
@@ -275,6 +301,121 @@ export const move = authedMutation({
       // 只在换了父节点时记；同级上下挪不记
       await logActivity(ctx, ctx.viewer, node, "move", { fromParentId: oldParentId ?? null, toParentId: parentId });
     }
+  },
+});
+
+/**
+ * 换空间：把节点连同整棵子树移到另一个空间的根节点下面。
+ * - 操作者必须同时在原空间和目标空间里；工作区根节点、下面挂着其他工作区的节点不能移
+ * - 负责人不在目标空间时清空（ai 保留）
+ * - 目标空间没有同 id 自定义状态时清掉 statusOption（回退到内置基础状态）
+ * - 领域按同名匹配到目标空间，匹配不到则清空；原空间的自定义属性 props 清空
+ */
+export const changeWorkspace = authedMutation({
+  args: { nodeId: v.id("nodes"), workspaceId: v.id("workspaces") },
+  handler: async (ctx, { nodeId, workspaceId }) => {
+    const node = await assertNode(ctx, ctx.viewer, nodeId);
+    if (await isWorkspaceRoot(ctx, node)) fail("ROOT_LOCKED");
+    if (node.workspaceId === workspaceId) return;
+    if (!canAccessWorkspace(ctx.viewer, workspaceId)) throw errors.notFound();
+    const targetWs = await ctx.db.get(workspaceId);
+    if (!targetWs || targetWs.deletedAt !== undefined || !targetWs.rootNodeId) throw errors.notFound();
+    const targetRoot = await ctx.db.get(targetWs.rootNodeId);
+    if (!targetRoot || targetRoot.deletedAt !== undefined) throw errors.notFound();
+
+    const all = await subtree(ctx, node);
+    if (all.some((d) => d.workspaceId !== node.workspaceId)) fail("CONTAINS_WORKSPACE");
+    if (targetRoot._id === node._id || targetRoot.ancestorIds.includes(node._id)) fail("INVALID_MOVE");
+
+    const memberships = await ctx.db
+      .query("memberships")
+      .withIndex("by_workspace_user", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    const memberUsers = new Set(memberships.map((m) => m.userId).filter((u): u is string => u !== undefined));
+    const pendingEmails = new Set(memberships.filter((m) => m.userId === undefined).map((m) => m.email));
+    const canAssign = (assigneeId: string) => {
+      if (assigneeId === AI_ASSIGNEE) return true;
+      if (assigneeId.startsWith(INVITE_PREFIX)) return pendingEmails.has(assigneeId.slice(INVITE_PREFIX.length));
+      return memberUsers.has(assigneeId);
+    };
+
+    const targetStatusIds = new Set((targetWs.statusOptions ?? []).map((o) => o.id));
+    const targetAreas = await ctx.db
+      .query("nodes")
+      .withIndex("by_workspace_type", (q) => q.eq("workspaceId", workspaceId).eq("type", "area"))
+      .collect();
+    const targetAreaByName = new Map<string, Id<"nodes">>();
+    for (const a of targetAreas) {
+      if (a.deletedAt !== undefined || a._id === targetRoot._id) continue;
+      const key = a.title.trim().toLowerCase();
+      if (key && !targetAreaByName.has(key)) targetAreaByName.set(key, a._id);
+    }
+
+    const areaTitleCache = new Map<Id<"nodes">, string | null>();
+    const mapAreas = async (areaIds: Id<"nodes">[] | undefined) => {
+      if (!areaIds?.length) return undefined;
+      const mapped: Id<"nodes">[] = [];
+      for (const id of areaIds) {
+        let title = areaTitleCache.get(id);
+        if (title === undefined) {
+          const doc = await ctx.db.get(id);
+          title = doc && doc.deletedAt === undefined ? doc.title.trim().toLowerCase() : null;
+          areaTitleCache.set(id, title);
+        }
+        if (!title) continue;
+        const match = targetAreaByName.get(title);
+        if (match && !mapped.includes(match)) mapped.push(match);
+      }
+      return mapped.length ? mapped : undefined;
+    };
+
+    const cleanFields = async (d: Doc<"nodes">) => {
+      const patch: Partial<Doc<"nodes">> = {};
+      if (d.assigneeId !== undefined && !canAssign(d.assigneeId)) patch.assigneeId = undefined;
+      if (d.statusOption !== undefined && !targetStatusIds.has(d.statusOption)) patch.statusOption = undefined;
+      if (d.areaIds !== undefined) patch.areaIds = await mapAreas(d.areaIds);
+      if (d.props !== undefined) patch.props = undefined;
+      return patch;
+    };
+
+    const oldParentId = node.parentId;
+    const sortKey = await sortKeyAt(ctx, targetRoot._id, undefined, nodeId);
+    const pos = positionUnder(targetRoot, node._id);
+    const keep = node.ancestorIds.length;
+    const now = Date.now();
+
+    for (const d of all) {
+      if (d._id === node._id) continue;
+      const cleaned = await cleanFields(d);
+      await ctx.db.patch(d._id, {
+        ...cleaned,
+        workspaceId,
+        ancestorIds: [...pos.ancestorIds, node._id, ...d.ancestorIds.slice(keep + 1)],
+        path: pos.path + d.path.slice(node.path.length),
+        depth: d.depth - node.depth + pos.depth,
+        updatedAt: now,
+      });
+    }
+    const cleanedRoot = await cleanFields(node);
+    await ctx.db.patch(node._id, {
+      ...cleanedRoot,
+      ...pos,
+      parentId: targetRoot._id,
+      sortKey,
+      workspaceId,
+      updatedAt: now,
+    });
+
+    await refreshRollups(ctx, oldParentId);
+    await refreshRollups(ctx, targetRoot._id);
+    await logActivity(
+      ctx,
+      ctx.viewer,
+      { _id: node._id, workspaceId, title: node.title },
+      "move",
+      { fromParentId: oldParentId ?? null, toParentId: targetRoot._id },
+      now,
+    );
   },
 });
 

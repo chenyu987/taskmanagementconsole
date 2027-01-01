@@ -5,6 +5,7 @@ import { useMemo, type ReactNode } from "react";
 import { AI_ASSIGNEE, PRIORITIES, type Person, type Status } from "@/features/tasks/model";
 import { statusLabel } from "@/features/tasks/TasksView";
 import { SpacePicker } from "@/features/tasks/SpacePicker";
+import { repeatLabel } from "@/features/tasks/RepeatPicker";
 import { inSpaces, useCurrentSpaces } from "@/lib/currentSpace";
 import { cn } from "@/lib/utils";
 
@@ -253,6 +254,7 @@ function fieldLabel(f: string) {
     case "type":
       return tGlobal`类型`;
     case "status":
+    case "statusOption":
       return tGlobal`状态`;
     case "assigneeId":
       return tGlobal`负责人`;
@@ -270,6 +272,8 @@ function fieldLabel(f: string) {
       return tGlobal`备注`;
     case "logged":
       return tGlobal`已写入日历`;
+    case "repeat":
+      return tGlobal`重复`;
     default:
       return f;
   }
@@ -279,6 +283,7 @@ function fieldValue(f: string, v: unknown, people: Map<string, string>): string 
   if (v === null || v === undefined || v === "") return "—";
   if (f === "status") return statusLabel(v as Status);
   if (f === "logged") return v ? tGlobal`是` : tGlobal`否`;
+  if (f === "repeat") return repeatLabel(String(v));
   if (f === "assigneeId") return v === AI_ASSIGNEE ? "AI" : (people.get(String(v)) ?? "—");
   if (f === "priority" && PRIORITIES.includes(v as never)) return String(v).toUpperCase();
   if ((f === "startDate" || f === "dueDate") && typeof v === "string") return `${+v.slice(5, 7)}/${+v.slice(8, 10)}`;

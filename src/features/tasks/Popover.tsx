@@ -32,6 +32,7 @@ export function Popover({
   align = "left",
   wide,
   tall,
+  nested,
   className,
 }: {
   children: ReactNode;
@@ -42,6 +43,11 @@ export function Popover({
   tall?: boolean;
   /** 改宽度（条件编辑器要更宽） */
   className?: string;
+  /**
+   * 菜单里再打开的小菜单（像 Notion 选项的「⋯」）：放在打开它的那个按钮右边（放不下就放左边）。
+   * 点小菜单里面不会关掉外面的菜单；Esc 先只关小菜单。
+   */
+  nested?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLSpanElement>(null);
@@ -53,6 +59,8 @@ export function Popover({
       const target = e.target as Node;
       // 点在菜单里，或点在打开它的那个按钮上（按钮自己会切换开关）都不算「点外面」
       if (ref.current?.contains(target) || marker.current?.parentElement?.contains(target)) return;
+      // 外面的菜单：点在它打开的小菜单里不算「点外面」
+      if (!nested && target instanceof Element && target.closest("[data-nested-menu]")) return;
       onClose();
       // 像 Notion：菜单开着时点外面只是关掉菜单，这一下不再触发别的（比如打开旁边的单元格、把光标放进标题）。
       // 点在另一个菜单里（菜单套菜单）照常
@@ -61,14 +69,19 @@ export function Popover({
         swallowNextClick();
       }
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // 有小菜单开着时，Esc 只关小菜单
+      if (!nested && document.querySelector("[data-nested-menu]")) return;
+      onClose();
+    };
     document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("pointerdown", onDown, true);
       document.removeEventListener("keydown", onKey);
     };
-  }, [onClose]);
+  }, [onClose, nested]);
   useLayoutEffect(() => {
     const place = () => {
       const anchor = marker.current?.parentElement;
@@ -82,6 +95,17 @@ export function Popover({
       const above = r.top - 12;
       const up = below < want && above > below;
       const width = menu.offsetWidth;
+      if (nested) {
+        const h = Math.min(menu.scrollHeight, vh - 16);
+        const right = r.right + 4;
+        setPos({
+          position: "fixed",
+          left: right + width <= vw - 8 ? right : Math.max(8, r.left - width - 4),
+          top: Math.max(8, Math.min(r.top - 4, vh - h - 8)),
+          maxHeight: vh - 16,
+        });
+        return;
+      }
       const left = align === "right" ? r.right - width : r.left;
       setPos({
         position: "fixed",
@@ -101,7 +125,7 @@ export function Popover({
       window.removeEventListener("resize", place);
       ro?.disconnect();
     };
-  }, [align, wide, tall]);
+  }, [align, wide, tall, nested]);
   return (
     <>
       <span ref={marker} hidden />
@@ -109,6 +133,7 @@ export function Popover({
         <div
           ref={ref}
           role="menu"
+          data-nested-menu={nested ? "" : undefined}
           style={pos ?? { position: "fixed", visibility: "hidden", top: 0, left: 0 }}
           className={cn("z-50 overflow-y-auto rounded-md bg-raised p-1 shadow-pop", wide ? "w-64" : "w-52", className)}
         >
